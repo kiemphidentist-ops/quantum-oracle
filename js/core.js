@@ -32,7 +32,7 @@ const DEAD = new Set(('EOS ICX NULS WAVES OMG MITH MATIC FTM GTO COS COCOS TOMO 
   'LOKA SCRT ACA ANC NBT KDA BSW BIFI MULTI MOB REI GAL EPX LEVER STG NEBL HFT PHB HOOK HIFI PROS AGIX VIB AMB BETH UFT LOOM OAX RDNT AERGO AST SNT COMBO CREAM GFT NTRN PIVX VIC VANRY NFP PDA OMNI TON ' +
   'SLF PNUT ACX VELODROME D EPIC A2Z').split(' '));
 const LEV_DEAD = new Set('BTCUP BTCDOWN ETHUP ETHDOWN ADAUP ADADOWN LINKUP LINKDOWN BNBUP BNBDOWN TRXUP TRXDOWN XRPUP XRPDOWN DOTUP DOTDOWN'.split(' '));
-const RENAMED = { MATIC: 'POL', FTM: 'S', EOS: 'A', RNDR: 'RENDER', MKR: 'SKY', KLAY: 'KAIA', AGIX: 'FET', OCEAN: 'FET', GAL: 'G', TON: 'GRAM', FXS: 'FRAX' };
+const RENAMED = { MATIC: 'POL', FTM: 'S', EOS: 'A', RNDR: 'RENDER', MKR: 'SKY', KLAY: 'KAIA', AGIX: 'FET', OCEAN: 'FET', GAL: 'G', TON: 'GRAM', FXS: 'FRAX', OM: 'MANTRA', MC: 'BEAMX' };
 // Hợp đồng chỉ số trên Futures (BTCDOM = tỷ lệ thống trị của Bitcoin…), không phải coin. Được điền bởi fetchTickers.
 const IDX = new Set();
 // Mã chỉ có trên Binance Futures USDⓈ-M (hợp đồng vĩnh cửu), không có cặp Spot USDT. Được điền bởi fetchTickers.
