@@ -18,7 +18,7 @@ const COLORS = ['#f7931a', '#8c9eff', '#14f195', '#f3ba2f', '#23a6e0', '#c2a633'
 
 /* ---------- Lưu trữ ---------- */
 const KEY = 'qo.v1';
-const DEF = { watch: ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'AVAX', 'LINK'], trades: [], journal: [], priceAlerts: [], log: [], fired: {}, btWeights: null, btInfo: null, bdH: 1, bdCapFirst: true, bdNewbie: false,
+const DEF = { watch: ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'AVAX', 'LINK'], trades: [], journal: [], priceAlerts: [], log: [], fired: {}, btWeights: null, btInfo: null, bdH: 1, bdCapFirst: true, bdNewbie: false, paper: { start: 0, list: [] }, score: null,
   settings: { mode: 'auto', every: 120, account: 10000, risk: 1, atrMult: 0.5, useBT: true, useJ: true, alLevel: true, alScore: 70, alCollapse: true, loss1: -15, loss2: -25, tgToken: '', tgChat: '', scanMax: 0, scanEvery: 30, sigOn: true, sigScore: 60 } };
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { S = {}; }
@@ -51,7 +51,7 @@ async function pool(tasks, n = 4) {
 }
 
 // Danh sách mã đang phân tích đầy đủ: danh sách theo dõi + mã đang nắm giữ + mã đang xem
-const CL = () => [...new Set(['BTC', ...S.watch, ...S.trades.map(t => t.coin), ...extraView])].map(Q.makeCoin);
+const CL = () => [...new Set(['BTC', ...S.watch, ...S.trades.map(t => t.coin), ...pLive().map(p => p.id), ...extraView])].map(Q.makeCoin);
 const extraView = new Set();
 const known = id => !!(D.tick[id] || Q.COINS.find(c => c.id === id) || Q.SIM_EXTRA[id]);
 
@@ -88,7 +88,7 @@ async function load() {
   D.liveDerivs = false;
   await pool(CL().map(c => () => loadCoin(c, live)), live ? 3 : 30);
   D.live = live; if (live) D.everLive = true; D.updated = Date.now(); D.loading = false;
-  analyze(); render(); checkAlerts();
+  analyze(); paperTick(); sigTrack(); render(); checkAlerts();
   if (Date.now() - D.lastScan > (+S.settings.scanEvery || 30) * 60e3) scan();
 }
 // Vốn hóa và nguồn cung từ CoinGecko: chạy nền, không chặn bảng tín hiệu; dữ liệu lưu 12 giờ
@@ -129,8 +129,10 @@ async function scan() {
     if (++D.scanDone % 25 === 0) { renderScanStatus(); if (view === 'ideas') renderIdeas(); }
   }), live ? 6 : 40);
   D.scanned = ids; D.scanning = false; D.lastScan = Date.now(); renderScanStatus();
+  sigTrack();
   if (view === 'ideas') renderIdeas();
   checkAlerts();
+  autoScore();
 }
 // Dữ liệu giả lập: lắc nhẹ nến cuối để mô phỏng thời gian thực
 function jiggle(k) { const x = k[k.length - 1], m = 1 + (Math.random() - 0.5) * 0.004; x.c *= m; x.h = Math.max(x.h, x.c); x.l = Math.min(x.l, x.c); x.closed = false; }
@@ -551,7 +553,7 @@ function detail(g) {
     ${capBox(g.id)}
     ${extTable(g.id)}
     <div class="fcm">${g.F.map(([lab, f]) => `<div><span class="k">${lab} tới</span> <b>${fmtP(f.median)}</b> <span class="${cls(f.median - f.price)}">${fmtPct((f.median / f.price - 1) * 100)}</span><br><span class="k">80%:</span> ${fmtP(f.r80[0])} – ${fmtP(f.r80[1])}</div>`).join('')}</div>
-    <div class="row"><button class="sm pri" data-act="chart">Xem biểu đồ và bằng chứng</button><button class="sm" data-act="watch">${S.watch.includes(g.id) ? 'Bỏ theo dõi' : '+ Theo dõi'}</button><button class="sm" data-act="journal">Ghi vào nhật ký</button></div>
+    <div class="row"><button class="sm pri" data-act="chart">Xem biểu đồ và bằng chứng</button><button class="sm" data-act="watch">${S.watch.includes(g.id) ? 'Bỏ theo dõi' : '+ Theo dõi'}</button><button class="sm" data-act="paper">🧪 Giao dịch thử</button><button class="sm" data-act="journal">Ghi vào nhật ký</button></div>
   </div>`;
 }
 function boardRow(g) {
@@ -583,7 +585,7 @@ function renderIdeas() {
   $('help').open = !S.helpClosed;
   $('bdF').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === bdF));
   BTC_T = Q.btcTrend(D.candles['BTC1d']);
-  renderBtcBar();
+  renderBtcBar(); renderScore();
   const all = Object.keys(D.analysis).map(signalOf).filter(Boolean);
   if (!all.length) { $('board').innerHTML = '<p class="mute">Đang tải dữ liệu…</p>'; return; }
   const n = (side, lv) => all.filter(g => g.level >= lv && (side === 'long') === g.L).length;
@@ -658,7 +660,8 @@ const ROADMAP = [
   ['Đã có', 'Rà soát toàn bộ Binance: bỏ cổ phiếu token hóa và mã đã ngừng giao dịch, thêm chỉ số BTCDOM và ALL, tìm kiếm báo rõ lý do'],
   ['Đã có', 'Vốn hóa, lượng lưu hành, tổng cung, lịch mở khóa token; coin vốn hóa trên 1 tỷ $ xếp lên đầu'],
   ['Đã có', 'Công cụ người mới: chế độ chỉ coin lớn, đèn xanh/vàng/đỏ kèm lý do, lọc theo xu hướng BTC, cảnh báo mở khóa lớn'],
-  ['Tiếp theo', 'Giao dịch thử bằng giá thật (paper trading) và bảng điểm: tự ghi mọi gợi ý, đo tỷ lệ thắng thật sau phí, so với vào lệnh ngẫu nhiên'],
+  ['Đã có', 'Giao dịch thử bằng tiền ảo theo giá thật: tự khớp lệnh, chốt lời từng phần, dời cắt lỗ về hòa vốn, tính phí Binance'],
+  ['Đã có', 'Bảng điểm tín hiệu: chạy lại công thức trên 5 tháng dữ liệu của 30 coin lớn, so với vào lệnh ngẫu nhiên, theo đèn, hướng, xu hướng BTC; sổ tự ghi tín hiệu thật'],
   ['Tiếp theo', 'Máy tính khối lượng và đòn bẩy cho từng lệnh, giới hạn lỗ tối đa mỗi ngày'],
   ['Tiếp theo', 'Bảng Long/Short cập nhật giá trực tiếp từng giây khi app đang mở (tín hiệu tạm tính cho tới khi nến đóng)'],
   ['Tiếp theo', 'Cảnh báo khi các lệnh đang mở cùng chạy theo một hướng (tương quan cao)'],
@@ -705,6 +708,7 @@ async function runBT() {
 /* ---------- Danh mục ---------- */
 const daily = () => Object.fromEntries(CL().map(c => [c.id, (D.candles[c.id + '1d'] || []).slice(-120)]));
 function renderFolio() {
+  renderPaper();
   const P = Q.portfolio(S.trades, prices());
   $('pfSum').innerHTML = `<div class="big">${fmtU(P.value)}</div>
     <div class="kpis"><div class="kpi"><b class="${cls(P.unreal)}">${fmtU(P.unreal)}</b><span>Chưa thực hiện (${fmtPct(P.unrealPct)})</span></div><div class="kpi"><b class="${cls(P.realized)}">${fmtU(P.realized)}</b><span>Đã thực hiện</span></div><div class="kpi"><b>${fmtU(P.cost)}</b><span>Giá vốn đang giữ</span></div></div>
@@ -730,11 +734,11 @@ function renderFolio() {
   const tr = [...S.trades].sort((x, y) => (y.date || '').localeCompare(x.date || '') || y.ts - x.ts);
   $('pfTrades').innerHTML = tr.length ? tr.map(t => `<div class="li"><span class="badge ${t.side === 'buy' ? '' : 'super'}">${t.side === 'buy' ? 'Mua' : 'Bán'}</span><div class="grow"><b>${esc(t.coin)}</b> ${+(+t.qty).toPrecision(6)} @ ${fmtP(+t.price)}<div class="small mute">${esc(t.date)} · phí ${fmtU(+t.fee || 0)}</div></div><button class="sm ghost" data-edit="${t.id}">Sửa</button><button class="sm ghost" data-del="${t.id}">Xóa</button></div>`).join('') : '<p class="mute">Chưa có giao dịch.</p>';
 }
-function spark(curve) {
+function spark(curve, cap = 'Giá trị danh mục theo ngày (tái dựng từ giao dịch và giá đóng cửa)') {
   const c = curve.filter(p => p.v > 0); if (c.length < 3) return '';
   const mx = Math.max(...c.map(p => p.v)), mn = Math.min(...c.map(p => p.v)), W = 300, H = 60;
   const pts = c.map((p, i) => `${(i / (c.length - 1) * W).toFixed(1)},${(H - (p.v - mn) / (mx - mn || 1) * (H - 4) - 2).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:60px;margin-top:10px"><polyline points="${pts}" fill="none" stroke="#4f8dff" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg><div class="small mute">Giá trị danh mục theo ngày (tái dựng từ giao dịch và giá đóng cửa)</div>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:60px;margin-top:10px"><polyline points="${pts}" fill="none" stroke="#4f8dff" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg><div class="small mute">${cap}</div>`;
 }
 let editId = null;
 function openTrade(t) {
@@ -759,6 +763,296 @@ $('pfTrades').addEventListener('click', e => {
   if (del) { const old = S.trades.find(t => t.id === del); S.trades = S.trades.filter(t => t.id !== del); save(); render(); toast('Đã xóa giao dịch.', () => { S.trades.push(old); save(); render(); }); }
 });
 $('addTrade').onclick = () => openTrade();
+
+/* ---------- Giao dịch thử bằng tiền ảo ---------- */
+const PWHY = { tp2: 'Chốt lời 2', tp1: 'Chốt lời', be: 'Hòa vốn sau chốt lời 1', sl: 'Cắt lỗ', manual: 'Đóng tay', exp: 'Hết 24 giờ, đã hủy', user: 'Đã hủy' };
+const pLive = () => S.paper.list.filter(p => p.st === 'open' || p.st === 'wait');
+const pStart = () => S.paper.start || (S.paper.start = +S.settings.account || 10000);
+const pBal = () => pStart() + S.paper.list.reduce((s, p) => s + (p.st === 'closed' ? p.pnl : 0), 0);
+const pEq = () => pBal() + S.paper.list.reduce((s, p) => s + (p.st === 'open' ? Q.paperOpenPnl(p, price(p.id)) : 0), 0);
+const pR = p => p.risk0 ? p.pnl / p.risk0 : 0;
+const fmtR = r => (r >= 0 ? '+' : '−') + Math.abs(r).toFixed(2) + 'R';
+const fmtT = t => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} ${fmtDay(t)}`; };
+const sideName = p => (p.side === 'long' ? 'Long' : 'Short') + ' ' + p.id;
+function paperNote(msg, tag) {
+  S.log.unshift({ t: Date.now(), msg: '🧪 ' + msg }); S.log = S.log.slice(0, 100);
+  toast('🧪 ' + msg); push('Giao dịch thử', msg, tag);
+}
+// Mỗi lần làm mới giá: khớp lệnh chờ, chốt lời, cắt lỗ theo nến 1H đã đóng và giá hiện tại
+function paperTick() {
+  if (!D.live) return;
+  let ch = false;
+  for (const p of pLive()) {
+    const st0 = p.st, ex0 = p.exits.length;
+    if (!Q.paperStep(p, D.candles[p.id + '1h'], price(p.id))) continue;
+    ch = true;
+    if (st0 === 'wait' && p.st !== 'cancel') paperNote(`Lệnh chờ ${sideName(p)} đã khớp ở ${fmtP(p.fill)}.`, p.pid);
+    if (p.st === 'cancel') paperNote(`Lệnh chờ ${sideName(p)} hết 24 giờ mà giá chưa tới ${fmtP(p.entry)}, app đã tự hủy.`, p.pid);
+    if (p.st === 'open' && p.exits.slice(ex0).some(e => e.why === 'tp1')) paperNote(`${sideName(p)} chạm chốt lời 1 (${fmtP(p.tp[0])}): đã chốt một nửa, cắt lỗ phần còn lại dời về giá vào ${fmtP(p.fill)}.`, p.pid);
+    if (p.st === 'closed') paperNote(`${sideName(p)} đã đóng (${PWHY[p.why]}): ${p.pnl >= 0 ? 'lãi' : 'lỗ'} ${fmtU(Math.abs(p.pnl))}, ${fmtR(pR(p))}.`, p.pid);
+  }
+  if (ch) { trimPaper(); save(); }
+}
+function trimPaper() {
+  const old = S.paper.list.filter(p => p.st !== 'open' && p.st !== 'wait').sort((a, b) => b.closedAt - a.closedAt);
+  if (old.length > 300) { const drop = new Set(old.slice(300)); S.paper.list = S.paper.list.filter(p => !drop.has(p)); }
+}
+function renderPaper() {
+  const el = $('ppBox'); if (!el) return;
+  const st = Q.paperStats(S.paper.list, pStart()), live = pLive(), eq = pEq(), start = pStart();
+  const risk = live.reduce((s, p) => s + (p.st === 'open' ? p.qty * p.left * Math.abs(p.fill - p.slNow) : p.qty * Math.abs(p.entry - p.sl)), 0);
+  const hist = S.paper.list.filter(p => p.st === 'closed' || p.st === 'cancel').sort((a, b) => b.closedAt - a.closedAt);
+  const tip = !st.n ? `<div class="okbox">Tập vào lệnh bằng <b>tiền ảo ${fmtU(start)}</b> theo giá thật của Binance, không mất tiền thật. Cách làm: thẻ <b>Tín hiệu</b> › bấm vào một mã › <b>🧪 Giao dịch thử</b>. App tự khớp lệnh, chốt lời, cắt lỗ và trừ phí như sàn thật.</div>`
+    : st.n < 20 ? `<div class="warnbox">Mới có ${st.n} lệnh đã đóng. Hãy thử ít nhất 20 lệnh: nếu sau 20 lệnh “R trung bình” vẫn dương thì cách vào lệnh của bạn đang có lợi thế; nếu âm thì chưa nên dùng tiền thật.</div>`
+    : st.avgR > 0 ? `<div class="okbox">Sau ${st.n} lệnh, trung bình mỗi lệnh ${fmtR(st.avgR)} sau phí. Kết quả tốt, nhưng khi chuyển sang tiền thật vẫn nên bắt đầu thật nhỏ.</div>`
+    : `<div class="warnbox">Sau ${st.n} lệnh, trung bình mỗi lệnh ${fmtR(st.avgR)}: đang lỗ. Chưa nên dùng tiền thật; xem lại các lệnh thua ở lịch sử bên dưới.</div>`;
+  const row = p => {
+    const px = price(p.id), L = p.side === 'long', pn = p.st === 'open' ? Q.paperOpenPnl(p, px) : 0;
+    const head = `<span class="badge ${L ? 'forming' : 'super'}">${L ? 'Long' : 'Short'}</span><div class="grow"><b>${esc(p.id)}</b> <span class="small mute">${p.acct === 'spot' ? 'Spot' : 'Futures'}</span>`;
+    if (p.st === 'wait') return `<div class="li">${head} · <span class="warn">Chờ khớp ở ${fmtP(p.entry)}</span>
+      <div class="small">Cắt lỗ ${fmtP(p.sl)} · Chốt lời ${p.tp.map(fmtP).join(' / ')} · giá hiện tại ${fmtP(px)}</div><div class="small mute">Tự hủy lúc ${fmtT(p.exp)} nếu giá không tới</div></div><button class="sm ghost" data-pcancel="${p.pid}">Hủy</button></div>`;
+    return `<div class="li">${head} · đang mở từ ${fmtT(p.filledAt)}
+      <div class="small">Vào ${fmtP(p.fill)} · Cắt lỗ ${fmtP(p.slNow)}${p.tp1Hit ? ' <span class="up">(đã dời về hòa vốn)</span>' : ''} · Chốt lời ${p.tp.map((t, i) => p.tp1Hit && !i ? `<s>${fmtP(t)}</s>` : fmtP(t)).join(' / ')}</div>
+      <div class="small">Giá hiện tại ${fmtP(px)} · <b class="${cls(pn)}">${pn >= 0 ? '+' : '−'}${fmtU(Math.abs(pn))} (${fmtR(p.risk0 ? pn / p.risk0 : 0)})</b>${p.tp1Hit ? ' <span class="mute">gồm phần đã chốt</span>' : ''}</div></div>
+      <button class="sm" data-pclose="${p.pid}">Đóng</button></div>`;
+  };
+  const simNote = D.updated && !D.live ? '<div class="warnbox" style="margin-bottom:8px">App đang dùng giá giả lập nên giao dịch thử tạm dừng (lệnh cũ giữ nguyên, không cập nhật). Mở app bằng trình duyệt với giá thật để tiếp tục.</div>' : '';
+  el.innerHTML = `${simNote}${tip}
+    <div class="kpis"><div class="kpi"><b>${fmtU(eq)}</b><span>Số dư ảo (gồm lệnh đang mở)</span></div><div class="kpi"><b class="${cls(st.pnl)}">${st.pnl >= 0 ? '+' : '−'}${fmtU(Math.abs(st.pnl))}</b><span>Lãi/lỗ đã chốt (${fmtPct(st.pnl / start * 100)})</span></div><div class="kpi"><b>${st.n ? pct(st.rate) : '—'}</b><span>Tỷ lệ thắng (${st.wins}/${st.n} lệnh)</span></div>
+      <div class="kpi"><b class="${cls(st.avgR)}">${st.n ? fmtR(st.avgR) : '—'}</b><span>R trung bình mỗi lệnh</span></div><div class="kpi"><b class="${st.mdd > 0.1 ? 'dn' : ''}">${st.n ? (st.mdd * 100).toFixed(1) + '%' : '—'}</b><span>Sụt giảm tối đa</span></div><div class="kpi"><b>${live.length}</b><span>Đang mở, rủi ro ${fmtU(risk)} (${(risk / Math.max(1, eq) * 100).toFixed(1)}%)</span></div></div>
+    ${st.n >= 2 ? spark(st.curve, 'Số dư ảo sau mỗi lệnh đã đóng') : ''}
+    ${risk / Math.max(1, eq) > 0.05 ? '<div class="warnbox" style="margin-top:8px">Tổng rủi ro các lệnh đang mở trên 5% số dư: nếu tất cả cùng chạm cắt lỗ sẽ mất nhiều. Nên mở ít lệnh hơn hoặc giảm % rủi ro.</div>' : ''}
+    <h3 style="margin:14px 0 6px">Đang mở và lệnh chờ</h3>
+    <div class="list">${live.length ? live.map(row).join('') : '<p class="small mute">Chưa có lệnh nào đang mở.</p>'}</div>
+    <h3 style="margin:14px 0 6px">Lịch sử</h3>
+    <div class="list">${hist.length ? hist.slice(0, 30).map(p => `<div class="li"><span class="badge ${p.side === 'long' ? 'forming' : 'super'}">${p.side === 'long' ? 'Long' : 'Short'}</span><div class="grow"><b>${esc(p.id)}</b> · ${PWHY[p.why] || ''}
+      <div class="small mute">${p.st === 'cancel' ? `đặt ${fmtT(p.at)}, chờ ở ${fmtP(p.entry)}` : `${fmtT(p.filledAt)} → ${fmtT(p.closedAt)} · vào ${fmtP(p.fill)}, ra ${p.exits.map(e => fmtP(e.px)).join(' và ')} · phí ${fmtU(p.fees)}`}</div></div>
+      ${p.st === 'closed' ? `<b class="${cls(p.pnl)}" style="text-align:right">${p.pnl >= 0 ? '+' : '−'}${fmtU(Math.abs(p.pnl))}<br><small>${fmtR(pR(p))}</small></b>` : ''}</div>`).join('') : '<p class="small mute">Chưa có lệnh nào đã đóng.</p>'}</div>
+    <p class="small mute" style="margin-top:10px">Cách app khớp lệnh thử: vào ngay theo giá hiện tại, hoặc lệnh chờ ở giá bạn chọn (tự hủy sau 24 giờ). Chạm chốt lời 1: chốt một nửa và dời cắt lỗ về giá vào; chạm chốt lời 2 hoặc cắt lỗ: đóng hết. Nếu một nến 1 giờ chạm cả cắt lỗ và chốt lời, app tính cắt lỗ trước. Phí Binance: Spot 0,1%, Futures 0,05% mỗi chiều. App chỉ cập nhật khi đang mở, lúc mở lại sẽ tự soát các nến đã qua. Số dư ban đầu lấy theo ô Vốn trong Cài đặt.</p>
+    <div class="row"><button class="sm ghost" id="ppReset">Làm lại từ đầu</button></div>`;
+}
+let ppArm = 0;
+$('ppBox').addEventListener('click', e => {
+  const c = e.target.dataset.pclose, x = e.target.dataset.pcancel;
+  if (c || x) {
+    const p = S.paper.list.find(q => q.pid === (c || x)); if (!p) return;
+    if (c && !(price(p.id) > 0)) return toast('Chưa có giá hiện tại của ' + p.id + '.');
+    Q.paperClose(p, price(p.id), Date.now());
+    save(); renderPaper();
+    toast(p.st === 'cancel' ? `Đã hủy lệnh chờ ${sideName(p)}.` : `Đã đóng ${sideName(p)}: ${p.pnl >= 0 ? 'lãi' : 'lỗ'} ${fmtU(Math.abs(p.pnl))} (${fmtR(pR(p))}).`);
+    return;
+  }
+  if (e.target.id === 'ppReset') {
+    if (Date.now() - ppArm > 4000) { ppArm = Date.now(); e.target.textContent = 'Bấm lần nữa để xóa hết lệnh thử'; setTimeout(() => { if ($('ppReset')) $('ppReset').textContent = 'Làm lại từ đầu'; }, 4000); return; }
+    S.paper = { start: +S.settings.account || 10000, list: [] }; save(); renderPaper(); toast('Đã làm lại từ đầu với ' + fmtU(S.paper.start) + ' tiền ảo.');
+  }
+});
+$('ppAdd').onclick = () => openPaper({ id: selCoin });
+function openPaper(o = {}) {
+  if (!D.live) return toast(D.updated ? 'Giao dịch thử chỉ chạy với giá thật của Binance. Hãy mở app bằng trình duyệt (trang Netlify hoặc file index.html trong thư mục QuantumOracle).' : 'Đang tải dữ liệu, thử lại sau vài giây.');
+  const id = o.id && known(o.id) ? o.id : 'BTC';
+  $('ppCoin').value = id; $('ppRisk').value = S.paper.risk || S.settings.risk || 1;
+  fillPaper(id, o.side);
+  $('dPaper').showModal();
+}
+let ppLast = '';
+function fillPaper(id, side) {
+  ppLast = id;
+  const a = D.analysis[id], g = a ? signalOf(id) : null, px = price(id);
+  side = side || g?.side || 'long';
+  const L = side === 'long', pl = a ? plan4h(a, side) : null;
+  $('ppSide').value = side;
+  $('ppAcct').value = !L || isFut(id) ? 'fut' : 'spot';
+  if (pl && px > 0) {
+    const tol = pl.atr * 0.15, wait = L ? px > pl.eHi + tol : px < pl.eLo - tol;
+    $('ppHow').value = wait ? 'limit' : 'market';
+    $('ppEntry').value = +(wait ? (L ? pl.eHi : pl.eLo) : px).toPrecision(6);
+    $('ppSL').value = +pl.sl.toPrecision(6); $('ppTP1').value = +pl.targets[0].toPrecision(6); $('ppTP2').value = pl.targets[1] ? +pl.targets[1].toPrecision(6) : '';
+  } else { $('ppHow').value = 'market'; $('ppEntry').value = px > 0 ? +px.toPrecision(6) : ''; $('ppSL').value = $('ppTP1').value = $('ppTP2').value = ''; }
+  $('ppPlanNote').textContent = pl ? `Đã điền sẵn theo kế hoạch ${L ? 'Long' : 'Short'} khung 4H của app${g && g.level >= 2 ? ` (tín hiệu ${sigLabel(g)} ${g.sc}/100)` : g ? ` (lưu ý: tín hiệu hiện tại là ${sigLabel(g)}, chưa đủ mạnh)` : ''}. Bạn có thể sửa.` : 'Chưa có kế hoạch của app cho mã này: hãy tự nhập cắt lỗ và chốt lời.';
+  paperPreview();
+}
+function paperForm() {
+  const id = $('ppCoin').value.trim().toUpperCase().replace(/USDT$/, ''), L = $('ppSide').value === 'long', acct = $('ppAcct').value;
+  const px = price(id), sl = +$('ppSL').value, tp1 = +$('ppTP1').value, tp2 = +$('ppTP2').value || 0, fee = Q.FEE[acct];
+  const risk = Math.min(5, Math.max(0.1, +$('ppRisk').value || 1)), bal = pBal(), errs = [], warns = [];
+  let market = $('ppHow').value === 'market', entry = market ? px : +$('ppEntry').value;
+  if (!(px > 0)) errs.push(`Chưa có giá hiện tại của ${id || 'mã này'}.`);
+  else if (!market && entry > 0 && (L ? entry >= px : entry <= px)) { market = true; entry = px; warns.push('Giá hiện tại đã tốt hơn giá chờ, lệnh sẽ khớp ngay theo giá hiện tại.'); }
+  if (!(entry > 0)) errs.push('Nhập giá vào.');
+  if (!(sl > 0)) errs.push('Nhập giá cắt lỗ.');
+  if (!(tp1 > 0)) errs.push('Nhập giá chốt lời 1.');
+  if (entry > 0 && sl > 0 && (L ? sl >= entry : sl <= entry)) errs.push(L ? 'Long: cắt lỗ phải thấp hơn giá vào.' : 'Short: cắt lỗ phải cao hơn giá vào.');
+  if (entry > 0 && tp1 > 0 && (L ? tp1 <= entry : tp1 >= entry)) errs.push(L ? 'Long: chốt lời phải cao hơn giá vào.' : 'Short: chốt lời phải thấp hơn giá vào.');
+  if (tp2 && tp1 > 0 && (L ? tp2 <= tp1 : tp2 >= tp1)) errs.push('Chốt lời 2 phải xa hơn chốt lời 1.');
+  if (!L && acct === 'spot') errs.push('Spot không Short được. Chọn Futures.');
+  if (acct === 'spot' && isFut(id)) errs.push(`${id} chỉ có trên Futures. Chọn Futures.`);
+  if (!(bal > 0)) errs.push('Số dư ảo đã hết. Bấm “Làm lại từ đầu”.');
+  let qty = 0, notional = 0, lev = 0;
+  if (!errs.length) {
+    qty = bal * risk / 100 / Math.abs(entry - sl);
+    if (acct === 'spot' && qty * entry > bal) { qty = bal / entry * 0.995; warns.push(`Spot chỉ mua được tối đa bằng số dư (${fmtU(bal)}), nên khối lượng bị giới hạn và rủi ro thật nhỏ hơn ${risk}%.`); }
+    notional = qty * entry; lev = notional / bal;
+    if (acct === 'fut' && lev > 3) warns.push(`Cần đòn bẩy khoảng ${Math.ceil(lev)} lần vì cắt lỗ rất gần giá vào. Người mới nên giữ dưới 3 lần: giảm % rủi ro hoặc chọn lệnh có cắt lỗ xa hơn.`);
+    if (!L && Q.hasPerp(id) === false) warns.push(`Binance không có hợp đồng Futures cho ${id}, ngoài đời không Short được mã này. Vẫn có thể thử để học.`);
+    const rr = Math.abs(tp1 - entry) / Math.abs(entry - sl);
+    if (rr < 1.5) warns.push(`Lãi ở chốt lời 1 chỉ bằng ${rr.toFixed(1)} lần mức lỗ, nên chọn lệnh từ 1.5 lần trở lên.`);
+    if (Math.abs(entry - sl) / entry > 0.15) warns.push(`Cắt lỗ cách giá vào ${(Math.abs(entry - sl) / entry * 100).toFixed(0)}%: giá biến động rất mạnh.`);
+  }
+  return { id, L, market, px, entry, sl, tp: tp2 ? [tp1, tp2] : [tp1], fee, risk, bal, qty, notional, lev, errs, warns, acct };
+}
+function paperPreview() {
+  const f = paperForm(), el = $('ppPrev'), mk = $('ppHow').value === 'market';
+  $('ppEntry').disabled = mk;
+  if (mk && f.px > 0) $('ppEntry').value = +f.px.toPrecision(6);
+  $('ppOk').disabled = !!f.errs.length;
+  if (f.errs.length) { el.innerHTML = f.errs.map(x => `<div class="dn">${esc(x)}</div>`).join(''); return; }
+  const q = f.qty, e = f.entry, [t1, t2] = f.tp, h = t2 ? 0.5 : 1, fin = q * e * f.fee;
+  const lossSL = q * Math.abs(e - f.sl) + fin + q * f.sl * f.fee;
+  const gain1 = q * h * Math.abs(t1 - e) - fin - q * h * t1 * f.fee - (t2 ? q * 0.5 * e * f.fee : 0);
+  const gain2 = t2 ? q * 0.5 * (Math.abs(t1 - e) + Math.abs(t2 - e)) - fin - q * 0.5 * (t1 + t2) * f.fee : 0;
+  el.innerHTML = `<div><span class="k">Số dư ảo</span> <b>${fmtU(f.bal)}</b> · <span class="k">rủi ro ${f.risk}%</span> = ${fmtU(f.bal * f.risk / 100)}</div>
+    <div><span class="k">Khối lượng</span> <b>${fmtQ(q)} ${esc(f.id)}</b> ≈ ${fmtU(f.notional)}${f.acct === 'fut' ? ` · ${f.lev <= 1 ? 'không cần đòn bẩy' : `cần đòn bẩy khoảng ${f.lev.toFixed(1)} lần`}` : ''}</div>
+    <div><span class="k">Nếu chạm cắt lỗ</span> <b class="dn">−${fmtU(lossSL)}</b> (gồm phí)</div>
+    <div><span class="k">${t2 ? 'Chạm chốt lời 1 rồi quay về giá vào' : 'Nếu chạm chốt lời'}</span> <b class="up">+${fmtU(gain1)}</b></div>
+    ${t2 ? `<div><span class="k">Chạm cả chốt lời 2</span> <b class="up">+${fmtU(gain2)}</b></div>` : ''}
+    <div class="small mute">${f.market ? 'Khớp ngay theo giá hiện tại.' : `Lệnh chờ: khớp khi giá ${f.L ? 'giảm về' : 'tăng lên'} ${fmtP(e)}, tự hủy sau 24 giờ nếu giá không tới.`}${t2 ? ' Chạm chốt lời 1: app chốt một nửa và dời cắt lỗ về giá vào, phần còn lại không thể lỗ nữa.' : ''}</div>
+    ${f.warns.map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join('')}`;
+}
+for (const id of ['ppSide', 'ppHow', 'ppAcct']) $(id).addEventListener('change', () => { if (id === 'ppSide') fillPaper($('ppCoin').value.trim().toUpperCase().replace(/USDT$/, ''), $('ppSide').value); else paperPreview(); });
+for (const id of ['ppEntry', 'ppSL', 'ppTP1', 'ppTP2', 'ppRisk']) $(id).addEventListener('input', paperPreview);
+$('ppCoin').addEventListener('change', async () => {
+  const id = readCoin('ppCoin'); if (!id) return;
+  $('ppCoin').value = id;
+  if (id === ppLast) return paperPreview();
+  if (!D.analysis[id] || !D.candles[id + '1h']) { $('ppPrev').textContent = 'Đang tải dữ liệu ' + id + '…'; extraView.add(id); await loadCoin(Q.makeCoin(id), D.live); analyze(); }
+  fillPaper(id);
+});
+$('ppCancel').onclick = () => $('dPaper').close();
+$('fPaper').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = paperForm(); if (f.errs.length) return toast(f.errs[0]);
+  if (!known(f.id)) return toast(`Không tìm thấy mã ${f.id} trên Binance.`);
+  const now = Date.now();
+  const p = Q.paperNew({ id: f.id, side: f.L ? 'long' : 'short', market: f.market, entry: f.entry, sl: f.sl, tp: f.tp, qty: f.qty, fee: f.fee, at: now, exp: now + 24 * 3600e3 });
+  Object.assign(p, { pid: 'pp' + now, acct: f.acct, riskPct: f.risk });
+  S.paper.list.push(p); S.paper.risk = f.risk; save();
+  $('dPaper').close();
+  toast(`Đã ${f.market ? 'mở' : 'đặt lệnh chờ'} ${f.L ? 'Long' : 'Short'} ${f.id} bằng tiền ảo. Theo dõi ở thẻ Danh mục.`);
+  if (!D.candles[f.id + '1h']) loadCoin(Q.makeCoin(f.id), D.live).then(() => { analyze(); render(); });
+  render();
+});
+
+/* ---------- Bảng điểm tín hiệu ---------- */
+// Sổ tự ghi tín hiệu thật: mỗi tín hiệu LONG/SHORT mới (giá trong vùng vào hoặc đang chờ tới vùng) được ghi lại,
+// rồi chấm bằng nến 4H sau đó với cùng luật vào và thoát lệnh như bảng điểm. Lưu riêng để không làm nặng bản sao lưu.
+const SIGKEY = 'qo.sig.v1';
+let SIG = null;
+try { SIG = JSON.parse(localStorage.getItem(SIGKEY)); } catch {}
+if (!SIG || !Array.isArray(SIG.open) || !Array.isArray(SIG.done)) SIG = { since: Date.now(), open: [], done: [], nofill: 0, last: {} };
+const saveSig = () => { try { localStorage.setItem(SIGKEY, JSON.stringify(SIG)); } catch {} };
+function sigTrack() {
+  if (!D.live) return;
+  const now = Date.now(), DAY = 864e5; let ch = false;
+  SIG.open = SIG.open.filter(e => {
+    const k = D.candles[e.id + '4h'] || D.analysis[e.id]?.tfs['4h']?.k;
+    if (!k) { if (now - e.t > 12 * DAY) { ch = true; return false; } return true; }
+    const r = Q.evalTrade(k.filter(b => b.t >= e.t && b.closed !== false), e.p0, e, e.L, { W: 6, H: 30, fee: e.fee, tol: e.tol });
+    if (r.out === 'open') { if (now - e.t < 12 * DAY) return true; ch = true; return false; }
+    ch = true;
+    if (r.out === 'nofill') SIG.nofill = (SIG.nofill || 0) + 1;
+    else if (r.out !== 'past') SIG.done.push([e.t, e.id, e.L ? 1 : 0, e.lv, Math.round(r.r * 1000) / 1000, e.lt, e.big]);
+    return false;
+  });
+  const busy = new Set(SIG.open.map(e => e.id));
+  for (const id of Object.keys(D.analysis)) {
+    if (busy.has(id) || isIdx(id)) continue;
+    const g = signalOf(id); if (!g || g.level < 2 || (g.st[0] !== 'in' && g.st[0] !== 'wait')) continue;
+    const key = id + (g.L ? 'L' : 'S');
+    if (SIG.last[key] && now - SIG.last[key] < DAY) continue;
+    const pl = g.plan;
+    SIG.open.push({ id, t: now, L: g.L, lv: g.level, p0: g.price, eLo: pl.eLo, eHi: pl.eHi, sl: pl.sl, tp: pl.targets[0], tol: pl.atr * 0.15, fee: g.L && !isFut(id) ? Q.FEE.spot : Q.FEE.fut, lt: lightOf(g).c, big: isBig(id) ? 1 : 0 });
+    SIG.last[key] = now; ch = true;
+  }
+  if (SIG.done.length > 3000) SIG.done = SIG.done.slice(-3000);
+  if (SIG.open.length > 600) SIG.open = SIG.open.slice(-600);
+  for (const k in SIG.last) if (now - SIG.last[k] > 2 * DAY) delete SIG.last[k];
+  if (ch) saveSig();
+}
+let scoreBusy = false, scoreProg = '', scoreErrAt = 0;
+function autoScore() {
+  if (!D.live || scoreBusy || document.hidden) return;
+  if (S.score && !S.score.sim && Date.now() - S.score.t < 24 * 3600e3) return;
+  if (Date.now() - scoreErrAt < 3600e3) return;
+  runScore(true);
+}
+async function runScore(auto) {
+  if (scoreBusy) return;
+  scoreBusy = true; scoreProg = 'Đang chuẩn bị…'; renderScore();
+  const live = D.live;
+  try {
+    const capsOk = Object.keys(D.caps).length > 0;
+    const ids = D.allIds.filter(id => !isIdx(id) && (live || Q.COINS.some(c => c.id === id)))
+      .sort((a, b) => capsOk ? capOf(b) - capOf(a) : (D.tick[b]?.qv || 0) - (D.tick[a]?.qv || 0)).slice(0, live ? 30 : 12);
+    const B = Q.makeCoin('BTC');
+    const btc = live ? (D.candles.BTC1d?.length >= 200 && !D.candles.BTC1d.sim ? D.candles.BTC1d : await Q.fetchCandles(B, '1d', 400)) : Q.simCandles(B, '1d', 400);
+    const opt = { btc, weights: weights(), account: +S.settings.account || 10000, risk: +S.settings.risk || 1, atrMult: +S.settings.atrMult || 0.5 };
+    const runs = []; let done = 0;
+    await pool(ids.map(id => async () => {
+      const c = Q.makeCoin(id);
+      try {
+        const k4 = live ? await Q.fetchHistory(c, '4h', 1000) : Q.simCandles(c, '4h', 1000);
+        const k1 = live ? await Q.fetchHistory(c, '1h', 3200) : null;
+        await new Promise(r => setTimeout(r, 0));
+        if (k4.length >= 300) runs.push(Q.replayCoin(id, { k4, k1 }, { ...opt, futOnly: isFut(id) }));
+      } finally { scoreProg = `Đang chấm ${++done}/${ids.length} coin…`; renderScoreHead(); }
+    }), 3);
+    if (runs.length < Math.min(5, ids.length)) throw new Error('few');
+    S.score = { t: Date.now(), sim: !live, ids: runs.map(r => r.id), res: Q.scorecard(runs) };
+    save();
+  } catch { scoreErrAt = Date.now(); if (!auto) toast('Chưa chấm điểm được (lỗi mạng hoặc Binance giới hạn). Thử lại sau ít phút.'); }
+  scoreBusy = false; renderScore();
+}
+function renderScoreHead() {
+  const el = $('scHead'); if (!el) return;
+  const R = S.score?.res;
+  el.textContent = scoreBusy ? scoreProg
+    : !R ? (D.live ? 'Chưa chấm. Bấm để xem cách chấm, app sẽ tự chấm sau khi quét xong.' : 'Chưa chấm. Bấm để xem.')
+    : `${S.score.sim ? 'Dữ liệu giả lập. ' : ''}Vào mọi tín hiệu ${Math.round((R.to - R.from) / 864e5 / 30)} tháng qua: thắng ${pct(R.all.rate)}, trung bình ${fmtR(R.all.avgR)} mỗi lệnh (vào ngẫu nhiên: ${fmtR(R.base.avgR)})`;
+}
+function renderScore() {
+  renderScoreHead();
+  const box = $('scOut'); if (!box) return;
+  const sc = S.score, R = sc?.res;
+  const fd = SIG.done, fs = a => Q.rStats(a.map(x => ({ r: x[4] })));
+  const F = { all: fs(fd), green: fs(fd.filter(x => x[5] === 'g')), big: fs(fd.filter(x => x[6])) };
+  const line = (lab, x, base) => `<tr${base ? ' class="base"' : ''}><td>${lab}${x.n && x.n < 30 ? ' <small class="mute">(ít mẫu)</small>' : ''}</td><td>${x.n}</td><td>${x.n ? pct(x.rate) : '—'}</td><td class="${x.n ? cls(x.avgR) : ''}">${x.n ? fmtR(x.avgR) : '—'}</td></tr>`;
+  let body = '';
+  if (R) {
+    const A = R.all, Bs = R.base, G = R.green, cmp = [];
+    const v = A.n < 30 ? ['warnbox', `Mới có ${A.n} lệnh, chưa đủ để kết luận.`]
+      : A.avgR > 0.05 && A.avgR - Bs.avgR > 0.05 ? ['okbox', `Trong giai đoạn này, tín hiệu của app tốt hơn vào lệnh ngẫu nhiên (${fmtR(A.avgR)} so với ${fmtR(Bs.avgR)} mỗi lệnh). Vẫn chỉ là xác suất: chuỗi thua 5 đến 8 lệnh liền vẫn có thể xảy ra.`]
+      : A.avgR > 0 ? ['warnbox', `Tín hiệu có lãi nhẹ (${fmtR(A.avgR)} mỗi lệnh) nhưng chưa hơn rõ vào lệnh ngẫu nhiên (${fmtR(Bs.avgR)}). Nên giao dịch thử bằng tiền ảo trước khi dùng tiền thật.`]
+      : ['warnbox', `Trong giai đoạn này, vào mọi tín hiệu sẽ lỗ sau phí (${fmtR(A.avgR)} mỗi lệnh; vào ngẫu nhiên ${fmtR(Bs.avgR)}). Chưa nên dùng tiền thật theo tín hiệu, chỉ nên giao dịch thử bằng tiền ảo.`];
+    if (G.n >= 20) cmp.push(G.avgR > A.avgR + 0.05 ? `Chỉ vào lệnh đèn xanh cho kết quả tốt hơn (${fmtR(G.avgR)} mỗi lệnh).` : G.avgR < A.avgR - 0.05 ? `Lọc đèn xanh chưa giúp kết quả tốt hơn trong giai đoạn này (${fmtR(G.avgR)} mỗi lệnh).` : `Lệnh đèn xanh cho kết quả tương tự (${fmtR(G.avgR)} mỗi lệnh).`);
+    if (R.aligned.n >= 20 && R.against.n >= 20) cmp.push(R.aligned.avgR > R.against.avgR ? `Lệnh cùng chiều xu hướng BTC tốt hơn lệnh ngược chiều (${fmtR(R.aligned.avgR)} so với ${fmtR(R.against.avgR)}).` : `Lệnh ngược chiều xu hướng BTC lại tốt hơn trong giai đoạn này (${fmtR(R.against.avgR)} so với ${fmtR(R.aligned.avgR)}).`);
+    if (R.long.n >= 20 && R.short.n >= 20) cmp.push(`LONG ${fmtR(R.long.avgR)}, SHORT ${fmtR(R.short.avgR)} mỗi lệnh.`);
+    body = `${sc.sim ? '<div class="simbar" style="margin:0 0 8px;border-radius:10px">Đây là kết quả trên <b>dữ liệu giả lập</b>, không nói gì về thị trường thật. Mở app với giá thật để chấm điểm thật.</div>' : ''}
+      <p class="small" style="margin:0 0 8px">App chạy lại đúng công thức tín hiệu trên nến 4H và 1H từ <b>${fmtDay(R.from, 1)}</b> tới <b>${fmtDay(R.to, 1)}</b> của <b>${R.coins} coin</b> ${sc.sim ? '' : 'vốn hóa lớn nhất'}, giả sử bạn vào <b>mọi</b> tín hiệu LONG/SHORT đúng kế hoạch: vào trong vùng vào (hoặc lệnh chờ ở mép vùng, chờ tối đa 1 ngày), thoát hết ở chốt lời 1 hoặc cắt lỗ, giữ tối đa 5 ngày, đã trừ phí Binance.</p>
+      <div class="${v[0]}">${v[1]}${cmp.length ? ' ' + cmp.join(' ') : ''}</div>
+      <div class="scroll"><table class="sctab"><thead><tr><th>Nhóm lệnh</th><th>Số lệnh</th><th>Thắng</th><th>TB mỗi lệnh</th></tr></thead><tbody>
+        ${line('Tất cả tín hiệu LONG/SHORT', A)}${line('🟢 Chỉ lệnh đèn xanh', G)}${line('Đèn vàng hoặc đỏ', R.notGreen)}${line('LONG', R.long)}${line('SHORT', R.short)}${line('Mức mạnh', R.strong)}${line('Mức thường', R.normal)}${line('Cùng chiều xu hướng BTC', R.aligned)}${line('Ngược chiều xu hướng BTC', R.against)}${line('R:R từ 1.5 trở lên', R.rr15)}
+        ${line('Vào ngẫu nhiên (để so sánh)', Bs, 1)}${line('Ngẫu nhiên, chỉ Long', R.baseLong, 1)}${line('Ngẫu nhiên, chỉ Short', R.baseShort, 1)}
+      </tbody></table></div>
+      <p class="small mute"><b>R là gì?</b> 1R là số tiền bạn chấp nhận mất nếu chạm cắt lỗ. ${fmtR(0.1)} mỗi lệnh nghĩa là: nếu mỗi lệnh bạn rủi ro 10 $, trung bình mỗi lệnh lãi 1 $ sau phí. Tỷ lệ thắng dưới 50% vẫn có thể có lãi nếu mỗi lần thắng được nhiều hơn mỗi lần thua.</p>
+      <p class="small mute">Cách chấm: ở mỗi mốc 8 giờ, app tính tín hiệu chỉ bằng dữ liệu có tới lúc đó (không nhìn trước tương lai), mỗi coin một lệnh mỗi lúc. Không có dữ liệu phái sinh quá khứ nên điểm có thể hơi khác bảng hiện tại. Nếu một nến chạm cả cắt lỗ và chốt lời, app tính là thua. Phí: Spot 0,1%, Futures 0,05% mỗi chiều. “Vào ngẫu nhiên” là chọn Long hoặc Short bằng tung đồng xu ở mọi mốc, cùng cách vào và thoát lệnh. ${R.nofill ? `${R.nofill} lệnh chờ không khớp trong 1 ngày nên không tính.` : ''} Kết quả quá khứ không bảo đảm tương lai.</p>`;
+  } else body = `<p class="small" style="margin:0 0 8px">Bảng điểm trả lời câu hỏi: <b>nếu vào mọi tín hiệu LONG/SHORT của app thì thắng bao nhiêu, lãi hay lỗ sau phí, có hơn vào lệnh ngẫu nhiên không?</b> App tải khoảng 5 tháng nến 4H và 1H của 30 coin lớn nhất từ Binance, chạy lại công thức rồi chấm. Mất khoảng nửa phút.</p>`;
+  const fwd = `<h4 style="margin:12px 0 4px">Sổ theo dõi tín hiệu thật</h4><p class="small" style="margin:0">${fd.length
+    ? `App tự ghi mỗi tín hiệu LONG/SHORT mới khi đang mở (từ ${fmtDay(SIG.since, 1)}) rồi chấm khi có kết quả. Đã có kết quả <b>${F.all.n}</b> lệnh: thắng <b>${pct(F.all.rate)}</b>, trung bình <b class="${cls(F.all.avgR)}">${fmtR(F.all.avgR)}</b> mỗi lệnh.${F.green.n ? ` Đèn xanh: ${F.green.n} lệnh, ${fmtR(F.green.avgR)}.` : ''}${F.big.n ? ` Coin trên 1 tỷ $: ${F.big.n} lệnh, ${fmtR(F.big.avgR)}.` : ''}`
+    : `App tự ghi mỗi tín hiệu LONG/SHORT mới khi đang mở (từ ${fmtDay(SIG.since, 1)}) rồi chấm khi có kết quả (thường sau 1 đến 5 ngày).`} Đang chờ kết quả: ${SIG.open.length}.${SIG.nofill ? ` Lệnh chờ không khớp: ${SIG.nofill}.` : ''}${F.all.n < 20 ? ' Cần thêm thời gian để đủ mẫu.' : ''}</p>`;
+  box.innerHTML = body + fwd + `<div class="row" style="margin-top:10px"><button class="sm ${R ? '' : 'pri'}" id="scRun" ${scoreBusy ? 'disabled' : ''}>${scoreBusy ? esc(scoreProg) : R ? 'Chấm điểm lại' : 'Chấm điểm ngay'}</button><span class="small mute">${R ? `Lần chấm: ${fmtT(sc.t)}.` : ''} ${D.live ? 'App tự chấm lại mỗi ngày khi mở với giá thật.' : ''}</span></div>`;
+}
+$('scOut').addEventListener('click', e => { if (e.target.id === 'scRun') runScore(false); });
 
 /* ---------- Cảnh báo ---------- */
 function renderAlerts() {
@@ -941,7 +1235,7 @@ $('bkLoad').onclick = () => {
 let resetArm = 0;
 $('bkReset').onclick = () => {
   if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('bkReset').textContent = 'Bấm lần nữa để xác nhận xóa'; setTimeout(() => $('bkReset').textContent = 'Xóa toàn bộ dữ liệu', 4000); return; }
-  S.journal.forEach(e => img.del(e.id)); S = structuredClone(DEF); _pw = null; save(); analyze(); render(); toast('Đã xóa toàn bộ dữ liệu.');
+  S.journal.forEach(e => img.del(e.id)); S = structuredClone(DEF); SIG = { since: Date.now(), open: [], done: [], nofill: 0, last: {} }; saveSig(); _pw = null; save(); analyze(); render(); toast('Đã xóa toàn bộ dữ liệu.');
 };
 $('bkDemo').onclick = () => {
   const p = id => price(id) || Q.makeCoin(id).base, d = n => { const x = new Date(Date.now() - n * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -1043,6 +1337,7 @@ $('board').addEventListener('click', async e => {
   if (btn) {
     const id = btn.closest('.bd').dataset.id, g = signalOf(id); if (!g) return;
     if (btn.dataset.act === 'chart') return openDetail(id, g.side);
+    if (btn.dataset.act === 'paper') return openPaper({ id, side: g.side });
     if (btn.dataset.act === 'journal') return openJ({ coin: id, dir: g.side, entry: +g.plan.entry.toPrecision(6), sl: +g.plan.sl.toPrecision(6), signals: [] });
     if (btn.dataset.act === 'watch') {
       if (S.watch.includes(id)) S.watch = S.watch.filter(x => x !== id); else S.watch.push(id);

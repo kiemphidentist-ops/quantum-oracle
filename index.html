@@ -108,8 +108,15 @@
       <li><b>Xu hướng BTC</b> (dòng trên bảng): phần lớn coin chạy theo Bitcoin. Long khi BTC đang giảm, hoặc Short khi BTC đang tăng, là đi ngược dòng nên không được đèn xanh.</li>
       <li><b class="futtag" style="margin:0">Futures</b>: mã chỉ giao dịch trên Binance Futures (hợp đồng tương lai), không mua được trên Spot. <b class="futtag idx" style="margin:0">Chỉ số</b>: BTCDOM (tỷ lệ thống trị của Bitcoin) và ALL (rổ coin), không phải coin.</li>
       <li><b class="warn">⚠ xa 20%</b> dưới giá Cắt lỗ: giá đang biến động rất mạnh nên điểm cắt lỗ ở xa (hơn 15% so với giá vào; app không bao giờ đặt xa quá 20%). Mã như vậy không được xếp “mạnh”, người mới nên bỏ qua.</li>
+      <li><b>🧪 Giao dịch thử</b>: bấm vào một dòng rồi chọn “Giao dịch thử” để tập vào lệnh bằng tiền ảo theo giá thật. App tự khớp lệnh, chốt lời, cắt lỗ và trừ phí; xem kết quả ở thẻ Danh mục.</li>
+      <li><b>Bảng điểm</b> (ngay dưới phần này): nếu vào mọi tín hiệu trong khoảng 5 tháng qua thì thắng bao nhiêu, lãi hay lỗ sau phí, so với vào lệnh ngẫu nhiên. Xem trước khi tin tín hiệu.</li>
       <li><b>Bấm vào một dòng</b> để xem chi tiết cả hai phía, khối lượng nên vào theo vốn của bạn, tiên đoán 7 và 30 ngày, và mở biểu đồ.</li>
     </ul>
+  </details>
+
+  <details class="card scbox" id="scBox">
+    <summary><b>Bảng điểm: tín hiệu của app đúng bao nhiêu?</b><span id="scHead" class="small mute">Chưa chấm.</span></summary>
+    <div id="scOut" style="margin-top:10px"></div>
   </details>
 
   <div class="bdtools">
@@ -171,7 +178,11 @@
 
 <!-- DANH MỤC -->
 <section class="view" id="v-folio">
-  <div class="row"><h2 style="margin:0">Danh mục</h2><span class="sp"></span><button class="pri" id="addTrade">+ Giao dịch</button></div>
+  <div class="card" id="ppCard">
+    <div class="row"><h2 style="margin:0">🧪 Giao dịch thử bằng tiền ảo</h2><span class="sp"></span><button class="pri sm" id="ppAdd">+ Lệnh thử</button></div>
+    <div id="ppBox" style="margin-top:10px"></div>
+  </div>
+  <div class="row" style="margin-top:22px"><h2 style="margin:0">Danh mục thật của bạn</h2><span class="sp"></span><button class="pri" id="addTrade">+ Giao dịch</button></div>
   <div class="grid g2" style="margin-top:12px">
     <div class="card"><h3>Tổng quan</h3><div id="pfSum"></div></div>
     <div class="card"><h3>Tỷ trọng</h3><div id="pfPie" class="pie"></div></div>
@@ -282,6 +293,18 @@
   <div class="fg"><label>Số lượng<input id="tQty" type="number" step="any" inputmode="decimal" required></label><label>Giá ($)<input id="tPrice" type="number" step="any" inputmode="decimal" required></label></div>
   <div class="fg"><label>Ngày<input id="tDate" type="date" required></label><label>Phí ($)<input id="tFee" type="number" step="any" inputmode="decimal" value="0"></label></div>
   <div class="row"><button type="button" class="ghost" id="tCancel">Hủy</button><button class="pri" id="tSave" value="save">Lưu</button></div>
+</form></dialog>
+
+<dialog id="dPaper"><form method="dialog" id="fPaper">
+  <h2 style="margin:0">🧪 Giao dịch thử bằng tiền ảo</h2>
+  <p class="small mute" style="margin:0" id="ppPlanNote"></p>
+  <div class="fg"><label>Coin<input id="ppCoin" list="allSyms" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã, ví dụ BTC"></label><label>Hướng<select id="ppSide"><option value="long">Long</option><option value="short">Short</option></select></label></div>
+  <div class="fg"><label>Cách vào<select id="ppHow"><option value="market">Vào ngay</option><option value="limit">Lệnh chờ</option></select></label><label>Giá vào ($)<input id="ppEntry" type="number" step="any" inputmode="decimal"></label></div>
+  <div class="fg"><label>Cắt lỗ ($)<input id="ppSL" type="number" step="any" inputmode="decimal"></label><label>Rủi ro (% số dư)<input id="ppRisk" type="number" step="0.1" min="0.1" max="5" inputmode="decimal"></label></div>
+  <div class="fg"><label>Chốt lời 1 ($)<input id="ppTP1" type="number" step="any" inputmode="decimal"></label><label>Chốt lời 2 ($)<input id="ppTP2" type="number" step="any" inputmode="decimal" placeholder="Không bắt buộc"></label></div>
+  <label>Loại tài khoản<select id="ppAcct"><option value="fut">Futures (phí 0,05% mỗi chiều)</option><option value="spot">Spot (phí 0,1% mỗi chiều, chỉ Long)</option></select></label>
+  <div id="ppPrev" class="capbox"></div>
+  <div class="row"><button type="button" class="ghost" id="ppCancel">Hủy</button><button class="pri" id="ppOk" value="ok">Mở lệnh thử</button></div>
 </form></dialog>
 
 <dialog id="dJ"><form method="dialog" id="fJ">

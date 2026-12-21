@@ -183,10 +183,10 @@ function simTickers() {
     return { id, sym: c.sym, price: c.base, ch24: (r() - 0.5) * 10, qv: 1e9 / (i + 1) }; });
 }
 const SPOT_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com'];
-async function fetchCandles(coin, tf, limit = 500, minBars = 51) {
+async function fetchCandles(coin, tf, limit = 500, minBars = 51, end = 0) {
   let err;
   const fut = coin.fut || FUT_ONLY.has(coin.id);
-  const urls = (fut ? [`${FAPI}/fapi/v1`] : SPOT_HOSTS.map(h => h + '/api/v3')).map(b => `${b}/klines?symbol=${encodeURIComponent(coin.sym)}&interval=${tf}&limit=${limit}`);
+  const urls = (fut ? [`${FAPI}/fapi/v1`] : SPOT_HOSTS.map(h => h + '/api/v3')).map(b => `${b}/klines?symbol=${encodeURIComponent(coin.sym)}&interval=${tf}&limit=${limit}${end ? '&endTime=' + end : ''}`);
   for (const u of urls) {
     try {
       const d = await getJSON(u);
@@ -196,6 +196,19 @@ async function fetchCandles(coin, tf, limit = 500, minBars = 51) {
     } catch (e) { err = e; }
   }
   throw err || new Error('no data');
+}
+// Lịch sử dài hơn 1000 nến: tải lùi từng trang (Binance trả tối đa 1000 nến mỗi lần)
+async function fetchHistory(coin, tf, total) {
+  let out = [], end = 0;
+  while (out.length < total) {
+    const n = Math.min(1000, total - out.length);
+    let k;
+    try { k = await fetchCandles(coin, tf, n, out.length ? 1 : 60, end); } catch (e) { if (out.length) break; throw e; }
+    out = k.concat(out);
+    if (k.length < n) break;
+    end = k[0].t - 1;
+  }
+  return out;
 }
 async function fetchMarkets() {
   const ids = COINS.map(c => c.cg).join(',');
@@ -746,6 +759,198 @@ function calibrate(bt, prior = 8) {
   return w;
 }
 
+/* ---------- Giao dịch thử bằng tiền ảo ---------- */
+// Phí taker mỗi chiều trên Binance (chưa giảm giá BNB): Spot 0,1%, Futures 0,05%
+const FEE = { spot: 0.001, fut: 0.0005 };
+const HOUR = 3600e3;
+// Coin có hợp đồng vĩnh cửu USDT để Short không (null = chưa biết, ví dụ khi chạy giả lập)
+function hasPerp(id) {
+  if (!futInfo.coins) return null;
+  const alias = { LUNA: 'LUNA2', RAY: 'RAYSOL', DODO: 'DODOX' }[id];
+  return [id, '1000' + id, '10000' + id, '1000000' + id, '1M' + id, alias].some(x => x && futInfo.coins.has(x + 'USDT'));
+}
+// o = { id, side: 'long'|'short', market, entry, sl, tp: [tp1, tp2?], qty, fee, at, exp }
+function paperNew(o) {
+  const p = { ...o, st: 'wait', fill: null, filledAt: null, left: 1, slNow: o.sl, pnl: 0, fees: 0, risk0: 0, tp1Hit: false, exits: [], next: o.at };
+  if (o.market) fillAt(p, o.entry, o.at);
+  return p;
+}
+function fillAt(p, px, t) {
+  const f = p.qty * px * p.fee;
+  p.st = 'open'; p.fill = px; p.filledAt = t; p.fees += f; p.pnl -= f; p.risk0 = p.qty * Math.abs(px - p.sl);
+}
+function closePart(p, frac, px, t, why) {
+  frac = Math.min(frac, p.left);
+  const q = p.qty * frac, f = q * px * p.fee;
+  p.pnl += q * (px - p.fill) * (p.side === 'long' ? 1 : -1) - f; p.fees += f;
+  p.left = Math.round((p.left - frac) * 1e6) / 1e6;
+  p.exits.push({ frac, px, t, why });
+  if (p.left <= 0) { p.left = 0; p.st = 'closed'; p.closedAt = t; p.why = why; }
+}
+// Một nến (hoặc giá hiện tại). Thận trọng: nến chạm cả cắt lỗ và chốt lời thì tính cắt lỗ trước;
+// nến vừa khớp lệnh chờ chỉ xét cắt lỗ. Chạm chốt lời 1: đóng một nửa, dời cắt lỗ về giá vào (hòa vốn).
+function stepBar(p, b, t, live) {
+  const L = p.side === 'long';
+  // Nến đã đóng mở cửa vượt mức (nhảy giá): khớp ở giá mở cửa. Giá hiện tại: coi giá đi liên tục, khớp đúng ở mức đặt.
+  const at = lvl => live ? lvl : L ? Math.min(lvl, b.o) : Math.max(lvl, b.o);
+  if (p.st === 'wait') {
+    if (b.t != null && b.t >= p.exp) { p.st = 'cancel'; p.closedAt = p.exp; p.why = 'exp'; return; }
+    if (!(L ? b.l <= p.entry : b.h >= p.entry)) return;
+    fillAt(p, at(p.entry), t);
+    if (L ? b.l <= p.slNow : b.h >= p.slNow) closePart(p, p.left, p.slNow, t, 'sl');
+    return;
+  }
+  if (p.st !== 'open') return;
+  if (L ? b.l <= p.slNow : b.h >= p.slNow) {
+    closePart(p, p.left, at(p.slNow), t, p.tp1Hit ? 'be' : 'sl');
+    return;
+  }
+  if (!p.tp1Hit && (L ? b.h >= p.tp[0] : b.l <= p.tp[0])) {
+    p.tp1Hit = true;
+    if (p.tp[1]) { closePart(p, 0.5, p.tp[0], t, 'tp1'); p.slNow = p.fill; }
+    else { closePart(p, p.left, p.tp[0], t, 'tp1'); return; }
+  }
+  if (p.tp1Hit && p.tp[1] && p.st === 'open' && (L ? b.h >= p.tp[1] : b.l <= p.tp[1])) closePart(p, p.left, p.tp[1], t, 'tp2');
+}
+// Cập nhật lệnh thử: các nến ĐÃ ĐÓNG mở sau lần xét trước, rồi giá hiện tại. Trả về true nếu trạng thái đổi.
+function paperStep(p, bars, px, now = Date.now(), barMs = HOUR) {
+  if (p.st !== 'open' && p.st !== 'wait') return false;
+  const before = p.st + p.left + p.exits.length;
+  for (const b of bars || []) {
+    if (b.t < p.next || b.closed === false || b.t + barMs > now) continue;
+    stepBar(p, b, b.t + barMs);
+    p.next = b.t + barMs;
+    if (p.st !== 'open' && p.st !== 'wait') break;
+  }
+  if (p.st === 'wait' && now >= p.exp) { p.st = 'cancel'; p.closedAt = p.exp; p.why = 'exp'; }
+  if ((p.st === 'open' || p.st === 'wait') && px > 0) stepBar(p, { o: px, h: px, l: px, c: px }, now, true);
+  return before !== p.st + p.left + p.exits.length;
+}
+function paperClose(p, px, now = Date.now(), why = 'manual') {
+  if (p.st === 'wait') { p.st = 'cancel'; p.closedAt = now; p.why = 'user'; return p; }
+  if (p.st === 'open' && px > 0) closePart(p, p.left, px, now, why);
+  return p;
+}
+// Lãi/lỗ tạm tính của phần còn mở (đã trừ phí đóng lệnh dự kiến)
+function paperOpenPnl(p, px) {
+  if (p.st !== 'open' || !(px > 0)) return p.st === 'open' ? p.pnl : 0;
+  const q = p.qty * p.left;
+  return p.pnl + q * (px - p.fill) * (p.side === 'long' ? 1 : -1) - q * px * p.fee;
+}
+function paperStats(list, start) {
+  const done = list.filter(p => p.st === 'closed').sort((a, b) => a.closedAt - b.closedAt);
+  let eq = start, peak = start, mdd = 0, gw = 0, gl = 0;
+  const curve = [{ t: done.length ? done[0].filledAt : Date.now(), v: start }];
+  for (const p of done) {
+    eq += p.pnl; peak = Math.max(peak, eq); mdd = Math.max(mdd, (peak - eq) / peak);
+    if (p.pnl > 0) gw += p.pnl; else gl -= p.pnl;
+    curve.push({ t: p.closedAt, v: eq });
+  }
+  const rs = done.map(p => p.pnl / (p.risk0 || 1)), wins = done.filter(p => p.pnl > 0).length;
+  return { n: done.length, wins, rate: done.length ? wins / done.length : 0, pnl: eq - start, bal: eq,
+    avgR: rs.length ? rs.reduce((s, x) => s + x, 0) / rs.length : 0, pf: gl ? gw / gl : gw ? Infinity : 0, mdd,
+    best: done.length ? Math.max(...done.map(p => p.pnl)) : 0, worst: done.length ? Math.min(...done.map(p => p.pnl)) : 0, curve };
+}
+
+/* ---------- Bảng điểm tín hiệu ---------- */
+// Một lệnh theo kế hoạch. p0 = giá lúc có tín hiệu; bars = các nến SAU thời điểm đó.
+// Giá trong vùng vào: vào ngay ở p0. Giá chưa tới vùng: lệnh chờ ở mép vùng, chờ tối đa W nến. Giá đã qua vùng: bỏ qua.
+// Thoát toàn bộ ở chốt lời 1 hoặc cắt lỗ, quá H nến thì đóng theo giá. Nến chạm cả hai mức: tính cắt lỗ.
+// Kết quả r tính theo R (1R = khoảng cách vào lệnh tới cắt lỗ), đã trừ phí hai chiều.
+function evalTrade(bars, p0, pl, L, opt = {}) {
+  const W = opt.W ?? 6, H = opt.H ?? 30, fee = opt.fee ?? FEE.spot, tol = opt.tol ?? 0;
+  const { eLo, eHi, sl, tp } = pl;
+  let entry = null, j0 = 0;
+  const res = (out, x, j) => ({ out, entry, exit: x, j, r: ((L ? x - entry : entry - x) - fee * (entry + x)) / Math.abs(entry - sl) });
+  if (p0 >= eLo - tol && p0 <= eHi + tol) entry = p0;
+  else if (L ? p0 < eLo : p0 > eHi) return { out: 'past' };
+  else {
+    const lim = L ? eHi : eLo;
+    for (let j = 0; j < Math.min(W, bars.length); j++) {
+      const b = bars[j];
+      if (L ? b.l <= lim : b.h >= lim) { entry = L ? Math.min(lim, b.o) : Math.max(lim, b.o); j0 = j; break; }
+    }
+    if (entry == null) return { out: bars.length >= W ? 'nofill' : 'open' };
+    const b = bars[j0];
+    if (L ? b.l <= sl : b.h >= sl) return res('sl', sl, j0);
+    j0++;
+  }
+  if (!(Math.abs(entry - sl) > 0) || (L ? entry <= sl : entry >= sl)) return { out: 'past' };
+  const end = Math.min(bars.length, j0 + H);
+  for (let j = j0; j < end; j++) {
+    const b = bars[j];
+    if (L ? b.l <= sl : b.h >= sl) return res('sl', L ? Math.min(sl, b.o) : Math.max(sl, b.o), j);
+    if (L ? b.h >= tp : b.l <= tp) return res('tp', tp, j);
+  }
+  if (bars.length >= j0 + H) return res('time', bars[j0 + H - 1].c, j0 + H - 1);
+  return { out: 'open', entry };
+}
+// Mức tín hiệu giống bảng Tín hiệu: 3 = mạnh, 2 = LONG/SHORT, 1 = nghiêng, 0 = chờ
+function sigLevel(a) {
+  const diff = a.scoreL - a.score, L = diff > 0, sc = L ? a.scoreL : a.score, ad = Math.abs(diff);
+  return { L, sc, level: ad >= 15 && sc >= 60 ? 3 : ad >= 15 && sc >= 45 ? 2 : ad >= 8 && sc >= 25 ? 1 : 0 };
+}
+// Chạy lại tín hiệu trên dữ liệu quá khứ của một coin (khung 4H + 1D; không có 1H và dữ liệu phái sinh lịch sử).
+// Mỗi coin chỉ giữ một lệnh mỗi lúc. Mốc so sánh: ở mỗi mốc thời gian chọn hướng ngẫu nhiên, cùng cách vào và thoát lệnh.
+function replayCoin(id, data, opt = {}) {
+  const k4 = data.k4.filter(x => x.closed !== false), k1 = data.k1 ? data.k1.filter(x => x.closed !== false) : null, d1 = data.d1 || null;
+  const step = opt.step || 2, W = opt.W ?? 6, H = opt.H ?? 30, w = opt.weights || {}, n4 = opt.n4 || 260, n1 = opt.n1 || 160;
+  const acct = opt.account || 10000, riskPct = opt.risk || 1, atrM = opt.atrMult || 0.5, btc = opt.btc || null;
+  const feeOf = L => L && !opt.futOnly ? FEE.spot : FEE.fut;
+  const rnd = rng(seedOf(id + ':rnd'));
+  const trades = [], base = []; let nofill = 0, busy = -1, hi = 0, di = 0, bi = 0;
+  const start = Math.max(60, Math.min(n4 - 1, k4.length - 40));
+  for (let i = start; i < k4.length - 1; i += step) {
+    const tEnd = k4[i].t + 4 * HOUR;
+    const by = { '4h': k4.slice(Math.max(0, i - n4 + 1), i + 1) };
+    if (k1) { while (hi < k1.length && k1[hi].t + HOUR <= tEnd) hi++; if (hi >= 60) by['1h'] = k1.slice(Math.max(0, hi - n1), hi); }
+    if (d1) { while (di < d1.length && d1[di].t + 86400e3 <= tEnd) di++; if (di >= 60) by['1d'] = d1.slice(Math.max(0, di - 300), di); }
+    let a;
+    try { a = analyzeCoin(by, null, w, false); } catch { continue; }
+    const t4 = a.tfs['4h'], p0 = k4[i].c, bars = k4.slice(i + 1);
+    const planOf = L => { const pl = (L ? longPlan : tradePlan)(t4, acct, riskPct, atrM); return { ...pl, tp: pl.targets[0] }; };
+    // mốc so sánh: hướng ngẫu nhiên, cùng cách vào và thoát lệnh
+    const Lr = rnd() < 0.5, pr = planOf(Lr), rr = evalTrade(bars, p0, pr, Lr, { W, H, fee: feeOf(Lr), tol: pr.atr * 0.15 });
+    if (rr.out === 'tp' || rr.out === 'sl' || rr.out === 'time') base.push({ r: rr.r, L: Lr });
+    if (i <= busy) continue;
+    const s = sigLevel(a);
+    if (s.level < 2) continue;
+    const pl = planOf(s.L); let lv = s.level; if (pl.wide && lv === 3) lv = 2;
+    const tol = pl.atr * 0.15, dist = (pl.entry / p0 - 1) * 100;
+    const st = (s.L ? p0 <= pl.sl : p0 >= pl.sl) ? 'x' : p0 >= pl.eLo - tol && p0 <= pl.eHi + tol ? 'in' : (s.L ? p0 > pl.eHi : p0 < pl.eLo) ? 'wait' : 'past';
+    if (st === 'x' || st === 'past') continue;
+    const r = evalTrade(bars, p0, pl, s.L, { W, H, fee: feeOf(s.L), tol });
+    if (r.out === 'past') continue;
+    if (r.out === 'open') break;
+    if (r.out === 'nofill') { nofill++; busy = i + W; continue; }
+    let trend = null;
+    if (btc && id !== 'BTC') { while (bi < btc.length && btc[bi].t + 86400e3 <= tEnd) bi++; trend = btcTrend(btc.slice(Math.max(0, bi - 200), bi)); }
+    const conf = s.L ? a.stateL === 'confirmed' : a.state === 'collapsed';
+    const lt = light({ id, level: lv, L: s.L, sc: s.sc, conf, st, dist, rr: pl.rr[0], wide: pl.wide, slPct: pl.slPct, btc: trend, live: false }).c;
+    trades.push({ t: k4[i].t, L: s.L, lv, sc: s.sc, out: r.out, r: r.r, rr: pl.rr[0], wide: pl.wide, btc: trend ? trend.dir : null, lt });
+    busy = i + 1 + r.j;
+  }
+  return { id, trades, base, nofill, from: k4[Math.min(start, k4.length - 1)].t, to: k4[k4.length - 1].t };
+}
+function rStats(list) {
+  const n = list.length, wins = list.filter(x => x.r > 0).length, sum = list.reduce((s, x) => s + x.r, 0);
+  return { n, wins, rate: n ? wins / n : 0, avgR: n ? sum / n : 0, sumR: sum };
+}
+// Gộp kết quả nhiều coin thành bảng điểm
+function scorecard(runs) {
+  const all = runs.flatMap(x => x.trades), base = runs.flatMap(x => x.base);
+  const al = x => x.btc === 'up' || x.btc === 'down' ? (x.L ? x.btc === 'up' : x.btc === 'down') : null;
+  return {
+    all: rStats(all), green: rStats(all.filter(x => x.lt === 'g')), notGreen: rStats(all.filter(x => x.lt !== 'g')),
+    long: rStats(all.filter(x => x.L)), short: rStats(all.filter(x => !x.L)),
+    strong: rStats(all.filter(x => x.lv === 3)), normal: rStats(all.filter(x => x.lv === 2)),
+    aligned: rStats(all.filter(x => al(x) === true)), against: rStats(all.filter(x => al(x) === false)), rr15: rStats(all.filter(x => x.rr >= 1.5)),
+    base: rStats(base), baseLong: rStats(base.filter(x => x.L)), baseShort: rStats(base.filter(x => !x.L)),
+    nofill: runs.reduce((s, x) => s + x.nofill, 0), coins: runs.length,
+    from: Math.min(...runs.map(x => x.from)), to: Math.max(...runs.map(x => x.to))
+  };
+}
+
 /* ---------- Danh mục ---------- */
 function portfolio(trades, prices) {
   const pos = {}; let realized = 0, fees = 0;
@@ -829,7 +1034,7 @@ function personalWeights(js) {
   return w;
 }
 
-const API = { makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+const API = { fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
