@@ -74,7 +74,8 @@
 <!-- GỢI Ý LỆNH -->
 <section class="view" id="v-ideas">
   <div class="row" style="margin-top:4px"><h1 class="bdh">Bảng tín hiệu Long / Short</h1></div>
-  <p class="small mute" style="margin:4px 0 10px" id="bdSum">Đang tải…</p>
+  <p class="small mute" style="margin:4px 0 6px" id="bdSum">Đang tải…</p>
+  <p class="btcbar small" id="btcBar" hidden></p>
 
   <details class="card help" id="help">
     <summary>Cách đọc bảng (dành cho người mới)</summary>
@@ -101,25 +102,31 @@
       <li><b>R:R</b>: lãi ở Chốt lời 1 chia cho lỗ tối đa nếu chạm Cắt lỗ. Từ 1.5 trở lên mới đáng cân nhắc.</li>
       <li><b>24h tới</b>: giá dự kiến sau 24 giờ và % so với giá hiện tại. Đây là xác suất, không phải chắc chắn.</li>
       <li><b>Cao nhất / Thấp nhất N tháng</b>: mức giá cao nhất và thấp nhất mà giá có khoảng 5 trên 10 khả năng chạm tới trong N tháng tới (chọn từ 1 đến 6 tháng ở ô “Cao/thấp nhất trong”). Bấm vào một dòng để xem đủ 1–6 tháng.</li>
-      <li><b class="futtag" style="margin:0">Futures</b>: mã chỉ giao dịch trên Binance Futures (hợp đồng tương lai), không mua được trên Spot.</li>
+      <li><b>Chấm màu trước tên mã</b>: <b>🟢 Có thể cân nhắc</b> (tín hiệu đủ mạnh, R:R tốt, giá ở gần vùng vào, cùng chiều xu hướng BTC, vốn hóa đủ lớn), <b>🟡 Chờ thêm</b> (còn thiếu điều kiện), <b>🔴 Nên tránh</b> (cắt lỗ quá xa, thanh khoản thấp hoặc sắp mở khóa lớn). Bấm vào dòng để xem lý do. Đèn xanh vẫn chỉ là xác suất, không phải chắc thắng.</li>
+      <li><b>Chế độ người mới</b>: chỉ hiện coin vốn hóa trên 1 tỷ $, giao dịch trên 10 triệu $/ngày, bỏ mã biến động quá mạnh, đèn xanh xếp lên đầu. Người mới nên bắt đầu ở đây và chỉ vào lệnh nhỏ.</li>
+      <li><b>Vốn hóa</b> = lượng coin đang lưu hành × giá. Vốn hóa càng lớn, giá càng khó bị làm giá. <b>#12</b> là hạng vốn hóa trên toàn thị trường. <b class="ulk" style="margin:0">Mở khóa 24/12</b>: sắp có token của đội ngũ hoặc nhà đầu tư được phép bán ra (từ 0.5% lượng lưu hành trong 14 ngày tới), giá thường bị áp lực bán quanh ngày đó.</li>
+      <li><b>Xu hướng BTC</b> (dòng trên bảng): phần lớn coin chạy theo Bitcoin. Long khi BTC đang giảm, hoặc Short khi BTC đang tăng, là đi ngược dòng nên không được đèn xanh.</li>
+      <li><b class="futtag" style="margin:0">Futures</b>: mã chỉ giao dịch trên Binance Futures (hợp đồng tương lai), không mua được trên Spot. <b class="futtag idx" style="margin:0">Chỉ số</b>: BTCDOM (tỷ lệ thống trị của Bitcoin) và ALL (rổ coin), không phải coin.</li>
       <li><b class="warn">⚠ xa 20%</b> dưới giá Cắt lỗ: giá đang biến động rất mạnh nên điểm cắt lỗ ở xa (hơn 15% so với giá vào; app không bao giờ đặt xa quá 20%). Mã như vậy không được xếp “mạnh”, người mới nên bỏ qua.</li>
       <li><b>Bấm vào một dòng</b> để xem chi tiết cả hai phía, khối lượng nên vào theo vốn của bạn, tiên đoán 7 và 30 ngày, và mở biểu đồ.</li>
     </ul>
   </details>
 
   <div class="bdtools">
-    <div class="chips" id="bdF"><button data-f="all" class="on">Tất cả</button><button data-f="long">LONG</button><button data-f="short">SHORT</button><button data-f="in">Trong vùng vào</button><button data-f="watch">Đang theo dõi</button></div>
+    <div class="chips" id="bdF"><button data-f="all" class="on">Tất cả</button><button data-f="long">LONG</button><button data-f="short">SHORT</button><button data-f="in">Trong vùng vào</button><button data-f="watch">Đang theo dõi</button><button data-f="green">🟢 Đèn xanh</button></div>
+    <div class="row small"><label class="chk"><input type="checkbox" id="bdNewbie"> <span><b>Chế độ người mới</b>: chỉ coin vốn hóa trên 1 tỷ $, thanh khoản tốt, đèn xanh lên đầu</span></label>
+      <label class="chk"><input type="checkbox" id="bdCapFirst" checked> <span>Vốn hóa trên 1 tỷ $ lên đầu</span></label></div>
     <div class="row">
       <input id="bdQ" type="search" placeholder="Lọc mã, ví dụ SOL" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1 1 160px">
       <select id="bdSort" style="flex:1 1 180px" aria-label="Sắp xếp">
-        <option value="strong">Tín hiệu mạnh nhất</option><option value="near">Gần vùng vào nhất</option><option value="rr">R:R tốt nhất</option><option value="vol">Khối lượng lớn nhất</option><option value="move">Biến động 24h mạnh nhất</option><option value="hi">Tiềm năng tăng (cao nhất dự kiến)</option><option value="lo">Rủi ro giảm (thấp nhất dự kiến)</option>
+        <option value="strong">Tín hiệu mạnh nhất</option><option value="near">Gần vùng vào nhất</option><option value="rr">R:R tốt nhất</option><option value="vol">Khối lượng lớn nhất</option><option value="move">Biến động 24h mạnh nhất</option><option value="hi">Tiềm năng tăng (cao nhất dự kiến)</option><option value="lo">Rủi ro giảm (thấp nhất dự kiến)</option><option value="cap">Vốn hóa lớn nhất</option>
       </select>
       <label class="small mute" style="display:flex;align-items:center;gap:6px;flex:1 1 200px">Cao/thấp nhất trong
         <select id="bdH" aria-label="Tầm dự báo giá cao nhất và thấp nhất" style="flex:1"><option value="1">1 tháng</option><option value="2">2 tháng</option><option value="3">3 tháng</option><option value="4">4 tháng</option><option value="5">5 tháng</option><option value="6">6 tháng</option></select></label>
     </div>
     <div class="small mute"><span id="scanSt">Chưa quét toàn sàn.</span> <button id="scanBtn" class="sm ghost">Quét lại ngay</button><div class="scanbar" id="scanBar" hidden><i></i></div></div>
   </div>
-  <div class="bh" aria-hidden="true"><span>Mã</span><span>Giá · 24h</span><span>Tín hiệu · điểm</span><span>Vùng vào</span><span>Cắt lỗ</span><span>Chốt lời 1 · 2</span><span>R:R</span><span>Trạng thái</span><span>24h tới</span><span id="bhHi">Cao nhất 1 tháng</span><span id="bhLo">Thấp nhất 1 tháng</span></div>
+  <div class="bh" aria-hidden="true"><span>Mã</span><span>Giá · 24h</span><span>Vốn hóa</span><span>Tín hiệu · điểm</span><span>Vùng vào</span><span>Cắt lỗ</span><span>Chốt lời 1 · 2</span><span>R:R</span><span>Trạng thái</span><span>24h tới</span><span id="bhHi">Cao nhất 1 tháng</span><span id="bhLo">Thấp nhất 1 tháng</span></div>
   <div class="board" id="board"></div>
   <div class="row" style="justify-content:center;margin-top:12px"><button id="bdMore" hidden>Xem thêm</button></div>
 </section>
@@ -141,6 +148,10 @@
       <h3 style="margin-top:14px">Phái sinh (Binance Futures)</h3>
       <div class="kpis" id="pkDer"></div>
     </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3 style="margin:0 0 8px">Vốn hóa, nguồn cung và lịch mở khóa</h3>
+    <div id="pkCap"></div>
   </div>
   <div class="card" style="margin-top:12px">
     <div class="row"><h3 style="margin:0" id="plTitle">Kế hoạch gợi ý (short, khung 4H)</h3><span class="sp"></span>
@@ -287,6 +298,7 @@
   <div class="row"><button type="button" class="ghost" id="jCancel">Hủy</button><button class="pri" value="save">Lưu</button></div>
 </form></dialog>
 
+<script src="data/unlocks.js"></script>
 <script src="js/core.js"></script>
 <script src="js/ui.js"></script>
 </body>

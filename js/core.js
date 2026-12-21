@@ -18,7 +18,23 @@ const COINS = [
 const SIM_EXTRA = { TRX: 0.25, TON: 5.5, SUI: 4.2, DOT: 7, LTC: 105, BCH: 450, NEAR: 5.5, APT: 9.5, UNI: 14, PEPE: 0.000019, SHIB: 0.000022, ARB: 0.75, OP: 1.9,
   FIL: 5, ATOM: 6.5, INJ: 22, ETC: 27, ICP: 10, HBAR: 0.28, AAVE: 330, WIF: 2.1, SEI: 0.45, TIA: 5.5, RENDER: 7, FET: 1.3, ENA: 1.0, ORDI: 30, JUP: 0.9,
   WLD: 2.3, STX: 1.6, ALGO: 0.4, VET: 0.045, SAND: 0.6, GALA: 0.035, IMX: 1.3, LDO: 1.8, CRV: 0.95, DYDX: 1.4, FLOKI: 0.0002, BONK: 0.00003 };
-const STABLE = new Set(['USDC', 'FDUSD', 'TUSD', 'USDP', 'DAI', 'EUR', 'AEUR', 'USDE', 'BUSD', 'XUSD', 'USD1', 'EURI', 'WBTC', 'WBETH', 'BFUSD', 'RLUSD']);
+const STABLE = new Set(['USDC', 'FDUSD', 'TUSD', 'USDP', 'DAI', 'EUR', 'AEUR', 'USDE', 'BUSD', 'XUSD', 'USD1', 'EURI', 'WBTC', 'WBETH', 'BFUSD', 'RLUSD', 'U', 'USDS', 'RWUSD', 'KGST']);
+// Cổ phiếu token hóa (bStocks: mã cổ phiếu + "B", ví dụ NVDAB = Nvidia) trên Binance Spot, rà soát ngày 22/12/2026.
+// App không theo dõi cổ phiếu. Mã bStocks mới được nhận ra thêm khi chạy (xem isStockId).
+const BSTOCKS = new Set(('MUB CRCLB NVDAB SNDKB TSLAB SPCXB AMDB EWYB INTCB MSTRB LITEB METAB MSFTB PLTRB QQQB CBRSB COINB DRAMB GLWB GOOGLB NBISB QCOMB SOXLB SPYB WDCB SKHYB AAOIB ARMB AVGOB BABAB ' +
+  'HOODB IBMB MRVLB NOKB TSMB RKLBB AXTIB CRWVB INTWB KORUB MUUB MVLLB ORCLB SNXXB TQQQB AAPLB AMATB AMZNB BEB DELLB FLNCB GSB PYPLB SMHB SOXSB ASMLB ASTSB BMNRB COHRB CRDOB IRENB NFLXB SMCIB ' +
+  'USARB ALABB GMEB DJTB CRWDB MRNAB SQQQB CRMB HIMSB BNCB GPROB RDDTB AGPUB AMCB CYPHB ADBEB FWDIB HPEB PDDB SHAZB WENB ZMB SECZB LLYB JPMB MDBB PENGB UVXYB BOTB KSTRB TMFB VSTB BRKBB APPB BSPB ' +
+  'GEVB SKDDB SKUUB EWJB EWTB EWZB EWZSB IWMB MELIB NUB ANTB ARTYB FRHCB IBITB IGVB SOXXB TTWOB TENCENTB MINIMAXB ZHIPUB XIAOMIB ZHONGJIB COSTB BYDB GIGADEVB POPMARTB QNTB STXB USDEB BBB').split(' '));
+// Cặp Spot USDT mà Binance đã ngừng giao dịch (rà soát 22/12/2026): chỉ dùng để giải thích khi người dùng tìm mã
+const DEAD = new Set(('EOS ICX NULS WAVES OMG MITH MATIC FTM GTO COS COCOS TOMO PERL DENT MFT KEY DOCK WAN FUN BEAM REN NKN CTXC TROY VITE DREP TCT WRX BTS LTO AION STPT WTC DATA ARDR MDT STMX REP LRC PNT ' +
+  'GBP SXP MKR STORJ AUD BAL BLZ IRIS KMD SRM ANT OCEAN WNXM YFII FIO WING NBS OXT HNT FLM ORN UTK ALPHA AKRO HARD DNT UNFI XEM REEF BTCST TRU FIRO BADGER FIS OM POND DEGO LINA PERP AUTO BTG MIR FORTH ' +
+  'BAKE BURGER POLS MDX ATA TORN ERN KLAY BOND MLN CLV TVK FARM ALPACA QUICK MBOX FOR GHST TRIBE ELF POLY IDEX VIDT SYS DF FRONT CVP BETA CHESS DAR BNX KP3R VGX PLA PYR RNDR ALCX MC FXS VOXEL HIGH OOKI ' +
+  'LOKA SCRT ACA ANC NBT KDA BSW BIFI MULTI MOB REI GAL EPX LEVER STG NEBL HFT PHB HOOK HIFI PROS AGIX VIB AMB BETH UFT LOOM OAX RDNT AERGO AST SNT COMBO CREAM GFT NTRN PIVX VIC VANRY NFP PDA OMNI TON ' +
+  'SLF PNUT ACX VELODROME D EPIC A2Z').split(' '));
+const LEV_DEAD = new Set('BTCUP BTCDOWN ETHUP ETHDOWN ADAUP ADADOWN LINKUP LINKDOWN BNBUP BNBDOWN TRXUP TRXDOWN XRPUP XRPDOWN DOTUP DOTDOWN'.split(' '));
+const RENAMED = { MATIC: 'POL', FTM: 'S', EOS: 'A', RNDR: 'RENDER', MKR: 'SKY', KLAY: 'KAIA', AGIX: 'FET', OCEAN: 'FET', GAL: 'G', TON: 'GRAM', FXS: 'FRAX' };
+// Hợp đồng chỉ số trên Futures (BTCDOM = tỷ lệ thống trị của Bitcoin…), không phải coin. Được điền bởi fetchTickers.
+const IDX = new Set();
 // Mã chỉ có trên Binance Futures USDⓈ-M (hợp đồng vĩnh cửu), không có cặp Spot USDT. Được điền bởi fetchTickers.
 const FUT_ONLY = new Set();
 function makeCoin(id) {
@@ -92,39 +108,75 @@ function simDerivs(coin, candles) {
 // Toàn bộ mã USDT trên Binance: mọi cặp Spot, cộng các hợp đồng vĩnh cửu chỉ có trên Futures USDⓈ-M
 const FAPI = 'https://fapi.binance.com';
 const FUT_ALIAS = { LUNA2: 'LUNA', RAYSOL: 'RAY', DODOX: 'DODO' };   // tên trên Futures khác tên trên Spot
-let futInfo = { t: 0, coins: null };
-// Danh sách hợp đồng coin đang giao dịch (bỏ cổ phiếu, hàng hóa TradFi và chỉ số), lưu 6 giờ
+let futInfo = { t: 0, coins: null, idx: new Set(), tradfi: {}, pending: new Set() };
+// Hợp đồng vĩnh cửu USDT đang giao dịch: coin và chỉ số (BTCDOM, ALL). Cổ phiếu, hàng hóa, ngoại tệ (TradFi) bị loại
+// nhưng được ghi lại để giải thích khi tìm kiếm. Lưu 6 giờ.
 async function futCoins() {
   if (futInfo.coins && Date.now() - futInfo.t < 6 * 3600e3) return futInfo.coins;
   const ex = await getJSON(`${FAPI}/fapi/v1/exchangeInfo`, 20000);
-  const coins = new Set(ex.symbols.filter(x => x.quoteAsset === 'USDT' && x.contractType === 'PERPETUAL' && x.status === 'TRADING' && (x.underlyingType || 'COIN') === 'COIN').map(x => x.symbol));
-  futInfo = { t: Date.now(), coins };
+  const coins = new Set(), idx = new Set(), tradfi = {}, pending = new Set();
+  for (const x of ex.symbols) {
+    const ut = x.underlyingType || 'COIN';
+    if (/EQUITY|PREMARKET/.test(ut)) tradfi[x.baseAsset] = 'stock';
+    else if (ut === 'COMMODITY' || ut === 'FX') tradfi[x.baseAsset] = tradfi[x.baseAsset] || ut.toLowerCase();
+    if (x.quoteAsset !== 'USDT' || x.contractType !== 'PERPETUAL') continue;
+    const id = x.symbol.slice(0, -4);
+    if (x.status === 'PENDING_TRADING') { pending.add(id); continue; }
+    if (x.status !== 'TRADING') continue;
+    if (ut === 'COIN') coins.add(x.symbol);
+    else if (ut === 'INDEX') { coins.add(x.symbol); idx.add(id); }
+  }
+  futInfo = { t: Date.now(), coins, idx, tradfi, pending };
   return coins;
 }
 const tickRow = (t, fut) => ({ id: t.symbol.slice(0, -4), sym: t.symbol, price: +t.lastPrice, ch24: +t.priceChangePercent, qv: +t.quoteVolume, fut });
-const traded = t => t.symbol.endsWith('USDT') && +t.count > 0 && +t.quoteVolume > 0;
+// Cặp đã ngừng giao dịch vẫn trả về số liệu 24 giờ cũ: bỏ những cặp không cập nhật quá 2 ngày
+const FRESH = 2 * 864e5;
+const traded = t => t.symbol.endsWith('USDT') && +t.count > 0 && +t.quoteVolume > 0 && !(t.closeTime && Date.now() - t.closeTime > FRESH);
+// Cổ phiếu token hóa: có trong danh sách rà soát, hoặc tên = mã cổ phiếu đang có trên Futures TradFi + "B"
+// (không áp dụng khi tên đó cũng là một hợp đồng coin, để không bỏ nhầm coin thật)
+function isStockId(id) {
+  if (BSTOCKS.has(id)) return true;
+  return id.length > 2 && id.endsWith('B') && futInfo.tradfi[id.slice(0, -1)] === 'stock' && !(futInfo.coins && futInfo.coins.has(id + 'USDT'));
+}
 async function fetchTickers() {
+  const futP = Promise.all([futCoins(), getJSON(`${FAPI}/fapi/v1/ticker/24hr`, 15000)]).catch(() => null);
+  // chỉ lấy cặp đang giao dịch; máy chủ nào không hiểu tham số thì lấy tất cả rồi lọc theo thời gian cập nhật
+  const urls = [...SPOT_HOSTS.map(h => `${h}/api/v3/ticker/24hr?symbolStatus=TRADING`), ...SPOT_HOSTS.map(h => `${h}/api/v3/ticker/24hr`)];
   let spot = null, err;
-  for (const h of SPOT_HOSTS) {
-    try { spot = await getJSON(`${h}/api/v3/ticker/24hr`, 15000); break; } catch (e) { err = e; }
-  }
+  for (const u of urls) { try { spot = await getJSON(u, 15000); break; } catch (e) { err = e; } }
   if (!spot) throw err || new Error('no tickers');
-  const rows = spot.filter(traded).map(t => tickRow(t, false)).filter(t => t.id && !STABLE.has(t.id));
+  const fut = await futP;
+  const rows = spot.filter(traded).map(t => tickRow(t, false)).filter(t => t.id && !STABLE.has(t.id) && !isStockId(t.id));
   const have = new Set(rows.map(t => t.id));
   // token đòn bẩy cũ (BTCUP, ETHDOWN…): chỉ bỏ khi phần gốc là mã có thật, để không bỏ nhầm JUP, SYRUP
   const list = rows.filter(t => { const m = t.id.match(/^(.{2,})(UP|DOWN|BULL|BEAR)$/); return !(m && have.has(m[1])); });
-  try {
-    const [coins, fut] = await Promise.all([futCoins(), getJSON(`${FAPI}/fapi/v1/ticker/24hr`, 15000)]);
-    FUT_ONLY.clear();
-    for (const t of fut) {
+  if (fut) {
+    const [coins, ft] = fut;
+    FUT_ONLY.clear(); IDX.clear();
+    for (const t of ft) {
       if (!coins.has(t.symbol) || !traded(t)) continue;
       const x = tickRow(t, true), m = x.id.match(/^(?:1000000|100000|10000|1000|1M)(.+)$/), base = FUT_ALIAS[x.id] || (m && m[1]);
       if (STABLE.has(x.id) || have.has(x.id) || (base && have.has(base))) continue;
+      if (futInfo.idx.has(x.id)) { x.idx = true; IDX.add(x.id); }
       FUT_ONLY.add(x.id); have.add(x.id); list.push(x);
     }
-  } catch {}
+  }
   return list.sort((a, b) => b.qv - a.qv);
 }
+// Vì sao một mã không có trong app, để trả lời khi người dùng tìm nó
+function whyNot(id) {
+  id = String(id || '').toUpperCase().replace(/USDT$/, '');
+  if (STABLE.has(id)) return { k: 'stable' };
+  if (isStockId(id)) return { k: 'bstock' };
+  if (LEV_DEAD.has(id)) return { k: 'lev' };
+  if (DEAD.has(id)) return { k: 'dead', to: RENAMED[id] };
+  const tf = futInfo.tradfi[id];
+  if (tf) return { k: tf };   // stock | commodity | fx
+  if (futInfo.pending.has(id)) return { k: 'pending' };
+  return null;
+}
+const excludedIds = () => [...new Set([...STABLE, ...BSTOCKS, ...LEV_DEAD, ...DEAD, ...Object.keys(futInfo.tradfi), ...futInfo.pending])];
 function simTickers() {
   const ids = [...COINS.map(c => c.id), ...Object.keys(SIM_EXTRA)];
   return ids.map((id, i) => { const c = makeCoin(id); const r = rng(seedOf(id + Math.floor(Date.now() / 864e5)));
@@ -156,6 +208,120 @@ async function fetchMarkets() {
   }
   return map;
 }
+/* ---------- Vốn hóa, lượng lưu hành, tổng cung (CoinGecko, gọi không cần khóa API) ---------- */
+const CG = 'https://api.coingecko.com/api/v3';
+const CAP_PAGES = 6, CAP_TTL = 12 * 3600e3, CAP_KEY = 'qo.caps.v1', BIG_CAP = 1e9;
+const CAP_ALIAS = { LUNA2: 'LUNA', RAYSOL: 'RAY', DODOX: 'DODO', BTTC: 'BTT', RONIN: 'RON' };   // ký hiệu CoinGecko khác tên Binance
+const CAP_ID = { AIGENSYN: 'gensyn', AI: 'sleepless-ai' };   // ký hiệu trùng với đồng khác: ghép thẳng theo mã CoinGecko
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function capKey(id) {
+  const m = String(id).match(/^(1000000|100000|10000|1000|1M)(.+)$/);
+  return { sym: CAP_ALIAS[id] || (m ? m[2] : String(id)), mult: m ? (m[1] === '1M' ? 1e6 : +m[1]) : 1 };
+}
+// Ghép mã Binance với một dòng CoinGecko: cùng ký hiệu và giá lệch dưới 6%, để không nhầm hai đồng trùng ký hiệu.
+// rows: [id, ký hiệu, tên, giá, vốn hóa, hạng, FDV, lưu hành, tổng cung, cung tối đa], xếp theo vốn hóa giảm dần
+function matchCaps(ticks, rows) {
+  const by = {}, byId = {}, used = new Set(), out = {};
+  for (const r of rows) { if (!r[1]) continue; (by[r[1]] = by[r[1]] || []).push(r); byId[r[0]] = r; }
+  const put = (t, r) => { used.add(r[0]); out[t.id] = { cg: r[0], n: r[2], px: r[3], mc: r[4], rank: r[5], fdv: r[6], circ: r[7], tot: r[8], max: r[9], mult: capKey(t.id).mult }; };
+  for (const t of ticks) { const r = byId[CAP_ID[t.id]]; if (r) put(t, r); }
+  for (const t of ticks) {
+    if (out[t.id] || CAP_ID[t.id] || !(t.price > 0)) continue;
+    const { sym, mult } = capKey(t.id), px = t.price / mult;
+    const r = (by[sym] || []).find(r => !used.has(r[0]) && r[3] > 0 && Math.abs(r[3] / px - 1) < 0.06);
+    if (r) put(t, r);
+  }
+  return out;
+}
+// Vốn hóa lúc này = lượng đang lưu hành × giá Binance hiện tại
+const capNow = (c, price) => !c ? 0 : c.circ > 0 && price > 0 ? c.circ * price / (c.mult || 1) : (c.mc || 0);
+let capMem = null, capBusy = null;
+// Lấy 6 trang × 250 đồng vốn hóa lớn nhất, cách nhau 6,5 giây để không vượt giới hạn gọi miễn phí; lưu 12 giờ
+async function fetchCaps(ticks, onPart) {
+  if (!capMem) { try { const c = JSON.parse(localStorage.getItem(CAP_KEY) || 'null'); if (c && c.map) capMem = c; } catch {} }
+  if (capMem && Date.now() - capMem.t < CAP_TTL) return capMem;
+  if (capBusy) return capBusy;
+  capBusy = (async () => {
+    const rows = [];
+    for (let p = 1; p <= CAP_PAGES; p++) {
+      let d = null;
+      for (let i = 0; i < 3 && !Array.isArray(d); i++) {
+        try { d = await getJSON(`${CG}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=${p}&sparkline=false`, 15000); }
+        catch (e) { if (i < 2) await sleep(/429/.test(e.message) ? 65e3 : 8e3); }
+      }
+      if (!Array.isArray(d)) break;
+      for (const m of d) rows.push([m.id, String(m.symbol || '').toUpperCase(), m.name, m.current_price, m.market_cap, m.market_cap_rank, m.fully_diluted_valuation, m.circulating_supply, m.total_supply, m.max_supply]);
+      if (onPart) { try { onPart(matchCaps(ticks, rows)); } catch {} }
+      if (d.length < 250) break;
+      if (p < CAP_PAGES) await sleep(6500);
+    }
+    if (!rows.length) { if (capMem) return capMem; throw new Error('no caps'); }
+    capMem = { t: Date.now(), map: matchCaps(ticks, rows), n: rows.length };
+    try { localStorage.setItem(CAP_KEY, JSON.stringify(capMem)); } catch {}
+    return capMem;
+  })();
+  try { return await capBusy; } finally { capBusy = null; }
+}
+
+/* ---------- Lịch mở khóa token (file data/unlocks.js, nguồn DefiLlama, cập nhật hằng ngày) ---------- */
+let UNL = null;
+function unlockData(src) {
+  if (UNL && !src) return UNL;
+  src = src || root.QO_UNLOCKS || null;
+  UNL = { t: src ? src.t * 1000 : 0, byCg: {}, bySym: {} };
+  for (const r of (src && src.rows) || []) {
+    const o = { cg: r[0], sym: String(r[1] || '').toUpperCase(), ev: r[2] || [], perDay: r[3], circ: r[4], max: r[5], locked: r[6] };
+    UNL.byCg[o.cg] = o; if (o.sym) (UNL.bySym[o.sym] = UNL.bySym[o.sym] || []).push(o);
+  }
+  return UNL;
+}
+// Tìm theo mã CoinGecko đã ghép; mã không ghép được CoinGecko thì tìm theo ký hiệu (chỉ khi ký hiệu không bị trùng)
+function unlockOf(id, cg, now = Date.now()) {
+  const U = unlockData();
+  let o = cg ? U.byCg[cg] : null;
+  if (!o && !cg) { const c = U.bySym[capKey(id).sym]; if (c && c.length === 1) o = c[0]; }
+  if (!o) return null;
+  const e = o.ev.find(e => e[0] * 1000 > now);
+  return { ...o, t: U.t, next: e ? { at: e[0] * 1000, amount: e[1], cats: e[2] ? e[2].split('|') : [] } : null };
+}
+
+/* ---------- Bộ lọc cho người mới ---------- */
+// Xu hướng BTC khung ngày: giá so với EMA 50 ngày và độ dốc của EMA đó trong 10 ngày
+function btcTrend(d1) {
+  if (!d1 || d1.length < 60) return null;
+  const c = d1.map(k => k.c), e = ema(c, 50), n = c.length - 1;
+  const gap = (c[n] / e[n] - 1) * 100, slope = (e[n] / e[n - 10] - 1) * 100;
+  return { dir: gap > 2 && slope > 0 ? 'up' : gap < -2 && slope < 0 ? 'down' : 'flat', price: c[n], e50: e[n], gap, slope };
+}
+// Đèn: g = có thể cân nhắc, y = chờ thêm, r = nên tránh; why = lý do dễ hiểu (rủi ro trước, điểm tốt sau)
+function light(o) {
+  const dir = o.L ? 'LONG' : 'SHORT', bad = [], miss = [], good = [];
+  if (o.wide) bad.push(`điểm cắt lỗ xa ${Math.round(o.slPct)}% vì giá biến động quá mạnh`);
+  if (o.live && o.qv != null && o.qv < 2e6) bad.push('thanh khoản thấp (dưới 2 triệu $ mỗi ngày), dễ bị giật giá');
+  if (o.unlock && o.L && o.unlock.days <= 7 && o.unlock.pct >= 1)
+    bad.push(`sắp mở khóa ${o.unlock.pct.toFixed(1)}% lượng đang lưu hành trong ${o.unlock.days < 1 ? 'chưa tới 1 ngày' : Math.ceil(o.unlock.days) + ' ngày'}, dễ bị bán ra`);
+  const against = o.btc && o.id !== 'BTC' && ((o.L && o.btc.dir === 'down') || (!o.L && o.btc.dir === 'up'));
+  if (bad.length) return { c: 'r', label: 'Nên tránh', why: bad };
+  if (o.level < 2) miss.push(o.level ? `tín hiệu mới chỉ nghiêng ${o.L ? 'Long' : 'Short'} (${o.sc}/100)` : 'chưa có hướng rõ ràng');
+  else good.push(`tín hiệu ${dir} ${o.sc}/100${o.conf ? ', đã có nến xác nhận' : ''}`);
+  if (o.level >= 1) {
+    if (o.rr < 1.5) miss.push(`lãi/lỗ (R:R) chỉ ${o.rr.toFixed(1)}, cần từ 1.5`); else good.push(`R:R ${o.rr.toFixed(1)}`);
+    if (o.st === 'in') good.push('giá đang trong vùng vào');
+    else if (o.st === 'wait' && Math.abs(o.dist) <= 1.5) good.push(`giá cách vùng vào ${Math.abs(o.dist).toFixed(1)}%`);
+    else if (o.st === 'wait') miss.push(`giá còn cách vùng vào ${Math.abs(o.dist).toFixed(1)}%, đặt lệnh chờ hoặc đợi`);
+    else miss.push(o.st === 'x' ? 'giá đã chạm điểm cắt lỗ' : 'giá đã chạy qua vùng vào, không đuổi theo');
+    if (against) miss.push(`ngược xu hướng BTC đang ${o.btc.dir === 'down' ? 'giảm' : 'tăng'}`);
+    else if (o.btc && o.id !== 'BTC' && o.btc.dir !== 'flat') good.push('cùng chiều xu hướng BTC');
+    if (o.live) {
+      if (!(o.cap > 0)) miss.push('chưa có dữ liệu vốn hóa');
+      else if (o.cap < 1e8) miss.push('vốn hóa nhỏ (dưới 100 triệu $), dễ bị thao túng');
+      else if (o.cap >= BIG_CAP) good.push('vốn hóa trên 1 tỷ $');
+    }
+    if (!o.L) good.push('Short cần tài khoản Futures, nên dùng đòn bẩy thấp');
+  }
+  return miss.length ? { c: 'y', label: 'Chờ thêm', why: miss, good } : { c: 'g', label: 'Có thể cân nhắc ' + dir, why: good };
+}
+
 async function fetchDerivs(coin) {
   const F = 'https://fapi.binance.com';
   const [fr, oi, ls] = await Promise.all([
@@ -663,7 +829,7 @@ function personalWeights(js) {
   return w;
 }
 
-const API = { makeCoin, FUT_ONLY, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+const API = { makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
