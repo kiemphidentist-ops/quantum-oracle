@@ -588,7 +588,8 @@ function renderIdeas() {
   if (!all.length) { $('board').innerHTML = '<p class="mute">Đang tải dữ liệu…</p>'; return; }
   const n = (side, lv) => all.filter(g => g.level >= lv && (side === 'long') === g.L).length;
   const nFut = D.allIds.filter(isFut).length;
-  $('bdSum').innerHTML = `<b>${all.length}</b> mã đang phân tích, khung 4H${nFut ? ` (Binance có ${D.allIds.length} mã: ${D.allIds.length - nFut} Spot, ${nFut} chỉ có trên Futures)` : ''} · <b class="up">${n('long', 2)} LONG</b> · <b class="dn">${n('short', 2)} SHORT</b> · <b class="warn">${all.filter(g => g.level >= 2 && g.st[0] === 'in').length} đang trong vùng vào</b>${D.live ? ` · ${D.capsBusy && !Object.keys(D.caps).length ? 'đang tải vốn hóa…' : `<b class="bigcap">${D.allIds.filter(isBig).length}</b> mã vốn hóa trên 1 tỷ $`}` : ''}`;
+  const capsOk = Object.keys(D.caps).length > 0;
+  $('bdSum').innerHTML = `<b>${all.length}</b> mã đang phân tích, khung 4H${nFut ? ` (Binance có ${D.allIds.length} mã: ${D.allIds.length - nFut} Spot, ${nFut} chỉ có trên Futures)` : ''} · <b class="up">${n('long', 2)} LONG</b> · <b class="dn">${n('short', 2)} SHORT</b> · <b class="warn">${all.filter(g => g.level >= 2 && g.st[0] === 'in').length} đang trong vùng vào</b>${D.live ? ` · ${capsOk ? `<b class="bigcap">${D.allIds.filter(isBig).length}</b> mã vốn hóa trên 1 tỷ $` : D.capsBusy ? 'đang tải vốn hóa…' : 'chưa tải được vốn hóa, app sẽ tự thử lại'}` : ''}`;
   let list = all;
   const q = bdQ.trim().toUpperCase().replace(/USDT$/, '');
   let extra = [], gone = [];
@@ -598,7 +599,8 @@ function renderIdeas() {
     extra = D.allIds.filter(id => id.includes(q) && !have.has(id) && !D.analysis[id]).sort((a, b) => b.startsWith(q) - a.startsWith(q));
     if (D.live) gone = Q.excludedIds().filter(id => id.includes(q) && !D.tick[id]).sort((a, b) => (b === q) - (a === q) || b.startsWith(q) - a.startsWith(q) || a.length - b.length).slice(0, 8);
   }
-  if (S.bdNewbie) list = list.filter(g => (!D.live || isBig(g.id)) && !g.plan.wide && !isIdx(g.id) && (!D.live || (D.tick[g.id]?.qv || 0) >= 1e7));
+  // Chưa có vốn hóa (đang tải hoặc CoinGecko lỗi): tạm chỉ giữ coin giao dịch trên 100 triệu $/ngày để chế độ người mới không trống
+  if (S.bdNewbie) list = list.filter(g => (!D.live || (capsOk ? isBig(g.id) : (D.tick[g.id]?.qv || 0) >= 1e8)) && !g.plan.wide && !isIdx(g.id) && (!D.live || (D.tick[g.id]?.qv || 0) >= 1e7));
   if (bdF === 'green') list = list.filter(g => lightOf(g).c === 'g');
   if (bdF === 'long') list = list.filter(g => g.L && g.level >= 1);
   if (bdF === 'short') list = list.filter(g => !g.L && g.level >= 1);
