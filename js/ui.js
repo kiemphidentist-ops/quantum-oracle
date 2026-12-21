@@ -1,0 +1,946 @@
+/* Quantum Oracle — giao diện */
+{
+const Q = window.QO;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const fmtP = p => p == null || !isFinite(p) ? '—' : '$' + (p >= 1000 ? p.toLocaleString('en-US', { maximumFractionDigits: 0 }) : p >= 100 ? p.toLocaleString('en-US', { maximumFractionDigits: 2 }) : p >= 1 ? p.toLocaleString('en-US', { maximumFractionDigits: 4 }) : String(+p.toPrecision(4)));
+const fmtZ = (lo, hi) => fmtP(lo) === fmtP(hi) ? 'quanh ' + fmtP(lo) : `${fmtP(lo)} – ${fmtP(hi)}`;
+const fmtU = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 2 });
+const fmtPct = v => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + v.toFixed(2) + '%';
+const fmtQ = q => !isFinite(q) ? '—' : q >= 100 ? Math.round(q).toLocaleString('en-US') : q >= 1 ? q.toLocaleString('en-US', { maximumFractionDigits: 2 }) : q.toPrecision(3);
+const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+const pct = v => Math.round(v * 100) + '%';
+const STATE = { calm: 'Yên tĩnh', super: 'Đang chồng chập', collapsed: 'Đã sụp đổ' };
+const STATE_L = { calm: 'Yên tĩnh', forming: 'Đang hình thành đáy', confirmed: 'Đáy đã xác nhận' };
+const VERDICT = { short: 'Ưu tiên Short', long: 'Ưu tiên Long', wait: 'Đứng ngoài, chờ xác nhận' };
+const COLORS = ['#f7931a', '#8c9eff', '#14f195', '#f3ba2f', '#23a6e0', '#c2a633', '#3468d1', '#e84142', '#2a5ada'];
+
+/* ---------- Lưu trữ ---------- */
+const KEY = 'qo.v1';
+const DEF = { watch: ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'AVAX', 'LINK'], trades: [], journal: [], priceAlerts: [], log: [], fired: {}, btWeights: null, btInfo: null, bdH: 1,
+  settings: { mode: 'auto', every: 120, account: 10000, risk: 1, atrMult: 0.5, useBT: true, useJ: true, alLevel: true, alScore: 70, alCollapse: true, loss1: -15, loss2: -25, tgToken: '', tgChat: '', scanMax: 0, scanEvery: 30, sigOn: true, sigScore: 60 } };
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { S = {}; }
+S = { ...structuredClone(DEF), ...S, settings: { ...DEF.settings, ...(S.settings || {}) } };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn.'); } };
+const img = { get: id => { try { return localStorage.getItem('qo.img.' + id); } catch { return null; } }, set: (id, d) => { try { localStorage.setItem('qo.img.' + id, d); return true; } catch { return false; } }, del: id => { try { localStorage.removeItem('qo.img.' + id); } catch {} } };
+
+/* ---------- Dữ liệu thị trường ---------- */
+const D = { candles: {}, derivs: {}, market: {}, mk: {}, tick: {}, allIds: [], analysis: {}, skip: {}, live: false, liveDerivs: false, updated: 0, loading: false, lastScan: 0, scanning: false, scanned: [] };
+let selCoin = 'BTC', chartTF = '4h', chartN = 120, view = 'ideas', btTF = '4h', pkSide = 'short';
+let bdF = 'all', bdSort = 'strong', bdQ = '', expId = null, bdLimit = 150;
+const MONTHS = [1, 2, 3, 4, 5, 6];
+
+function weights() {
+  const w = {};
+  for (const s in Q.ALL_SIGNALS) {
+    let x = 1;
+    if (S.settings.useBT && S.btWeights) x *= S.btWeights[s] ?? 1;
+    if (S.settings.useJ) x *= personal()[s] ?? 1;
+    w[s] = x;
+  }
+  return w;
+}
+let _pw = null; const personal = () => _pw || (_pw = Q.personalWeights(Q.journalStats(S.journal)));
+
+async function pool(tasks, n = 4) {
+  const out = []; let i = 0;
+  await Promise.all(Array.from({ length: n }, async () => { while (i < tasks.length) { const j = i++; try { out[j] = await tasks[j](); } catch (e) { out[j] = e; } } }));
+  return out;
+}
+
+// Danh sách mã đang phân tích đầy đủ: danh sách theo dõi + mã đang nắm giữ + mã đang xem
+const CL = () => [...new Set([...S.watch, ...S.trades.map(t => t.coin), ...extraView])].map(Q.makeCoin);
+const extraView = new Set();
+const known = id => !!(D.tick[id] || Q.COINS.find(c => c.id === id) || Q.SIM_EXTRA[id]);
+
+async function loadCoin(c, live) {
+  for (const tf of ['1h', '4h', '1d']) {
+    const old = D.candles[c.id + tf];
+    let k = null;
+    if (live) { try { k = await Q.fetchCandles(c, tf, tf === '1d' ? 400 : 500); } catch { k = old && !old.sim ? old : null; } }
+    else { k = Q.simCandles(c, tf, tf === '1d' ? 400 : 500); k.sim = true; jiggle(k); }
+    if (k) D.candles[c.id + tf] = k; else delete D.candles[c.id + tf];
+  }
+  if (live) { try { D.derivs[c.id] = await Q.fetchDerivs(c); D.liveDerivs = true; } catch { D.derivs[c.id] = null; } }
+  else D.derivs[c.id] = D.candles[c.id + '1h'] ? Q.simDerivs(c, D.candles[c.id + '1h']) : null;
+  const h1 = D.candles[c.id + '1h'], d1 = D.candles[c.id + '1d'];
+  const fromK = h1 && d1 ? Q.marketFromCandles(d1, h1) : {};
+  const t = D.tick[c.id];
+  D.market[c.id] = D.mk[c.id] && isFinite(D.mk[c.id].price) ? { ...fromK, ...D.mk[c.id] } : t ? { ...fromK, price: t.price, ch24: t.ch24 } : fromK;
+}
+async function load() {
+  if (D.loading) return; D.loading = true; setSrc('load');
+  const sim = S.settings.mode === 'sim';
+  let live = false;
+  if (!sim) { try { await Q.fetchCandles(Q.COINS[0], '1h', 60); live = true; } catch { live = false; } }
+  // Mất mạng sau khi đã có giá thật: giữ dữ liệu thật cũ, không chuyển sang dữ liệu giả lập
+  if (!sim && !live && D.everLive) { D.loading = false; D.stale = true; setSrc(); render(); return; }
+  D.stale = false;
+  if (D.updated && live !== D.live) { D.candles = {}; D.analysis = {}; D.derivs = {}; D.market = {}; D.scanned = []; D.lastScan = 0; }
+  let ticks = null;
+  if (live) { try { ticks = await Q.fetchTickers(); } catch {} } else ticks = Q.simTickers();
+  if (ticks) { D.tick = Object.fromEntries(ticks.map(t => [t.id, t])); D.allIds = ticks.map(t => t.id); fillDatalist(); }
+  else if (!D.allIds.length) D.allIds = Q.COINS.map(c => c.id);
+  D.mk = {};
+  if (live) { try { D.mk = await Q.fetchMarkets(); } catch {} }
+  D.liveDerivs = false;
+  await pool(CL().map(c => () => loadCoin(c, live)), live ? 3 : 30);
+  D.live = live; if (live) D.everLive = true; D.updated = Date.now(); D.loading = false;
+  analyze(); render(); checkAlerts();
+  if (Date.now() - D.lastScan > (+S.settings.scanEvery || 30) * 60e3) scan();
+}
+// Quét toàn sàn: mọi cặp USDT (hoặc N mã khối lượng lớn nhất), khung 4H và 1H
+async function scan() {
+  if (D.scanning) return;
+  D.scanning = true; D.lastScan = Date.now();
+  const watch = new Set(CL().map(c => c.id)), max = +S.settings.scanMax || 0, live = D.live;
+  let ids = D.allIds.filter(id => !watch.has(id)); if (max) ids = ids.slice(0, max);
+  D.scanTotal = ids.length; D.scanDone = 0; renderScanStatus();
+  const w = weights();
+  await pool(ids.map(id => async () => {
+    const c = Q.makeCoin(id), by = {};
+    for (const [tf, n] of [['4h', live ? 260 : 500], ['1h', live ? 160 : 500]]) {
+      let k = null;
+      if (live) { try { k = await Q.fetchCandles(c, tf, n); } catch (e) { if (tf === '4h') D.skip[id] = e.bars != null ? { why: 'new', bars: e.bars } : { why: 'err' }; } }
+      else { k = Q.simCandles(c, tf, n); k.sim = true; }
+      if (!k) break; by[tf] = k;
+    }
+    if (by['4h'] && by['4h'].length < 60) D.skip[id] = { why: 'new', bars: by['4h'].length };
+    if (by['4h'] && by['4h'].length >= 60 && !watch.has(id)) {
+      delete D.skip[id];
+      try {
+        const a = Q.analyzeCoin(by, null, w, !live); a.scanned = true;
+        // giữ bộ nhớ nhẹ: khung 1H chỉ cần bằng chứng
+        if (a.tfs['1h']) { const t = a.tfs['1h']; a.tfs['1h'] = { ev: t.ev, evL: t.evL, collapsed: t.collapsed, confirmedL: t.confirmedL }; }
+        D.analysis[id] = a;
+      } catch {}
+    }
+    if (++D.scanDone % 25 === 0) { renderScanStatus(); if (view === 'ideas') renderIdeas(); }
+  }), live ? 6 : 40);
+  D.scanned = ids; D.scanning = false; D.lastScan = Date.now(); renderScanStatus();
+  if (view === 'ideas') renderIdeas();
+  checkAlerts();
+}
+// Dữ liệu giả lập: lắc nhẹ nến cuối để mô phỏng thời gian thực
+function jiggle(k) { const x = k[k.length - 1], m = 1 + (Math.random() - 0.5) * 0.004; x.c *= m; x.h = Math.max(x.h, x.c); x.l = Math.min(x.l, x.c); x.closed = false; }
+
+function analyze() {
+  const w = weights();
+  for (const c of CL()) {
+    const by = { '1h': D.candles[c.id + '1h'], '4h': D.candles[c.id + '4h'], '1d': D.candles[c.id + '1d'] };
+    if (!by['4h']) continue;
+    D.analysis[c.id] = Q.analyzeCoin(by, D.derivs[c.id], w, !!by['4h'].sim);
+  }
+}
+const price = id => (D.live && D.tick[id]?.price) || D.market[id]?.price || D.tick[id]?.price || D.candles[id + '1h']?.at(-1)?.c || D.analysis[id]?.tfs['4h']?.c?.at(-1);
+const ch24 = id => D.live && D.tick[id] ? D.tick[id].ch24 : D.market[id]?.ch24 ?? D.tick[id]?.ch24;
+const prices = () => { const o = {}; for (const id of new Set([...CL().map(c => c.id), ...S.trades.map(t => t.coin)])) o[id] = price(id); return o; };
+const colorOf = id => { const i = Q.COINS.findIndex(c => c.id === id); if (i >= 0) return COLORS[i]; let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360; return `hsl(${h} 65% 58%)`; };
+
+// App đang chạy trong khung của Claude (artifact)? Ở đó không gọi được Binance.
+const inFrame = (() => { try { return window.top !== window.self; } catch { return true; } })();
+function simBar() {
+  const el = $('simBar'); if (!el) return;
+  const t = new Date(D.updated).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  let msg = '';
+  if (D.stale) msg = `<b>Mất kết nối Binance.</b> Giá đang dừng ở lúc ${t}, app sẽ tự thử lại.`;
+  else if (D.updated && !D.live) msg = S.settings.mode === 'sim'
+    ? '<b>GIÁ GIẢ LẬP, không phải giá thật.</b> Bạn đang chọn “Chỉ dữ liệu giả lập” trong Cài đặt. Đổi Nguồn dữ liệu sang “Tự động” để dùng giá thật.'
+    : inFrame
+      ? '<b>GIÁ GIẢ LẬP, không phải giá thật.</b> Khi mở bên trong Claude, app không được kết nối Binance. Để có giá thật: mở Documents › QuantumOracle › index.html bằng Chrome hoặc Edge.'
+      : '<b>GIÁ GIẢ LẬP, không phải giá thật.</b> Không kết nối được Binance (mạng chặn hoặc lỗi). App tự thử lại mỗi lần làm mới, bấm ↻ để thử ngay.';
+  el.hidden = !msg; el.innerHTML = msg;
+}
+function setSrc(st) {
+  const el = $('src');
+  if (st === 'load') { el.className = 'chip'; el.lastChild.textContent = 'Đang tải…'; return; }
+  simBar();
+  if (D.stale) { el.className = 'chip sim'; el.lastChild.textContent = 'Mất kết nối · dữ liệu lúc ' + new Date(D.updated).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); return; }
+  el.className = 'chip ' + (D.live ? 'live' : 'fake');
+  const t = new Date(D.updated).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  el.lastChild.textContent = (D.live ? (D.liveDerivs ? 'Trực tiếp' : 'Trực tiếp, chưa có phái sinh') : 'GIÁ GIẢ LẬP') + ' · ' + t;
+  el.title = D.live ? 'Giá: CoinGecko · Nến: Binance · Phái sinh: Binance Futures' : 'Không gọi được API (mạng bị chặn hoặc giới hạn), đang dùng dữ liệu giả lập';
+}
+
+/* ---------- Render chung ---------- */
+function render() {
+  setSrc();
+  if (view === 'market') renderMarket();
+  if (view === 'ideas') renderIdeas();
+  if (view === 'peak') renderPeak();
+  if (view === 'folio') renderFolio();
+  if (view === 'alerts') renderAlerts();
+  if (view === 'journal') renderJournal();
+  if (view === 'config') renderConfig();
+}
+function go() {
+  const v = (location.hash || '#ideas').slice(1);
+  view = ['market', 'ideas', 'peak', 'folio', 'alerts', 'journal', 'config'].includes(v) ? v : 'ideas';
+  document.querySelectorAll('section.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + view));
+  document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === view));
+  render(); scrollTo(0, 0);
+}
+addEventListener('hashchange', go);
+
+/* ---------- Thị trường ---------- */
+function renderMarket() {
+  const A = D.analysis; if (!Object.keys(A).length) return;
+  const list = S.watch.map(Q.makeCoin).filter(c => A[c.id]);
+  if (!list.length) return;
+  const avg = k => list.reduce((s, c) => s + A[c.id].spec[k], 0) / list.length;
+  const up = avg('up'), top = avg('top'), flat = avg('flat');
+  const dom = up >= top && up >= flat ? ['Nghiêng về tăng tiếp', 'up'] : top >= flat ? ['Nghiêng về tạo đỉnh', 'dn'] : ['Nghiêng về đi ngang', ''];
+  $('mkHead').innerHTML = `<span class="${dom[1]}">${dom[0]}</span>`;
+  const btc = A.BTC?.main;
+  $('mkSub').textContent = `Trung bình ${list.length} coin: tăng ${pct(up)} · đỉnh ${pct(top)} · ngang ${pct(flat)}. Năng lượng BTC: ${btc ? Q.energyLabel(btc.energyPct).toLowerCase() : '—'}.`;
+  const n = s => list.filter(c => A[c.id].state === s).length;
+  $('mkKpis').innerHTML = [['Yên tĩnh', n('calm'), ''], ['Đang chồng chập', n('super'), 'warn'], ['Đã sụp đổ', n('collapsed'), 'dn']].map(([l, v, c]) => `<div class="kpi"><b class="${c}">${v}</b><span>${l}</span></div>`).join('');
+  // danh mục tóm tắt
+  const P = Q.portfolio(S.trades, prices());
+  if (S.trades.length) {
+    $('pfHeadVal').textContent = fmtU(P.value);
+    $('pfHeadSub').innerHTML = `Chưa thực hiện <b class="${cls(P.unreal)}">${fmtU(P.unreal)} (${fmtPct(P.unrealPct)})</b>`;
+    const ch24 = P.rows.reduce((s, r) => s + r.value * (D.market[r.coin]?.ch24 || 0) / 100, 0);
+    $('pfHeadKpis').innerHTML = `<div class="kpi"><b class="${cls(ch24)}">${fmtU(ch24)}</b><span>24 giờ</span></div><div class="kpi"><b class="${cls(P.realized)}">${fmtU(P.realized)}</b><span>Đã thực hiện</span></div><div class="kpi"><b>${P.rows.filter(r => r.qty > 0).length}</b><span>Coin nắm giữ</span></div>`;
+  } else { $('pfHeadVal').textContent = '$0'; $('pfHeadKpis').innerHTML = ''; }
+
+  $('coinList').innerHTML = list.map(c => {
+    const a = A[c.id], m = D.market[c.id] || {}, sp = a.spec;
+    return `<div class="card coin ${c.id === selCoin ? 'sel' : ''}" data-c="${c.id}" tabindex="0" role="button">
+      <div class="top"><span class="sym">${c.id}</span><span class="mute small">${esc(c.name === c.id ? '' : c.name)}</span><span class="px">${fmtP(price(c.id))}</span></div>
+      <div class="chg"><span>24h <b class="${cls(m.ch24)}">${fmtPct(m.ch24)}</b></span><span>7d <b class="${cls(m.ch7)}">${fmtPct(m.ch7)}</b></span><span>30d <b class="${cls(m.ch30)}">${fmtPct(m.ch30)}</b></span></div>
+      <div class="spec"><i class="u" style="width:${sp.up * 100}%"></i><i class="t" style="width:${sp.top * 100}%"></i><i class="f" style="width:${sp.flat * 100}%"></i></div>
+      <div class="leg"><span>Tăng <b class="up">${pct(sp.up)}</b></span><span>Đỉnh <b class="dn">${pct(sp.top)}</b></span><span>Ngang <b>${pct(sp.flat)}</b></span><span>Tin cậy <b>${sp.conf}</b></span></div>
+      <div class="leg"><span class="badge ${a.state}">Đỉnh ${a.score}</span><span class="badge ${a.stateL}">Đáy ${a.scoreL}</span><span class="verdict ${a.verdict}">${VERDICT[a.verdict]}</span></div><div class="leg"><span>${Q.energyLabel(a.main.energyPct)} (${pct(a.main.energyPct)})</span></div>
+    </div>`;
+  }).join('');
+  renderChart();
+}
+// Dự báo cho 3 tầm: 24h (6 nến 4H), 7 ngày (42 nến 4H), 30 ngày (30 nến 1D)
+function forecasts(id) {
+  const a = D.analysis[id]; if (!a) return null;
+  const t4 = a.tfs['4h'], t1 = a.tfs['1d'] || a.tfs['4h'], tilt = a.spec.up - a.spec.top;
+  const lv = t => { const p = t.c.at(-1), A = t.A.at(-1); return { R: t.resAll.find(z => z.price > p + A * 0.5)?.price, S: t.sup.find(z => z.price < p - A * 0.5)?.price }; };
+  return [['24 giờ', Q.forecast(t4, 6, tilt, lv(t4))], ['7 ngày', Q.forecast(t4, 42, tilt, lv(t4))], ['30 ngày', Q.forecast(t1, a.tfs['1d'] ? 30 : 180, tilt, lv(t1))]];
+}
+function renderForecast() {
+  const F = forecasts(selCoin); if (!F) return;
+  const f24 = F[0][1], chg = f => (f.median / f.price - 1) * 100, sg = signalOf(selCoin);
+  $('fcTitle').textContent = 'Tiên đoán giá ' + selCoin;
+  $('fcSum').innerHTML = `<p>Sau <b>24 giờ</b>, giá ${esc(selCoin)} dự kiến quanh <b>${fmtP(f24.median)}</b> (<b class="${cls(chg(f24))}">${fmtPct(chg(f24))}</b>). Khoảng 8 trên 10 khả năng giá nằm trong <b>${fmtP(f24.r80[0])} – ${fmtP(f24.r80[1])}</b>.</p>` +
+    (sg ? `<p>Tín hiệu hiện tại: <b class="pill ${sg.level ? (sg.L ? 'long' : 'short') : 'wait'} l${sg.level}">${sigLabel(sg)}</b> ${sg.level ? `vào ${fmtZ(sg.plan.eLo, sg.plan.eHi)}, cắt lỗ <b class="dn">${fmtP(sg.plan.sl)}</b>${sg.plan.wide ? ` <b class="warn">(⚠ xa ${sg.plan.slPct.toFixed(0)}%, biến động rất mạnh)</b>` : ''}, chốt lời <b class="up">${sg.plan.targets.slice(0, 2).map(fmtP).join(' · ')}</b>.` : 'chưa có hướng rõ ràng, nên đứng ngoài.'} <a href="#ideas">Xem bảng tín hiệu</a></p>` : '');
+  $('fcRows').innerHTML = F.map(([lab, f]) => `<div class="fc">
+    <div class="row"><b>${lab} tới</b><span class="sp"></span><span>Giá dự kiến <b>${fmtP(f.median)}</b> <b class="${cls(chg(f))}">${fmtPct(chg(f))}</b></span></div>
+    <div class="fcbar">${fbar(f)}</div>
+    <div class="fcax">${fax(f)}</div>
+    <div class="ud"><span class="up">Tăng ${pct(f.pUp)}</span><div class="udbar"><i style="width:${f.pUp * 100}%"></i></div><span class="dn">Giảm ${pct(1 - f.pUp)}</span></div>
+    <div class="leg"><span>Vùng 50%: <b>${fmtP(f.r50[0])} – ${fmtP(f.r50[1])}</b></span>${f.R ? `<span>Khả năng chạm kháng cự ${fmtP(f.R)}: <b class="dn">${pct(f.touchR)}</b></span>` : ''}${f.S ? `<span>Khả năng chạm hỗ trợ ${fmtP(f.S)}: <b class="up">${pct(f.touchS)}</b></span>` : ''}</div>
+  </div>`).join('');
+  drawFan(F);
+  $('fcExt').innerHTML = `<h4 style="margin:14px 0 6px">Giá cao nhất và thấp nhất dự kiến 1–6 tháng</h4>` + extTable(selCoin);
+}
+// nhãn dưới thanh: hai đầu vùng 80% và giá hiện tại
+function fax(f) {
+  const lo = f.r95[0], hi = f.r95[1], x = v => ((v - lo) / (hi - lo) * 100).toFixed(1) + '%';
+  return `<span style="left:${x(f.r80[0])}">${fmtP(f.r80[0])}</span><span style="left:${x(f.r80[1])}">${fmtP(f.r80[1])}</span>`;
+}
+// thanh vùng giá: 80% nhạt, 50% đậm, vạch giá hiện tại và trung vị, theo thang của vùng 95%
+function fbar(f) {
+  const lo = f.r95[0], hi = f.r95[1], x = v => ((v - lo) / (hi - lo) * 100).toFixed(1) + '%';
+  return `<i style="left:${x(f.r80[0])};right:calc(100% - ${x(f.r80[1])});background:#4f8dff33"></i><i style="left:${x(f.r50[0])};right:calc(100% - ${x(f.r50[1])});background:#4f8dff88"></i><s style="left:${x(f.price)}" title="Giá hiện tại"></s><u style="left:${x(f.median)}"></u>`;
+}
+function drawFan(F) {
+  const sv = $('fan'), W = sv.clientWidth || 600, H = 150;
+  const a = D.analysis[selCoin], hist = a.tfs['4h'].c.slice(-42), f = F[1][1];
+  const all = [...hist, f.r80[0], f.r80[1]], mx = Math.max(...all), mn = Math.min(...all), pad = (mx - mn) * 0.08;
+  const y = v => (H - 18 - (v - mn + pad) / (mx - mn + 2 * pad) * (H - 26) + 4).toFixed(1);
+  const half = W * 0.5, X = i => (i / (hist.length - 1) * half).toFixed(1);
+  const steps = 12, fx = j => (half + j / steps * (W - 70 - half)).toFixed(1);
+  const band = (z1, z2, col) => { const up = [], dn = [];
+    for (let j = 0; j <= steps; j++) { const hh = f.h * j / steps, sd = f.sd * Math.sqrt(hh / f.h), m = Math.log(f.median / f.price) * hh / f.h;
+      up.push(`${fx(j)},${y(f.price * Math.exp(m + z2 * sd))}`); dn.unshift(`${fx(j)},${y(f.price * Math.exp(m + z1 * sd))}`); }
+    return `<polygon points="${up.concat(dn).join(' ')}" fill="${col}"/>`; };
+  sv.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  sv.innerHTML = band(-1.2816, 1.2816, '#4f8dff26') + band(-0.6745, 0.6745, '#4f8dff55') +
+    `<polyline points="${hist.map((v, i) => X(i) + ',' + y(v)).join(' ')}" fill="none" stroke="#e7eef5" stroke-width="1.6"/>` +
+    `<line x1="${half}" x2="${fx(steps)}" y1="${y(f.price)}" y2="${y(f.median)}" stroke="#ffd166" stroke-width="1.4" stroke-dasharray="4 3"/>` +
+    `<text x="${+fx(steps) + 4}" y="${+y(f.r80[1]) + 4}" fill="#8d9bab" font-size="11">${fmtP(f.r80[1])}</text><text x="${+fx(steps) + 4}" y="${+y(f.median) + 4}" fill="#ffd166" font-size="11">${fmtP(f.median)}</text><text x="${+fx(steps) + 4}" y="${+y(f.r80[0]) + 4}" fill="#8d9bab" font-size="11">${fmtP(f.r80[0])}</text>` +
+    `<text x="4" y="${H - 3}" fill="#8d9bab" font-size="11">7 ngày qua</text><text x="${half + 4}" y="${H - 3}" fill="#8d9bab" font-size="11">7 ngày tới</text>`;
+}
+function renderChart() {
+  const a = D.analysis[selCoin]; if (!a) return;
+  const t = a.tfs[chartTF];
+  $('chTitle').textContent = selCoin + ' · ' + chartTF.toUpperCase();
+  $('chBadge').className = 'badge ' + a.state; $('chBadge').textContent = STATE[a.state] + ' · ' + a.score;
+  drawChart($('chart'), t, chartN);
+  const i = t.c.length - 1, near = t.resAll[0], s1 = t.sup[0];
+  $('chInfo').innerHTML = `<div class="kpi"><b>${t.R[i].toFixed(0)}</b><span>RSI 14</span></div><div class="kpi"><b>${fmtP(t.A[i])}</b><span>ATR 14 (${(t.A[i] / t.c[i] * 100).toFixed(1)}%)</span></div><div class="kpi"><b>${pct(t.energyPct)}</b><span>${Q.energyLabel(t.energyPct)}</span></div>
+  <div class="kpi"><b class="dn">${near ? fmtP(near.price) : '—'}</b><span>Kháng cự gần${near ? ' · ' + near.strength + 'đ' : ''}</span></div><div class="kpi"><b class="up">${s1 ? fmtP(s1.price) : '—'}</b><span>Hỗ trợ gần${s1 ? ' · ' + s1.strength + 'đ' : ''}</span></div><div class="kpi"><b>${(t.BW[i] * 100).toFixed(1)}%</b><span>Độ rộng Bollinger</span></div>`;
+  renderForecast();
+}
+
+/* ---------- Biểu đồ nến (canvas) ---------- */
+function drawChart(cv, t, N, plan) {
+  if (!cv || !t) return;
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const n = t.k.length, s = Math.max(0, n - N), k = t.k.slice(s);
+  const padR = 62, padB = 18, cw = (W - padR) / k.length;
+  let hi = Math.max(...k.map(x => x.h)), lo = Math.min(...k.map(x => x.l));
+  if (plan) { hi = Math.max(hi, plan.sl); lo = Math.min(lo, ...plan.targets); }
+  const pad = (hi - lo) * 0.06; hi += pad; lo -= pad;
+  const volH = H * 0.16;
+  const y = p => (hi - p) / (hi - lo) * (H - padB - volH * 0.2) + 2;
+  // lưới + nhãn giá
+  g.font = '11px Inter Tight, system-ui, sans-serif'; g.fillStyle = '#8d9bab'; g.strokeStyle = '#1a2533'; g.lineWidth = 1;
+  for (let j = 0; j <= 5; j++) { const p = lo + (hi - lo) * j / 5, yy = y(p); g.beginPath(); g.moveTo(0, yy); g.lineTo(W - padR, yy); g.stroke(); g.fillText(fmtP(p), W - padR + 4, yy + 4); }
+  // vùng kháng cự / hỗ trợ
+  for (const z of t.lv) {
+    if (z.hi < lo || z.lo > hi) continue;
+    const a = 0.08 + z.strength / 100 * 0.22;
+    g.fillStyle = z.type === 'R' ? `rgba(255,77,94,${a})` : `rgba(31,207,122,${a})`;
+    g.fillRect(0, y(z.hi), W - padR, Math.max(2, y(z.lo) - y(z.hi)));
+  }
+  // volume
+  const vmax = Math.max(...k.map(x => x.v));
+  k.forEach((x, j) => { g.fillStyle = x.c >= x.o ? 'rgba(31,207,122,.25)' : 'rgba(255,77,94,.25)'; const h = x.v / vmax * volH; g.fillRect(j * cw + cw * 0.15, H - padB - h, Math.max(1, cw * 0.7), h); });
+  // nến
+  k.forEach((x, j) => {
+    const up = x.c >= x.o, cx = j * cw + cw / 2;
+    g.strokeStyle = g.fillStyle = up ? '#1fcf7a' : '#ff4d5e';
+    g.beginPath(); g.moveTo(cx, y(x.h)); g.lineTo(cx, y(x.l)); g.stroke();
+    const top = y(Math.max(x.o, x.c)), bh = Math.max(1, Math.abs(y(x.o) - y(x.c)));
+    g.fillRect(cx - Math.max(1, cw * 0.36), top, Math.max(1.5, cw * 0.72), bh);
+  });
+  // EMA
+  [[t.e20, '#ffd166'], [t.e50, '#4f8dff'], [t.e200, '#c9a0ff']].forEach(([e, col]) => {
+    g.strokeStyle = col; g.lineWidth = 1.4; g.beginPath();
+    e.slice(s).forEach((v, j) => { const xx = j * cw + cw / 2; j ? g.lineTo(xx, y(v)) : g.moveTo(xx, y(v)); }); g.stroke();
+  });
+  // kế hoạch
+  if (plan) {
+    const line = (p, col, lab, dash) => { g.setLineDash(dash ? [5, 4] : []); g.strokeStyle = col; g.lineWidth = 1.3; g.beginPath(); g.moveTo(0, y(p)); g.lineTo(W - padR, y(p)); g.stroke(); g.setLineDash([]); g.fillStyle = col; g.fillText(lab, 4, y(p) - 4); };
+    g.fillStyle = 'rgba(255,176,32,.18)'; g.fillRect(0, y(plan.eHi), W - padR, Math.max(2, y(plan.eLo) - y(plan.eHi)));
+    line(plan.entry, '#ffb020', 'Vào ' + fmtP(plan.entry), true);
+    line(plan.sl, '#ff4d5e', 'SL ' + fmtP(plan.sl));
+    plan.targets.forEach((p, j) => line(p, '#1fcf7a', 'T' + (j + 1) + ' ' + fmtP(p), true));
+  }
+  // giá hiện tại
+  const last = k[k.length - 1].c; g.fillStyle = '#4f8dff'; g.fillRect(W - padR, y(last) - 9, padR, 18); g.fillStyle = '#fff'; g.fillText(fmtP(last), W - padR + 4, y(last) + 4);
+}
+
+/* ---------- Đỉnh ---------- */
+function renderPeak() {
+  const L = pkSide === 'long';
+  $('sideSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.s === pkSide));
+  $('pkTitle').textContent = (L ? 'Điểm Xác Suất Đáy · ' : 'Điểm Xác Suất Đỉnh · ') + selCoin;
+  $('pkPick').innerHTML = [...new Set([...CL().map(c => c.id), selCoin])].map(Q.makeCoin).map(c => { const a = D.analysis[c.id]; const v = a ? (L ? a.scoreL : a.score) : ''; const st = a ? (L ? a.stateL : a.state) : 'calm'; return `<button data-c="${c.id}" class="${c.id === selCoin ? 'on' : ''}">${c.id} <span class="${st === 'calm' ? 'mute' : st === 'collapsed' ? 'dn' : st === 'confirmed' ? 'up' : 'warn'}">${v}</span></button>`; }).join('');
+  $('pkPick').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const a = D.analysis[selCoin]; if (!a) return;
+  const sc = L ? a.scoreL : a.score, st = L ? a.stateL : a.state, scs = L ? a.scoresL : a.scores, reso = L ? a.resonanceL : a.resonance;
+  $('pkScore').textContent = sc;
+  $('pkState').className = 'badge ' + st; $('pkState').textContent = (L ? STATE_L : STATE)[st];
+  const ang = Math.PI * (1 - sc / 100), col = L ? (sc >= 70 ? '#1fcf7a' : sc >= 50 ? '#7ee2a8' : '#4f8dff') : (sc >= 70 ? '#ff4d5e' : sc >= 50 ? '#ffb020' : '#4f8dff');
+  $('gauge').innerHTML = `<path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#1a2533" stroke-width="14" stroke-linecap="round"/>
+    <path d="M20 100 A80 80 0 0 1 ${100 + 80 * Math.cos(ang)} ${100 - 80 * Math.sin(ang)}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round"/>`;
+  $('pkTF').innerHTML = ['1h', '4h', '1d'].map(tf => `<div class="kpi"><b class="${scs[tf] >= 50 ? (L ? 'up' : 'warn') : ''}">${scs[tf] ?? '—'}</b><span>${tf.toUpperCase()}${L ? (a.tfs[tf]?.confirmedL ? ' · xác nhận' : '') : (a.tfs[tf]?.collapsed ? ' · sụp đổ' : '')}</span></div>`).join('');
+  $('pkNote').textContent = (reso ? `Cộng hưởng đa khung: +${reso} điểm. ` : 'Chưa có cộng hưởng đa khung. ') +
+    (L ? (st === 'confirmed' ? 'Nến đã đóng cửa vượt lên trên đỉnh của nến tạo đáy, đáy được xác nhận.' : st === 'forming' ? 'Cảnh báo sớm: nhiều bằng chứng tạo đáy nhưng chưa có nến đóng cửa xác nhận.' : 'Chưa đủ bằng chứng tạo đáy.')
+       : (st === 'collapsed' ? 'Nến đã đóng cửa xác nhận dưới mức quan trọng sau dấu hiệu đỉnh.' : st === 'super' ? 'Cảnh báo sớm: nhiều bằng chứng đỉnh nhưng chưa có nến đóng cửa xác nhận.' : 'Chưa đủ bằng chứng tạo đỉnh.')) +
+    (a.sim ? ' (Đang dùng dữ liệu giả lập.)' : '');
+  // gộp bằng chứng các khung
+  const w = weights(), rows = [];
+  for (const tf of ['1h', '4h', '1d']) { const t = a.tfs[tf]; if (!t) continue; const E = L ? t.evL : t.ev; for (const key in E) rows.push({ key, tf, s: E[key], pts: Q.ALL_SIGNALS[key].w * (w[key] ?? 1) * E[key] }); }
+  rows.sort((x, y) => y.pts - x.pts);
+  $('pkEv').innerHTML = rows.length ? rows.slice(0, 8).map(r => `<div class="it"><span><b>${Q.ALL_SIGNALS[r.key].name}</b> <span class="mute small">${r.tf.toUpperCase()} · ${Q.ALL_SIGNALS[r.key].hint}</span></span><b>+${r.pts.toFixed(1)}</b><div class="bar"><i style="width:${Math.min(100, r.pts / 25 * 100)}%${L ? ';background:var(--up)' : ''}"></i></div></div>`).join('') : '<p class="mute">Không có hạt bằng chứng nào đang hoạt động.</p>';
+  const d = D.derivs[selCoin];
+  if (!d) $('pkDer').innerHTML = '<p class="small mute" style="grid-column:1/-1;margin:0">Mã này chưa có dữ liệu Futures (hoặc chưa tải), bỏ qua các tín hiệu funding, OI, Long/Short.</p>';
+  if (d) {
+    const f = d.funding.at(-1) * 100, oiG = d.oi.length > 24 ? (d.oi.at(-1) / d.oi.at(-25) - 1) * 100 : NaN, ls = d.ls.at(-1);
+    $('pkDer').innerHTML = `<div class="kpi"><b class="${f > 0.03 ? 'warn' : f < -0.005 ? 'up' : ''}">${f.toFixed(4)}%</b><span>Funding / 8h${d.sim ? ' (giả lập)' : ''}</span></div><div class="kpi"><b class="${oiG > 6 ? 'warn' : ''}">${fmtPct(oiG)}</b><span>OI 24h</span></div><div class="kpi"><b class="${ls > 1.8 ? 'warn' : ''}">${ls.toFixed(2)}</b><span>Long/Short</span></div>`;
+  }
+  $('plAcc').value = S.settings.account; $('plRisk').value = S.settings.risk;
+  renderPlan();
+  renderBT();
+}
+function renderPlan() {
+  const a = D.analysis[selCoin]; if (!a) return;
+  const t = a.tfs['4h'], L = pkSide === 'long';
+  const p = plan4h(a, pkSide);
+  const rr = p.rr.map(x => x.toFixed(1)).join(' / ');
+  $('plTitle').textContent = `Kế hoạch gợi ý (${L ? 'long' : 'short'}, khung 4H)`;
+  $('plan').innerHTML = `<div><b class="warn">${fmtZ(p.eLo, p.eHi)}</b><span>Vùng vào ${L ? 'long' : 'short'}</span></div><div><b class="dn">${fmtP(p.sl)}</b><span>Stop-loss (${p.capped ? 'giới hạn 20% từ giá vào' : (L ? 'đáy − ' : 'đỉnh + ') + S.settings.atrMult + ' ATR'})</span></div>
+    <div><b class="up">${p.targets.map(fmtP).join(' · ')}</b><span>Mục tiêu theo vùng ${L ? 'kháng cự' : 'hỗ trợ'}</span></div><div><b>${rr}</b><span>Tỷ lệ R:R từng mục tiêu</span></div>
+    <div><b>${fmtQ(p.qty)} ${selCoin}</b><span>Khối lượng (≈ ${fmtU(p.notional)})</span></div><div><b>${fmtU(p.riskUsd)}</b><span>Rủi ro tối đa (${S.settings.risk}% vốn)</span></div>`;
+  drawChart($('pkChart'), t, 100, p);
+  if (p.wide) $('plan').insertAdjacentHTML('afterbegin', `<div style="grid-column:1/-1" class="warnbox">${wideMsg(p)}</div>`);
+  if ((L ? a.stateL : a.state) === 'calm') $('plan').insertAdjacentHTML('afterbegin', `<div style="grid-column:1/-1" class="warnbox">Trạng thái đang yên tĩnh: kế hoạch chỉ để tham khảo, chưa có tín hiệu ${L ? 'đáy' : 'đỉnh'} đáng kể.</div>`);
+}
+function plan4h(a, side) {
+  const f = side === 'long' ? Q.longPlan : Q.tradePlan;
+  return f(a.tfs['4h'], +S.settings.account || 0, +S.settings.risk || 1, +S.settings.atrMult || 0.5);
+}
+// Cảnh báo khi điểm cắt lỗ ở xa (giá biến động rất mạnh)
+const volw = p => `<em class="volw" title="Cắt lỗ cách giá vào ${p.slPct.toFixed(0)}%: giá đang biến động rất mạnh, rủi ro cao">⚠ xa ${p.slPct.toFixed(0)}%</em>`;
+const wideMsg = p => `⚠ Giá đang biến động rất mạnh: điểm cắt lỗ cách giá vào ${p.slPct.toFixed(0)}%${p.capped ? ' (app giới hạn tối đa 20%, giá có thể quét qua mức này rồi mới đi đúng hướng)' : ''}. Rủi ro cao, người mới nên bỏ qua hoặc chỉ vào rất nhỏ.`;
+// Tín hiệu rõ ràng cho từng mã: hướng, mức mạnh, kế hoạch 4H và trạng thái so với giá hiện tại
+// Giá cao nhất / thấp nhất dự kiến trong N tháng (lưu theo từng lần phân tích)
+function ext(id, months) {
+  const a = D.analysis[id]; if (!a) return null;
+  const c = a._ext || (a._ext = {});
+  if (!(months in c)) c[months] = Q.extremes(a, months, a.spec.up - a.spec.top);
+  const e = c[months], p = price(id);
+  return e && isFinite(p) ? { ...e, pHi: p * e.hi, pLo: p * e.lo, upPct: (e.hi - 1) * 100, dnPct: (e.lo - 1) * 100 } : null;
+}
+const isFut = id => !!D.tick[id]?.fut;
+const futTag = id => isFut(id) ? '<em class="futtag" title="Chỉ giao dịch trên Binance Futures">Futures</em>' : '';
+function extTable(id) {
+  const rows = MONTHS.map(m => [m, ext(id, m)]).filter(([, e]) => e);
+  if (!rows.length) return '';
+  const src = rows[0][1].per === 1 ? 'độ biến động 180 ngày qua (nến ngày)' : 'độ biến động khoảng 6 tuần qua (nến 4H)';
+  return `<div class="ext"><table><thead><tr><th>Trong</th><th>Cao nhất dự kiến</th><th>Thấp nhất dự kiến</th></tr></thead><tbody>${rows.map(([m, e]) =>
+    `<tr${m === S.bdH ? ' class="on"' : ''}><td>${m} tháng</td><td><b class="up">${fmtP(e.pHi)}</b> <small class="up">+${e.upPct.toFixed(1)}%</small></td><td><b class="dn">${fmtP(e.pLo)}</b> <small class="dn">${e.dnPct.toFixed(1)}%</small></td></tr>`).join('')}</tbody></table>
+    <p class="small mute">Mức giá cao nhất và thấp nhất mà giá có khoảng 5 trên 10 khả năng chạm tới trong thời gian đó, tính từ ${src}. Đây là xác suất, không phải lời hứa.</p></div>`;
+}
+function signalOf(id) {
+  const a = D.analysis[id]; if (!a || !a.tfs['4h']) return null;
+  const F = forecasts(id), f = F[0][1];
+  const diff = a.scoreL - a.score;
+  const side = diff > 0 ? 'long' : diff < 0 ? 'short' : (f.pUp >= 0.5 ? 'long' : 'short');
+  const L = side === 'long', sc = L ? a.scoreL : a.score, conf = L ? a.stateL === 'confirmed' : a.state === 'collapsed', ad = Math.abs(diff);
+  let level = ad >= 15 && sc >= 60 ? 3 : ad >= 15 && sc >= 45 ? 2 : ad >= 8 && sc >= 25 ? 1 : 0;
+  const p = price(id), pl = plan4h(a, side);
+  if (!isFinite(p) || !isFinite(pl.sl) || !isFinite(pl.entry)) return null;
+  const tamed = pl.wide && level === 3; if (tamed) level = 2; // biến động quá mạnh: không gắn nhãn "mạnh"
+  const tol = pl.atr * 0.15, dist = (pl.entry / p - 1) * 100;
+  const st = (L ? p <= pl.sl : p >= pl.sl) ? ['x', 'Đã chạm cắt lỗ']
+    : p >= pl.eLo - tol && p <= pl.eHi + tol ? ['in', 'Trong vùng vào']
+    : (L ? p > pl.eHi : p < pl.eLo) ? ['wait', 'Chờ giá ' + fmtPct(dist)]
+    : ['past', 'Đã qua vùng vào'];
+  return { id, a, side, L, sc, conf, level, tamed, plan: pl, price: p, st, dist, f, F };
+}
+function sigLabel(g) {
+  if (!g.level) return 'CHỜ';
+  if (g.level === 1) return 'Nghiêng ' + (g.L ? 'Long' : 'Short');
+  return (g.L ? 'LONG' : 'SHORT') + (g.level === 3 ? ' mạnh' : '');
+}
+function topEvidence(a, L, n = 3) {
+  const w = weights(), rows = [];
+  for (const tf of ['1h', '4h', '1d']) { const t = a.tfs[tf]; if (!t) continue; const E = L ? t.evL : t.ev; for (const k in E || {}) rows.push({ k, pts: Q.ALL_SIGNALS[k].w * (w[k] ?? 1) * E[k] }); }
+  rows.sort((x, y) => y.pts - x.pts);
+  return [...new Set(rows.map(r => Q.ALL_SIGNALS[r.k].name))].slice(0, n);
+}
+function explain(g) {
+  const p = g.plan, ev = topEvidence(g.a, g.L), dir = g.L ? 'Long' : 'Short';
+  const fn = isFut(g.id) ? ' <b>Mã này chỉ có trên Binance Futures</b>: cả Long và Short đều mở bằng hợp đồng tương lai, nên dùng đòn bẩy thấp.' : '';
+  const wn = p.wide ? ` <b class="warn">${wideMsg(p)}${g.tamed ? ' Vì vậy app không xếp mã này vào mức “mạnh”.' : ''}</b>` : '';
+  return explain0(g, p, ev, dir) + wn + fn;
+}
+function explain0(g, p, ev, dir) {
+  if (!g.level) return `${esc(g.id)} chưa có hướng rõ ràng (điểm Long ${g.a.scoreL}, Short ${g.a.score}). Nên đứng ngoài. Vùng giá bên dưới chỉ để tham khảo nếu sau này tín hiệu ${dir} mạnh lên.`;
+  if (g.level === 1) return `${esc(g.id)} mới chỉ nghiêng nhẹ về ${dir} (${g.sc}/100). Chưa đủ bằng chứng, nên chờ điểm lên trên 45 hoặc có nến xác nhận.${ev.length ? ' Bằng chứng đang có: ' + ev.join(', ') + '.' : ''}`;
+  return `${esc(g.id)}: tín hiệu <b>${dir}</b> ${g.sc}/100${g.conf ? ', đã có nến xác nhận' : ''}. Kế hoạch: ${g.L ? 'mua' : 'mở short'} trong vùng <b>${fmtZ(p.eLo, p.eHi)}</b>, cắt lỗ nếu giá ${g.L ? 'xuống dưới' : 'lên trên'} <b class="dn">${fmtP(p.sl)}</b>, chốt lời dần ở <b class="up">${p.targets.slice(0, 2).map(fmtP).join(' rồi ')}</b>. Với vốn ${fmtU(+S.settings.account)} và rủi ro ${S.settings.risk}%, khối lượng khoảng ${fmtQ(p.qty)} ${esc(g.id)} (≈ ${fmtU(p.notional)}), lỗ tối đa ${fmtU(p.riskUsd)}.${ev.length ? ' Bằng chứng chính: ' + ev.join(', ') + '.' : ''}`;
+}
+function sideBox(a, id, side, best) {
+  const L = side === 'long', p = plan4h(a, side), sc = L ? a.scoreL : a.score, st = L ? a.stateL : a.state;
+  return `<div class="side ${L ? 'l' : 's'} ${best ? 'best' : ''}" data-go="${esc(id)}" data-side="${side}" role="button" tabindex="0">
+    <div class="hd"><span>${L ? 'Phía Long' : 'Phía Short'}</span><b>${sc}</b></div>
+    <span class="badge ${st}" style="justify-self:start">${(L ? STATE_L : STATE)[st]}</span>
+    <span><span class="k">Vào</span> ${fmtZ(p.eLo, p.eHi)}</span>
+    <span><span class="k">Cắt lỗ</span> <b class="dn">${fmtP(p.sl)}</b>${p.wide ? volw(p) : ''}</span>
+    <span><span class="k">Chốt lời</span> <b class="up">${p.targets.map(fmtP).join(' · ')}</b></span>
+    <span><span class="k">R:R</span> ${p.rr.map(x => x.toFixed(1)).join(' / ')}</span>
+    <span><span class="k">Khối lượng</span> ${fmtQ(p.qty)} (≈ ${fmtU(p.notional)})</span>
+  </div>`;
+}
+function detail(g) {
+  return `<div class="bd" data-id="${esc(g.id)}">
+    <p style="margin:0">${explain(g)}</p>
+    <div class="sides">${['long', 'short'].map(sd => sideBox(g.a, g.id, sd, sd === g.side && g.level > 0)).join('')}</div>
+    ${extTable(g.id)}
+    <div class="fcm">${g.F.map(([lab, f]) => `<div><span class="k">${lab} tới</span> <b>${fmtP(f.median)}</b> <span class="${cls(f.median - f.price)}">${fmtPct((f.median / f.price - 1) * 100)}</span><br><span class="k">80%:</span> ${fmtP(f.r80[0])} – ${fmtP(f.r80[1])}</div>`).join('')}</div>
+    <div class="row"><button class="sm pri" data-act="chart">Xem biểu đồ và bằng chứng</button><button class="sm" data-act="watch">${S.watch.includes(g.id) ? 'Bỏ theo dõi' : '+ Theo dõi'}</button><button class="sm" data-act="journal">Ghi vào nhật ký</button></div>
+  </div>`;
+}
+function boardRow(g) {
+  const pl = g.plan, f = g.f, fc = (f.median / g.price - 1) * 100, c24 = ch24(g.id), qv = D.tick[g.id]?.qv, x = ext(g.id, S.bdH);
+  const kind = g.level ? (g.L ? 'long' : 'short') : 'wait', open = expId === g.id;
+  return `<div class="br is-${kind} ${open ? 'open' : ''}" data-id="${esc(g.id)}" tabindex="0" role="button" aria-expanded="${open}">
+    <span class="c-m"><b>${esc(g.id)}</b>${S.watch.includes(g.id) ? '<i class="star" title="Đang theo dõi">★</i>' : ''}${futTag(g.id)}${D.live && qv && qv < 2e6 ? '<em class="lowl">Thanh khoản thấp</em>' : ''}</span>
+    <span class="c-p">${fmtP(g.price)} <b class="${cls(c24)}">${fmtPct(c24)}</b></span>
+    <span class="c-s"><b class="pill ${kind} l${g.level}">${sigLabel(g)}</b><span class="sc">${g.sc}</span>${g.level ? (g.conf ? '<small class="lean ok">đã xác nhận</small>' : '') : `<small class="lean">phía ${g.L ? 'Long' : 'Short'}</small>`}</span>
+    <span class="c-e" data-l="Vào">${fmtZ(pl.eLo, pl.eHi)}</span>
+    <span class="c-sl" data-l="Cắt lỗ">${fmtP(pl.sl)}${pl.wide ? volw(pl) : ''}</span>
+    <span class="c-tp" data-l="Chốt lời">${pl.targets.slice(0, 2).map(fmtP).join(' · ')}</span>
+    <span class="c-rr" data-l="R:R">${pl.rr[0].toFixed(1)}</span>
+    <span class="c-st st-${g.st[0]}">${g.st[1]}</span>
+    <span class="c-fc" data-l="24h tới">${fmtP(f.median)} <b class="${cls(fc)}">${fc >= 0 ? '▲' : '▼'}${Math.abs(fc).toFixed(1)}%</b></span>
+    <span class="c-hi" data-l="Cao nhất ${S.bdH}T">${x ? `${fmtP(x.pHi)} <b class="up">+${x.upPct.toFixed(0)}%</b>` : '—'}</span>
+    <span class="c-lo" data-l="Thấp nhất ${S.bdH}T">${x ? `${fmtP(x.pLo)} <b class="dn">${x.dnPct.toFixed(0)}%</b>` : '—'}</span>
+  </div>${open ? detail(g) : ''}`;
+}
+function infoRow(id) {
+  const t = D.tick[id], sk = D.skip[id];
+  const why = sk?.why === 'new' ? `Mới niêm yết: mới có ${sk.bars} nến 4H, cần khoảng 60 nến (10 ngày) để chấm điểm Long/Short.`
+    : sk?.why === 'err' ? 'Chưa tải được dữ liệu nến, app sẽ thử lại ở lần quét sau.'
+    : D.scanning ? 'Đang quét toàn sàn, mã này sẽ có tín hiệu sau ít phút.' : 'Chưa quét tới mã này. Bấm "Quét lại ngay" ở trên.';
+  return `<div class="br is-none" data-id="${esc(id)}"><span class="c-m"><b>${esc(id)}</b>${futTag(id)}</span><span class="c-p">${fmtP(t?.price)} <b class="${cls(t?.ch24)}">${fmtPct(t?.ch24)}</b></span><span class="c-note">${why}</span></div>`;
+}
+function renderIdeas() {
+  $('help').open = !S.helpClosed;
+  $('bdF').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === bdF));
+  const all = Object.keys(D.analysis).map(signalOf).filter(Boolean);
+  if (!all.length) { $('board').innerHTML = '<p class="mute">Đang tải dữ liệu…</p>'; return; }
+  const n = (side, lv) => all.filter(g => g.level >= lv && (side === 'long') === g.L).length;
+  const nFut = D.allIds.filter(isFut).length;
+  $('bdSum').innerHTML = `<b>${all.length}</b> mã đang phân tích, khung 4H${nFut ? ` (Binance có ${D.allIds.length} mã: ${D.allIds.length - nFut} Spot, ${nFut} chỉ có trên Futures)` : ''} · <b class="up">${n('long', 2)} LONG</b> · <b class="dn">${n('short', 2)} SHORT</b> · <b class="warn">${all.filter(g => g.level >= 2 && g.st[0] === 'in').length} đang trong vùng vào</b>`;
+  let list = all;
+  const q = bdQ.trim().toUpperCase().replace(/USDT$/, '');
+  let extra = [];
+  if (q) {
+    list = list.filter(g => g.id.includes(q));
+    const have = new Set(list.map(g => g.id));
+    extra = D.allIds.filter(id => id.includes(q) && !have.has(id) && !D.analysis[id]).sort((a, b) => b.startsWith(q) - a.startsWith(q));
+  }
+  if (bdF === 'long') list = list.filter(g => g.L && g.level >= 1);
+  if (bdF === 'short') list = list.filter(g => !g.L && g.level >= 1);
+  if (bdF === 'in') list = list.filter(g => g.level >= 1 && g.st[0] === 'in');
+  if (bdF === 'watch') list = list.filter(g => S.watch.includes(g.id));
+  const qv = id => D.tick[id]?.qv || 0, act = g => g.level ? 0 : 1;
+  const by = {
+    strong: (x, y) => y.level - x.level || y.sc - x.sc,
+    near: (x, y) => act(x) - act(y) || Math.abs(x.dist) - Math.abs(y.dist),
+    rr: (x, y) => act(x) - act(y) || y.plan.rr[0] - x.plan.rr[0],
+    vol: (x, y) => qv(y.id) - qv(x.id),
+    move: (x, y) => Math.abs(ch24(y.id) || 0) - Math.abs(ch24(x.id) || 0),
+    hi: (x, y) => (ext(y.id, S.bdH)?.upPct || 0) - (ext(x.id, S.bdH)?.upPct || 0),
+    lo: (x, y) => (ext(x.id, S.bdH)?.dnPct || 0) - (ext(y.id, S.bdH)?.dnPct || 0)
+  };
+  list.sort(by[bdSort] || by.strong);
+  $('bhHi').textContent = `Cao nhất ${S.bdH} tháng`; $('bhLo').textContent = `Thấp nhất ${S.bdH} tháng`;
+  const none = q && !list.length && !extra.length
+    ? `<p class="mute">Không tìm thấy mã “${esc(q)}” trên Binance (cả Spot và Futures USDⓈ-M)${D.live ? '' : ' trong danh sách giả lập'}. Kiểm tra lại tên mã.</p>`
+    : '<p class="mute">Không có mã nào khớp bộ lọc.</p>';
+  $('board').innerHTML = list.length || extra.length ? list.slice(0, bdLimit).map(boardRow).join('') + extra.slice(0, 20).map(infoRow).join('') : none;
+  const more = $('bdMore'); more.hidden = list.length <= bdLimit; more.textContent = `Xem thêm (${list.length - bdLimit} mã nữa)`;
+  renderScanStatus();
+}
+async function openDetail(id, side) {
+  if (!D.candles[id + '1d'] && !CL().some(c => c.id === id)) {
+    extraView.add(id); toast('Đang tải đủ dữ liệu ' + id + '…');
+    await loadCoin(Q.makeCoin(id), D.live); analyze();
+  }
+  selCoin = id; pkSide = side;
+  if (location.hash === '#peak') renderPeak(); else location.hash = 'peak';
+}
+const ROADMAP = [
+  ['Đã có', 'Gợi ý Short và Long kèm vùng vào, SL, mục tiêu, R:R, khối lượng'],
+  ['Đã có', 'Backtest cho cả tín hiệu đỉnh và đáy, tự hiệu chỉnh trọng số'],
+  ['Đã có', 'Bảng tín hiệu toàn sàn: mỗi mã một dòng, lọc, sắp xếp, hướng dẫn cách đọc'],
+  ['Đã có', 'Toàn bộ cặp USDT trên Binance: tìm kiếm, danh sách theo dõi, quét toàn sàn, thông báo gợi ý Short/Long'],
+  ['Đã có', 'Tiên đoán giá 24h / 7 ngày / 30 ngày: giá dự kiến, vùng 50% và 80%, xác suất chạm kháng cự và hỗ trợ'],
+  ['Đã có', 'Thêm các mã chỉ có trên Binance Futures, tìm kiếm báo rõ lý do khi mã chưa có tín hiệu'],
+  ['Đã có', 'Giá cao nhất và thấp nhất dự kiến trong 1 đến 6 tháng'],
+  ['Đã có', 'Cắt lỗ không xa quá 20%, cảnh báo mã biến động quá mạnh, mục tiêu chốt lời luôn là giá dương'],
+  ['Tiếp theo', 'Theo dõi kết quả mọi gợi ý tự động (paper trading) để đo độ chính xác thật mỗi ngày'],
+  ['Tiếp theo', 'Bản tin sáng gửi Telegram: top gợi ý Short và Long trong ngày'],
+  ['Tiếp theo', 'Delta khối lượng chủ động (taker buy/sell) và CVD để bắt hấp thụ chính xác hơn'],
+  ['Tiếp theo', 'Bản đồ thanh lý ước tính (liquidation heatmap) từ OI và đòn bẩy phổ biến'],
+  ['Tiếp theo', 'Chế độ thị trường (xu hướng / đi ngang / biến động cao) để bật tắt tín hiệu phù hợp'],
+  ['Tiếp theo', 'Trailing stop theo ATR và chốt lời từng phần, mô phỏng trong backtest'],
+  ['Tiếp theo', 'Hiệu chỉnh xác suất bằng hồi quy logistic thay cho trọng số cố định'],
+  ];
+function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
+function renderBT() {
+  const out = $('btOut'), b = S.btInfo;
+  if (!b) { out.innerHTML = '<p class="mute small">Chưa chạy backtest. Trọng số đang dùng mặc định.</p>'; return; }
+  const br = b.base.n ? b.base.w / b.base.n : 0, brL = b.baseL?.n ? b.baseL.w / b.baseL.n : 0;
+  const isL = k => k in Q.SIGNALS_L;
+  const rows = Object.entries(b.stats).filter(([k, v]) => v.n && Q.ALL_SIGNALS[k]).sort((x, y) => isL(x[0]) - isL(y[0]) || y[1].w / y[1].n - x[1].w / x[1].n);
+  out.innerHTML = `<p class="small">Lần chạy: ${esc(b.when)} · ${esc(b.coins)} · khung ${esc(b.tf)} · ${b.base.n} mẫu · tỷ lệ thắng nền Short <b>${pct(br)}</b>, Long <b>${pct(brL)}</b>${b.sim ? ' · <span class="warn">trên dữ liệu giả lập</span>' : ''}</p>
+  <div class="scroll"><table><thead><tr><th>Tín hiệu</th><th>Phía</th><th>Số lần</th><th>Tỷ lệ thắng</th><th>Hệ số</th></tr></thead><tbody>${rows.map(([k, v]) => `<tr><td>${Q.ALL_SIGNALS[k].name}</td><td>${isL(k) ? 'Long' : 'Short'}</td><td>${v.n}</td><td class="${v.w / v.n > (isL(k) ? brL : br) ? 'up' : 'dn'}">${pct(v.w / v.n)}</td><td>×${(S.btWeights?.[k] ?? 1).toFixed(2)}</td></tr>`).join('')}</tbody></table></div>
+  <h3 style="margin-top:12px">Tỷ lệ thắng Short theo dải Điểm Xác Suất Đỉnh</h3>
+  ${b.buckets.map((x, j) => `<div class="hb"><span>${j * 20}–${j * 20 + 19}${j === 4 ? '+' : ''}</span><div class="bar"><i style="width:${x.n ? x.w / x.n * 100 : 0}%;background:var(--acc)"></i></div><span>${x.n ? pct(x.w / x.n) : '—'}</span></div>`).join('')}
+  <p class="small mute">Số mẫu mỗi dải: ${b.buckets.map(x => x.n).join(' / ')}. Điểm càng cao mà tỷ lệ thắng càng tăng thì mô hình đang có ích.</p>`;
+}
+async function runBT() {
+  const btn = $('btRun'); btn.disabled = true; btn.textContent = 'Đang chạy…';
+  await new Promise(r => setTimeout(r, 30));
+  const agg = { stats: {}, base: { n: 0, w: 0 }, baseL: { n: 0, w: 0 }, buckets: [0, 0, 0, 0, 0].map(() => ({ n: 0, w: 0 })) };
+  for (const s in Q.ALL_SIGNALS) agg.stats[s] = { n: 0, w: 0 };
+  let sim = false;
+  for (const c of CL()) {
+    const k = D.candles[c.id + btTF]; if (!k) continue; sim = sim || !!k.sim;
+    const r = Q.backtest(k.slice(0, k.at(-1).closed === false ? -1 : undefined), 12, 2);
+    for (const s in r.stats) { agg.stats[s].n += r.stats[s].n; agg.stats[s].w += r.stats[s].w; }
+    agg.base.n += r.base.n; agg.base.w += r.base.w; agg.baseL.n += r.baseL.n; agg.baseL.w += r.baseL.w;
+    r.buckets.forEach((b, j) => { agg.buckets[j].n += b.n; agg.buckets[j].w += b.w; });
+    btn.textContent = 'Đang chạy… ' + c.id; await new Promise(r => setTimeout(r, 0));
+  }
+  S.btWeights = Q.calibrate(agg);
+  S.btInfo = { ...agg, tf: btTF.toUpperCase(), coins: CL().length + ' coin', when: new Date().toLocaleString('vi-VN'), sim };
+  save(); analyze(); btn.disabled = false; btn.textContent = 'Chạy backtest'; render();
+  toast('Đã hiệu chỉnh trọng số theo backtest.');
+}
+
+/* ---------- Danh mục ---------- */
+const daily = () => Object.fromEntries(CL().map(c => [c.id, (D.candles[c.id + '1d'] || []).slice(-120)]));
+function renderFolio() {
+  const P = Q.portfolio(S.trades, prices());
+  $('pfSum').innerHTML = `<div class="big">${fmtU(P.value)}</div>
+    <div class="kpis"><div class="kpi"><b class="${cls(P.unreal)}">${fmtU(P.unreal)}</b><span>Chưa thực hiện (${fmtPct(P.unrealPct)})</span></div><div class="kpi"><b class="${cls(P.realized)}">${fmtU(P.realized)}</b><span>Đã thực hiện</span></div><div class="kpi"><b>${fmtU(P.cost)}</b><span>Giá vốn đang giữ</span></div></div>
+    <p class="small mute">Tổng phí đã trả ${fmtU(P.fees)}. Giá vốn tính theo phương pháp bình quân (average cost).</p>`;
+  const held = P.rows.filter(r => r.qty > 0 && r.value > 0);
+  // biểu đồ tròn
+  let a0 = -Math.PI / 2; const R = 70;
+  const arcs = held.map(r => { const a1 = a0 + r.weight * Math.PI * 2, large = a1 - a0 > Math.PI ? 1 : 0
+    const d = r.weight > 0.999 ? `M80 10 A70 70 0 1 1 79.99 10Z` : `M80 80 L${80 + R * Math.cos(a0)} ${80 + R * Math.sin(a0)} A${R} ${R} 0 ${large} 1 ${80 + R * Math.cos(a1)} ${80 + R * Math.sin(a1)}Z`; a0 = a1; return `<path d="${d}" fill="${colorOf(r.coin)}" stroke="#111821" stroke-width="2"/>`; }).join('');
+  $('pfPie').innerHTML = held.length ? `<svg viewBox="0 0 160 160">${arcs}<circle cx="80" cy="80" r="38" fill="#111821"/></svg><div>${held.sort((x, y) => y.weight - x.weight).map(r => `<div class="small" style="margin:4px 0"><span class="sw" style="background:${colorOf(r.coin)}"></span><b>${r.coin}</b> ${pct(r.weight)} <span class="mute">${fmtU(r.value)}</span></div>`).join('')}</div>` : '<p class="mute">Chưa có vị thế.</p>';
+  $('pfPos').innerHTML = P.rows.length ? `<table class="stack"><thead><tr><th>Coin</th><th>Số lượng</th><th>Giá vốn TB</th><th>Giá hiện tại</th><th>Giá trị</th><th>Lãi/lỗ chưa TH</th><th>Đã TH</th></tr></thead><tbody>${P.rows.map(r => `<tr><td><b>${r.coin}</b></td><td>${+r.qty.toPrecision(6)}</td><td>${fmtP(r.avg)}</td><td>${fmtP(r.price)}</td><td>${fmtU(r.value)}</td><td class="${cls(r.unreal)}">${fmtU(r.unreal)} (${fmtPct(r.unrealPct)})</td><td class="${cls(r.realized)}">${fmtU(r.realized)}</td></tr>`).join('')}</tbody></table>` : '<p class="mute">Thêm giao dịch mua đầu tiên để bắt đầu theo dõi.</p>';
+  // rủi ro
+  const dd = daily(), eq = Q.equityCurve(S.trades, dd);
+  const top = held[0], warns = [];
+  if (top && top.weight > 0.5) warns.push(`${top.coin} chiếm ${pct(top.weight)} danh mục, mức tập trung cao.`);
+  if (P.hhi > 0.4 && held.length > 1) warns.push(`Chỉ số tập trung HHI ${P.hhi.toFixed(2)} (trên 0.40 là tập trung quá mức).`);
+  const ids = held.map(r => r.coin), C = ids.length > 1 ? Q.correlation(dd, ids) : null;
+  if (C) { const hi = []; for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (C[ids[i]][ids[j]] > 0.85) hi.push(ids[i] + '–' + ids[j]); if (hi.length) warns.push('Các cặp tương quan rất cao (trên 0.85), đa dạng hóa kém: ' + hi.join(', ') + '.'); }
+  $('pfRisk').innerHTML = `<div class="kpis"><div class="kpi"><b class="dn">${(eq.mdd * 100).toFixed(1)}%</b><span>Max drawdown 120 ngày</span></div><div class="kpi"><b>${P.hhi ? P.hhi.toFixed(2) : '—'}</b><span>Chỉ số tập trung HHI</span></div><div class="kpi"><b>${held.length}</b><span>Số coin</span></div></div>
+    ${spark(eq.curve)}
+    <div style="margin-top:10px">${warns.length ? warns.map(w => `<div class="warnbox" style="margin-top:6px">${esc(w)}</div>`).join('') : held.length ? '<div class="okbox">Mức tập trung danh mục chấp nhận được.</div>' : ''}</div>`;
+  $('pfCorr').innerHTML = C ? `<table class="heat"><thead><tr><th></th>${ids.map(i => `<th>${i}</th>`).join('')}</tr></thead><tbody>${ids.map(a => `<tr><td><b>${a}</b></td>${ids.map(b => { const v = C[a][b]; return `<td style="background:rgba(${v > 0 ? '255,77,94' : '31,207,122'},${Math.abs(v) * 0.55})">${isFinite(v) ? v.toFixed(2) : '—'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>` : '<p class="mute small">Cần ít nhất 2 coin đang nắm giữ.</p>';
+  const tr = [...S.trades].sort((x, y) => (y.date || '').localeCompare(x.date || '') || y.ts - x.ts);
+  $('pfTrades').innerHTML = tr.length ? tr.map(t => `<div class="li"><span class="badge ${t.side === 'buy' ? '' : 'super'}">${t.side === 'buy' ? 'Mua' : 'Bán'}</span><div class="grow"><b>${esc(t.coin)}</b> ${+(+t.qty).toPrecision(6)} @ ${fmtP(+t.price)}<div class="small mute">${esc(t.date)} · phí ${fmtU(+t.fee || 0)}</div></div><button class="sm ghost" data-edit="${t.id}">Sửa</button><button class="sm ghost" data-del="${t.id}">Xóa</button></div>`).join('') : '<p class="mute">Chưa có giao dịch.</p>';
+}
+function spark(curve) {
+  const c = curve.filter(p => p.v > 0); if (c.length < 3) return '';
+  const mx = Math.max(...c.map(p => p.v)), mn = Math.min(...c.map(p => p.v)), W = 300, H = 60;
+  const pts = c.map((p, i) => `${(i / (c.length - 1) * W).toFixed(1)},${(H - (p.v - mn) / (mx - mn || 1) * (H - 4) - 2).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:60px;margin-top:10px"><polyline points="${pts}" fill="none" stroke="#4f8dff" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg><div class="small mute">Giá trị danh mục theo ngày (tái dựng từ giao dịch và giá đóng cửa)</div>`;
+}
+let editId = null;
+function openTrade(t) {
+  editId = t?.id || null;
+  $('dTradeT').textContent = t ? 'Sửa giao dịch' : 'Thêm giao dịch';
+  $('tSide').value = t?.side || 'buy'; $('tCoin').value = t?.coin || selCoin; $('tQty').value = t?.qty ?? ''; $('tPrice').value = t?.price ?? (price(selCoin)?.toPrecision(6) || ''); $('tDate').value = t?.date || today(); $('tFee').value = t?.fee ?? 0;
+  $('dTrade').showModal();
+}
+$('fTrade').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = { id: editId || 't' + Date.now(), ts: Date.now(), side: $('tSide').value, coin: readCoin('tCoin'), qty: +$('tQty').value, price: +$('tPrice').value, date: $('tDate').value, fee: +$('tFee').value || 0 };
+  if (!t.coin) return;
+  if (!(t.qty > 0 && t.price > 0)) { toast('Số lượng và giá phải lớn hơn 0.'); return; }
+  if (editId) S.trades = S.trades.map(x => x.id === editId ? { ...t, ts: x.ts } : x); else S.trades.push(t);
+  save(); $('dTrade').close(); render(); toast('Đã lưu giao dịch.'); if (!D.candles[t.coin + '4h']) loadCoin(Q.makeCoin(t.coin), D.live).then(() => { analyze(); render(); });
+});
+$('tCancel').onclick = () => $('dTrade').close();
+$('tCoin').addEventListener('change', () => { const id = $('tCoin').value.trim().toUpperCase().replace(/USDT$/, ''); const p = price(id); if (p && !editId) $('tPrice').value = +p.toPrecision(6); });
+$('pfTrades').addEventListener('click', e => {
+  const ed = e.target.dataset.edit, del = e.target.dataset.del;
+  if (ed) openTrade(S.trades.find(t => t.id === ed));
+  if (del) { const old = S.trades.find(t => t.id === del); S.trades = S.trades.filter(t => t.id !== del); save(); render(); toast('Đã xóa giao dịch.', () => { S.trades.push(old); save(); render(); }); }
+});
+$('addTrade').onclick = () => openTrade();
+
+/* ---------- Cảnh báo ---------- */
+function renderAlerts() {
+  const s = S.settings;
+  $('alLevel').checked = s.alLevel; $('alScore').value = s.alScore; $('alCollapse').checked = s.alCollapse; $('alLoss1').value = s.loss1; $('alLoss2').value = s.loss2;
+  $('alSig').checked = s.sigOn; $('alSigScore').value = s.sigScore;
+  $('tgToken').value = s.tgToken; $('tgChat').value = s.tgChat;
+  $('paList').innerHTML = S.priceAlerts.length ? S.priceAlerts.map(a => `<div class="li"><div class="grow"><b>${esc(a.coin)}</b> ${a.dir === 'above' ? 'vượt lên' : 'xuống dưới'} ${fmtP(+a.price)} <span class="small mute">hiện ${fmtP(price(a.coin))}</span></div><button class="sm ghost" data-pdel="${a.id}">Xóa</button></div>`).join('') : '<p class="small mute">Chưa có cảnh báo giá tùy chỉnh.</p>';
+  $('alLog').innerHTML = S.log.length ? S.log.slice(0, 40).map(l => `<div class="li"><div class="grow">${esc(l.msg)}<div class="small mute">${esc(new Date(l.t).toLocaleString('vi-VN'))}</div></div></div>`).join('') : '<p class="small mute">Chưa có cảnh báo nào được kích hoạt.</p>';
+  const perm = typeof Notification === 'undefined' ? 'không hỗ trợ' : Notification.permission === 'granted' ? 'đã bật' : Notification.permission === 'denied' ? 'bị chặn' : 'chưa bật';
+  $('notifSt').textContent = 'Trạng thái: ' + perm;
+}
+for (const [id, key, num] of [['alLevel', 'alLevel'], ['alScore', 'alScore', 1], ['alCollapse', 'alCollapse'], ['alLoss1', 'loss1', 1], ['alLoss2', 'loss2', 1], ['tgToken', 'tgToken'], ['tgChat', 'tgChat'], ['alSig', 'sigOn'], ['alSigScore', 'sigScore', 1], ['cfScanMax', 'scanMax', 1], ['cfScanEvery', 'scanEvery', 1],
+  ['cfMode', 'mode'], ['cfEvery', 'every', 1], ['cfAcc', 'account', 1], ['cfRisk', 'risk', 1], ['cfAtr', 'atrMult', 1], ['cfUseBT', 'useBT'], ['cfUseJ', 'useJ'], ['plAcc', 'account', 1], ['plRisk', 'risk', 1]]) {
+  $(id).addEventListener('change', e => {
+    const el = e.target; S.settings[key] = el.type === 'checkbox' ? el.checked : num ? +el.value : el.value; save();
+    if (key === 'mode') load(); else if (key === 'every') schedule(); else if (key === 'scanMax') scan(); else if (key === 'useBT' || key === 'useJ') { analyze(); }
+    if (view === 'peak') renderPlan();
+    if (view === 'ideas') renderIdeas();
+  });
+}
+$('paAdd').onclick = () => { const p = +$('paPrice').value; if (!(p > 0)) return toast('Nhập mức giá hợp lệ.'); const pc = readCoin('paCoin'); if (!pc) return; S.priceAlerts.push({ id: 'p' + Date.now(), coin: pc, dir: $('paDir').value, price: p }); $('paPrice').value = ''; save(); renderAlerts(); };
+$('paList').addEventListener('click', e => { const id = e.target.dataset.pdel; if (id) { S.priceAlerts = S.priceAlerts.filter(a => a.id !== id); save(); renderAlerts(); } });
+$('notifBtn').onclick = async () => {
+  if (typeof Notification === 'undefined') return toast('Trình duyệt này không hỗ trợ thông báo.');
+  try { const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Đã bật thông báo.' : 'Thông báo chưa được cho phép.'); } catch { toast('Không bật được thông báo ở chế độ xem này. Hãy mở app trực tiếp trong trình duyệt.'); }
+  renderAlerts();
+};
+$('tgTest').onclick = async () => { const ok = await telegram('Quantum Oracle: kết nối Telegram thành công.'); toast(ok ? 'Đã gửi tin thử tới Telegram.' : 'Gửi Telegram thất bại. Kiểm tra token, chat id hoặc mạng.'); };
+async function telegram(text) {
+  const { tgToken: t, tgChat: c } = S.settings; if (!t || !c) return false;
+  try { const r = await fetch(`https://api.telegram.org/bot${encodeURIComponent(t)}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: c, text }) }); return r.ok; } catch { return false; }
+}
+const due = (key, hours) => !(S.fired[key] && Date.now() - S.fired[key] < hours * 3600e3);
+async function push(title, body, tag) {
+  try {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+      if (reg) reg.showNotification(title, { body, icon: 'icon-192.png', tag }); else new Notification(title, { body, tag });
+    }
+  } catch {}
+}
+async function notify(key, msg, hours = 4) {
+  if (!due(key, hours)) return;
+  S.fired[key] = Date.now(); S.log.unshift({ t: Date.now(), msg }); S.log = S.log.slice(0, 100); save();
+  toast('🔔 ' + msg); push('Quantum Oracle', msg, key); telegram('Quantum Oracle: ' + msg);
+}
+// Nhiều tín hiệu cùng lúc: gộp thành một thông báo thay vì gửi dồn dập
+function notifyMany(items) {
+  if (items.length === 1) return notify(items[0].key, items[0].msg, 8);
+  const now = Date.now();
+  for (const it of items) { S.fired[it.key] = now; S.log.unshift({ t: now, msg: it.msg }); }
+  S.log = S.log.slice(0, 100); save();
+  const tags = items.map(i => i.tag).join(', ');
+  toast(`🔔 ${items.length} tín hiệu mới: ${tags}. Xem ở thẻ Tín hiệu.`);
+  push(`${items.length} tín hiệu Long/Short mới`, tags, 'sig-batch');
+  const body = items.slice(0, 15).map(i => i.msg).join('\n\n') + (items.length > 15 ? `\n\n…và ${items.length - 15} mã khác, xem trong app.` : '');
+  telegram(`Quantum Oracle: ${items.length} tín hiệu mới\n\n` + body);
+}
+const prevState = {};
+function checkAlerts() {
+  const s = S.settings, sigs = [];
+  for (const id of Object.keys(D.analysis)) {
+    const c = Q.makeCoin(id), a = D.analysis[id]; if (!a) continue; const p = price(c.id);
+    if (s.sigOn && a.verdict !== 'wait') {
+      const L = a.verdict === 'long', sc = L ? a.scoreL : a.score, conf = L ? a.stateL === 'confirmed' : a.state === 'collapsed';
+      if (sc >= s.sigScore || conf) {
+        const key = `sig-${id}-${a.verdict}`;
+        if (due(key, 8)) {
+          const pl = plan4h(a, a.verdict), f = forecasts(id)[0][1];
+          sigs.push({ key, tag: `${L ? 'LONG' : 'SHORT'} ${id}`, msg: `${L ? 'LONG' : 'SHORT'} ${id} (điểm ${sc}${conf ? ', đã xác nhận' : ''}): vào ${fmtZ(pl.eLo, pl.eHi)}, cắt lỗ ${fmtP(pl.sl)}, chốt lời ${pl.targets.slice(0, 2).map(fmtP).join(' / ')}.${pl.wide ? ` ⚠ Biến động rất mạnh, cắt lỗ cách giá vào ${pl.slPct.toFixed(0)}%.` : ''} Tiên đoán 24h ${fmtP(f.median)} (80%: ${fmtP(f.r80[0])}–${fmtP(f.r80[1])}).` });
+        }
+      }
+    }
+    if (a.scanned) continue;
+    if (a.score >= s.alScore) notify('score-' + c.id, `${c.id}: Điểm Xác Suất Đỉnh ${a.score} vượt ngưỡng ${s.alScore}.`);
+    if (s.alCollapse && a.state === 'collapsed' && prevState[c.id] !== 'collapsed') notify('col-' + c.id, `${c.id}: tín hiệu chuyển sang “Đã sụp đổ” (nến đóng cửa xác nhận).`);
+    prevState[c.id] = a.state;
+    if (a.scoreL >= s.alScore) notify('scoreL-' + c.id, `${c.id}: Điểm Xác Suất Đáy ${a.scoreL} vượt ngưỡng ${s.alScore}, cân nhắc kế hoạch Long.`);
+    if (s.alCollapse && a.stateL === 'confirmed' && prevState['L' + c.id] !== 'confirmed') notify('conf-' + c.id, `${c.id}: đáy đã xác nhận (nến đóng cửa vượt đỉnh nến tạo đáy).`);
+    prevState['L' + c.id] = a.stateL;
+    if (s.alLevel) for (const z of a.tfs['4h'].lv) if (z.strength >= 60 && p >= z.lo && p <= z.hi) notify(`lv-${c.id}-${Math.round(z.price)}`, `${c.id} đang chạm vùng ${z.type === 'R' ? 'kháng cự' : 'hỗ trợ'} mạnh ${fmtP(z.price)} (${z.strength} điểm).`);
+  }
+  if (sigs.length) notifyMany(sigs);
+  for (const pa of S.priceAlerts) { const p = price(pa.coin); if (p && (pa.dir === 'above' ? p >= pa.price : p <= pa.price)) notify('pa-' + pa.id, `${pa.coin} ${pa.dir === 'above' ? 'đã vượt lên' : 'đã xuống dưới'} ${fmtP(pa.price)} (hiện ${fmtP(p)}).`, 24); }
+  if (S.trades.length) {
+    const P = Q.portfolio(S.trades, prices());
+    if (P.unrealPct <= s.loss2) notify('loss2', `Danh mục đang lỗ ${P.unrealPct.toFixed(1)}%, vượt ngưỡng ${s.loss2}%.`, 12);
+    else if (P.unrealPct <= s.loss1) notify('loss1', `Danh mục đang lỗ ${P.unrealPct.toFixed(1)}%, vượt ngưỡng ${s.loss1}%.`, 12);
+  }
+}
+
+/* ---------- Nhật ký ---------- */
+function renderJournal() {
+  const js = Q.journalStats(S.journal);
+  $('jSum').innerHTML = js.n ? `<div class="kpis"><div class="kpi"><b class="${js.rate >= 0.5 ? 'up' : 'dn'}">${pct(js.rate)}</b><span>Tỷ lệ thắng (${js.w}/${js.n})</span></div><div class="kpi"><b class="${cls(js.avgR)}">${js.avgR.toFixed(2)}R</b><span>R trung bình</span></div><div class="kpi"><b>${S.journal.length - js.n}</b><span>Lệnh đang mở</span></div></div>
+    <p class="small">${summary(js)}</p>` : '<p class="mute">Ghi lệnh đã đóng (có giá thoát) để app tự tóm tắt thắng/thua.</p>';
+  const pw = personal();
+  $('jW').innerHTML = Object.keys(pw).length ? Object.entries(pw).map(([k, v]) => `<div class="hb"><span style="grid-column:1/3">${Q.ALL_SIGNALS[k].name}</span><b class="${v > 1 ? 'up' : v < 1 ? 'dn' : ''}">×${v.toFixed(2)}</b></div>`).join('') + `<p class="small mute">Hệ số nhân vào trọng số tín hiệu khi tính Điểm Xác Suất Đỉnh${S.settings.useJ ? '' : ' (đang tắt trong Cài đặt)'}. Mẫu nhỏ được co về ×1.</p>` : '<p class="mute small">Khi bạn đánh dấu tín hiệu đã dùng trong từng lệnh, app sẽ tự tăng trọng số tín hiệu hiệu quả và giảm tín hiệu kém cho riêng bạn.</p>';
+  const sig = Object.entries(js.bySig).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n);
+  $('jSig').innerHTML = sig.length ? sig.map(([k, v]) => `<div class="hb"><span>${Q.ALL_SIGNALS[k].name}</span><div class="bar"><i style="width:${v.w / v.n * 100}%;background:var(--up)"></i></div><span>${pct(v.w / v.n)} · ${v.n}</span></div>`).join('') : '<p class="mute small">Chưa có dữ liệu.</p>';
+  const mis = Object.entries(js.byMis).sort((a, b) => b[1].n - a[1].n);
+  $('jMis').innerHTML = mis.length ? mis.map(([k, v]) => `<div class="hb"><span style="grid-column:1/3">${Q.MISTAKES[k]} <span class="mute">· ${v.n} lần, thắng ${pct(v.w / v.n)}</span></span><b class="dn">${v.n}</b></div>`).join('') : '<p class="mute small">Chưa ghi nhận sai lầm nào.</p>';
+  const list = [...S.journal].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  $('jList').innerHTML = list.length ? list.map(e => {
+    const r = js.res.find(x => x.id === e.id), im = img.get(e.id);
+    return `<div class="li" style="display:block"><div class="row"><span class="badge ${e.dir === 'short' ? 'super' : ''}">${e.dir === 'short' ? 'Short' : 'Long'}</span><b>${esc(e.coin)}</b><span class="small mute">${esc(e.date || '')}</span><span class="sp"></span>${r ? `<b class="${r.win ? 'up' : 'dn'}">${fmtPct(r.pnlPct)}${r.r != null ? ' · ' + r.r.toFixed(2) + 'R' : ''}</b>` : '<span class="badge">Đang mở</span>'}<button class="sm ghost" data-jedit="${e.id}">Sửa</button><button class="sm ghost" data-jdel="${e.id}">Xóa</button></div>
+      <div class="small">Vào ${fmtP(+e.entry)}${e.sl ? ' · SL ' + fmtP(+e.sl) : ''}${e.exit ? ' · Thoát ' + fmtP(+e.exit) : ''}${e.emotion ? ' · Cảm xúc: ' + esc(e.emotion) : ''}</div>
+      ${e.signals?.length ? `<div class="small mute">Tín hiệu: ${e.signals.map(s => Q.ALL_SIGNALS[s]?.name).join(', ')}</div>` : ''}
+      ${e.mistakes?.length ? `<div class="small dn">Sai lầm: ${e.mistakes.map(m => Q.MISTAKES[m]).join(', ')}</div>` : ''}
+      ${e.why ? `<div class="small">Lý do vào: ${esc(e.why)}</div>` : ''}${e.out ? `<div class="small">Lý do thoát: ${esc(e.out)}</div>` : ''}
+      ${im && im.startsWith('data:image/') ? `<img class="shot" alt="Ảnh chart" src="${im}">` : ''}</div>`;
+  }).join('') : '<p class="mute">Chưa có lệnh nào trong nhật ký.</p>';
+}
+function summary(js) {
+  const parts = [];
+  const sig = Object.entries(js.bySig).filter(([, v]) => v.n >= 2).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n);
+  if (sig.length) parts.push(`Tín hiệu hiệu quả nhất: ${Q.ALL_SIGNALS[sig[0][0]].name} (thắng ${pct(sig[0][1].w / sig[0][1].n)} trong ${sig[0][1].n} lệnh).`);
+  if (sig.length > 1) { const w = sig.at(-1); parts.push(`Kém nhất: ${Q.ALL_SIGNALS[w[0]].name} (${pct(w[1].w / w[1].n)}).`); }
+  const mis = Object.entries(js.byMis).sort((a, b) => b[1].n - a[1].n)[0];
+  if (mis) parts.push(`Sai lầm lặp lại nhiều nhất: ${Q.MISTAKES[mis[0]].toLowerCase()} (${mis[1].n} lần, tỷ lệ thắng các lệnh đó ${pct(mis[1].w / mis[1].n)}).`);
+  const emo = Object.entries(js.byEmo).filter(([, v]) => v.n >= 2).sort((a, b) => a[1].w / a[1].n - b[1].w / b[1].n)[0];
+  if (emo) parts.push(`Khi “${esc(emo[0])}” bạn thắng ${pct(emo[1].w / emo[1].n)}.`);
+  const sh = js.res.filter(e => e.dir === 'short'); if (sh.length) parts.push(`Lệnh short: ${sh.filter(e => e.win).length} thắng / ${sh.length - sh.filter(e => e.win).length} thua.`);
+  return parts.join(' ') || 'Cần thêm lệnh để có nhận xét.';
+}
+let jEdit = null;
+function openJ(e) {
+  jEdit = e?.id || null;
+  $('jCoin').value = e?.coin || selCoin; $('jDir').value = e?.dir || 'short'; $('jEntry').value = e?.entry ?? ''; $('jSL').value = e?.sl ?? ''; $('jExit').value = e?.exit ?? ''; $('jDate').value = e?.date || today();
+  $('jWhy').value = e?.why || ''; $('jOut').value = e?.out || ''; $('jEmo').value = e?.emotion || ''; $('jImg').value = '';
+  document.querySelectorAll('#jSigs input').forEach(x => x.checked = !!e?.signals?.includes(x.value));
+  document.querySelectorAll('#jMists input').forEach(x => x.checked = !!e?.mistakes?.includes(x.value));
+  $('dJ').showModal();
+}
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const sc = Math.min(1, 720 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+    cv.width = im.width * sc; cv.height = im.height * sc; cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', 0.7);
+  } finally { URL.revokeObjectURL(url); }
+}
+$('fJ').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const e = { id: jEdit || 'j' + Date.now(), coin: readCoin('jCoin'), dir: $('jDir').value, entry: +$('jEntry').value, sl: +$('jSL').value || null, exit: +$('jExit').value || null, date: $('jDate').value,
+    why: $('jWhy').value.trim(), out: $('jOut').value.trim(), emotion: $('jEmo').value,
+    signals: [...document.querySelectorAll('#jSigs input:checked')].map(x => x.value), mistakes: [...document.querySelectorAll('#jMists input:checked')].map(x => x.value) };
+  if (!e.coin) return;
+  if (!(e.entry > 0)) return toast('Nhập giá vào lệnh.');
+  const f = $('jImg').files[0];
+  if (f) { try { if (!img.set(e.id, await shrink(f))) toast('Ảnh quá lớn so với bộ nhớ trình duyệt, chưa lưu được ảnh.'); } catch { toast('Không đọc được ảnh.'); } }
+  if (jEdit) S.journal = S.journal.map(x => x.id === jEdit ? e : x); else S.journal.push(e);
+  _pw = null; save(); analyze(); $('dJ').close(); render(); toast('Đã lưu vào nhật ký.');
+});
+$('jCancel').onclick = () => $('dJ').close();
+$('addJ').onclick = () => openJ();
+$('jList').addEventListener('click', ev => {
+  const ed = ev.target.dataset.jedit, del = ev.target.dataset.jdel;
+  if (ed) openJ(S.journal.find(x => x.id === ed));
+  if (del) { const old = S.journal.find(x => x.id === del); S.journal = S.journal.filter(x => x.id !== del); _pw = null; save(); analyze(); render(); toast('Đã xóa lệnh.', () => { S.journal.push(old); _pw = null; save(); analyze(); render(); }); }
+});
+
+/* ---------- Cài đặt ---------- */
+function renderConfig() {
+  renderRoadmap();
+  const s = S.settings;
+  $('cfMode').value = s.mode; $('cfScanMax').value = s.scanMax; $('cfScanEvery').value = s.scanEvery; $('cfEvery').value = s.every; $('cfAcc').value = s.account; $('cfRisk').value = s.risk; $('cfAtr').value = s.atrMult; $('cfUseBT').checked = s.useBT; $('cfUseJ').checked = s.useJ;
+}
+$('bkCopy').onclick = async () => {
+  const data = JSON.stringify({ app: 'quantum-oracle', v: 1, ...S, settings: { ...S.settings, tgToken: '' } });
+  $('bkText').value = data;
+  try { await navigator.clipboard.writeText(data); toast('Đã sao chép bản sao lưu (không gồm ảnh và token Telegram).'); } catch { $('bkText').select(); toast('Hãy tự sao chép nội dung trong ô.'); }
+};
+$('bkLoad').onclick = () => {
+  try { const d = JSON.parse($('bkText').value); if (d.app !== 'quantum-oracle') throw 0; const tok = S.settings.tgToken; delete d.app; delete d.v; S = { ...structuredClone(DEF), ...d, settings: { ...DEF.settings, ...d.settings, tgToken: tok } }; _pw = null; save(); analyze(); render(); toast('Đã khôi phục dữ liệu.'); }
+  catch { toast('Bản sao lưu không hợp lệ.'); }
+};
+let resetArm = 0;
+$('bkReset').onclick = () => {
+  if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('bkReset').textContent = 'Bấm lần nữa để xác nhận xóa'; setTimeout(() => $('bkReset').textContent = 'Xóa toàn bộ dữ liệu', 4000); return; }
+  S.journal.forEach(e => img.del(e.id)); S = structuredClone(DEF); _pw = null; save(); analyze(); render(); toast('Đã xóa toàn bộ dữ liệu.');
+};
+$('bkDemo').onclick = () => {
+  const p = id => price(id) || Q.makeCoin(id).base, d = n => { const x = new Date(Date.now() - n * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  S.trades = [
+    { id: 'd1', ts: 1, side: 'buy', coin: 'BTC', qty: 0.08, price: +(p('BTC') * 0.9).toPrecision(6), date: d(80), fee: 4 },
+    { id: 'd2', ts: 2, side: 'buy', coin: 'ETH', qty: 1.5, price: +(p('ETH') * 1.05).toPrecision(6), date: d(60), fee: 2 },
+    { id: 'd3', ts: 3, side: 'buy', coin: 'SOL', qty: 12, price: +(p('SOL') * 0.85).toPrecision(6), date: d(45), fee: 1.5 },
+    { id: 'd4', ts: 4, side: 'sell', coin: 'BTC', qty: 0.02, price: +(p('BTC') * 0.97).toPrecision(6), date: d(20), fee: 1 },
+    { id: 'd5', ts: 5, side: 'buy', coin: 'LINK', qty: 60, price: +(p('LINK') * 1.1).toPrecision(6), date: d(15), fee: 1 }];
+  const J = (id, coin, dir, e, sl, x, sig, mis, emo, why) => ({ id, coin, dir, entry: +e.toPrecision(6), sl: +sl.toPrecision(6), exit: x ? +x.toPrecision(6) : null, date: d(30 - id.length), signals: sig, mistakes: mis, emotion: emo, why, out: '' });
+  const b = p('BTC'), s = p('SOL'), e = p('ETH');
+  S.journal = [
+    J('j1', 'BTC', 'short', b * 1.04, b * 1.06, b * 1.0, ['failBO', 'bearDiv'], [], 'Bình tĩnh', 'Phá vỡ thất bại ở kháng cự 4H, chờ nến đóng cửa xác nhận.'),
+    J('j22', 'SOL', 'short', s * 1.08, s * 1.11, s * 1.12, ['rsiHot'], ['early', 'moveSL'], 'Sợ lỡ cơ hội (FOMO)', 'RSI 78 nhưng chưa có xác nhận.'),
+    J('j333', 'ETH', 'short', e * 1.03, e * 1.05, e * 0.98, ['failBO', 'funding'], [], 'Tự tin', 'Funding cao 3 kỳ liên tiếp, phá vỡ thất bại.'),
+    J('j4444', 'SOL', 'short', s * 1.02, s * 1.05, s * 1.05, ['absorb', 'rsiHot'], ['early'], 'Hồi hộp', 'Volume lớn ở kháng cự.'),
+    J('j55555', 'BTC', 'short', b * 1.01, b * 1.03, null, ['bearDiv', 'oiHot'], [], 'Bình tĩnh', 'Phân kỳ âm 1H và 4H.')];
+  _pw = null; save(); analyze(); render(); toast('Đã nạp dữ liệu mẫu. Xóa bất cứ lúc nào ở mục này.');
+};
+
+/* ---------- Tiện ích ---------- */
+let toastT;
+function toast(msg, undo) {
+  document.querySelector('.toast')?.remove(); clearTimeout(toastT);
+  const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = msg;
+  if (undo) { const b = document.createElement('button'); b.className = 'sm'; b.style.marginLeft = '10px'; b.textContent = 'Hoàn tác'; b.onclick = () => { undo(); el.remove(); }; el.append(b); }
+  document.body.append(el); toastT = setTimeout(() => el.remove(), undo ? 6000 : 3500);
+}
+let timer;
+function schedule() { clearInterval(timer); timer = setInterval(load, Math.max(30, +S.settings.every || 120) * 1000); }
+
+/* ---------- Khởi tạo ---------- */
+function fillDatalist() { $('allSyms').innerHTML = D.allIds.map(id => `<option value="${esc(id)}">`).join(''); }
+// ô nhập mã: chuẩn hóa và kiểm tra có trên Binance
+function readCoin(id) { const v = $(id).value.trim().toUpperCase().replace(/USDT$/, '').replace(/[\s/._-]/g, ''); if (!v || (D.allIds.length && !known(v))) { toast(`Không tìm thấy mã ${v || '(trống)'} trên Binance.`); return null; } return v; }
+$('jSigs').innerHTML = Object.entries(Q.ALL_SIGNALS).map(([k, v]) => `<label><input type="checkbox" value="${k}">${v.name}</label>`).join('');
+$('jMists').innerHTML = Object.entries(Q.MISTAKES).map(([k, v]) => `<label><input type="checkbox" value="${k}">${v}</label>`).join('');
+$('coinList').addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (!c) return; selCoin = c.dataset.c; renderMarket(); $('chart').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+$('coinList').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.click(); });
+$('pkPick').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { selCoin = b.dataset.c; renderPeak(); } });
+$('tfSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; chartTF = b.dataset.tf; $('tfSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderChart(); });
+$('rgSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; chartN = +b.dataset.n; $('rgSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderChart(); });
+$('btTF').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; btTF = b.dataset.tf; $('btTF').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+$('btRun').onclick = runBT;
+/* ---------- Tìm mã ---------- */
+function renderScanStatus() {
+  const el = $('scanSt'); if (!el) return;
+  const bar = $('scanBar'), every = +S.settings.scanEvery || 30;
+  if (D.scanning) { el.textContent = `Đang quét toàn sàn: ${D.scanDone || 0}/${D.scanTotal || 0} mã…`; bar.hidden = false; bar.firstElementChild.style.width = (D.scanTotal ? D.scanDone / D.scanTotal * 100 : 0) + '%'; return; }
+  bar.hidden = true;
+  el.textContent = D.lastScan ? `Đã quét ${D.scanTotal || 0} mã ngoài danh sách theo dõi lúc ${new Date(D.lastScan).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}, tự quét lại sau ${every} phút.` : 'Chưa quét toàn sàn.';
+}
+function renderSearch() {
+  const q = $('sQ').value.trim().toUpperCase().replace(/USDT$/, '');
+  const ids = D.allIds.filter(id => !q || id.includes(q)).sort((a, b) => (b.startsWith(q) - a.startsWith(q)) || 0).slice(0, 40);
+  const nF = D.allIds.filter(isFut).length;
+  $('sCount').textContent = `${D.allIds.length} mã USDT trên Binance${nF ? ` (${nF} mã chỉ có trên Futures)` : ''}${D.live ? '' : ' (danh sách giả lập)'}`;
+  $('sRes').innerHTML = ids.length ? ids.map(id => {
+    const t = D.tick[id], a = D.analysis[id], w = S.watch.includes(id);
+    return `<div class="li"><div class="grow"><b>${esc(id)}</b>${futTag(id)} <span class="small mute">${fmtP(t?.price)}</span> <b class="small ${cls(t?.ch24)}">${fmtPct(t?.ch24)}</b>
+      ${a ? `<div class="small"><span class="dn">Đỉnh ${a.score}</span> · <span class="up">Đáy ${a.scoreL}</span> · <span class="verdict ${a.verdict}">${VERDICT[a.verdict]}</span></div>` : ''}</div>
+      <button class="sm" data-view="${esc(id)}">Xem</button><button class="sm ${w ? '' : 'pri'}" data-watch="${esc(id)}">${w ? 'Bỏ theo dõi' : '+ Theo dõi'}</button></div>`;
+  }).join('') : '<p class="mute">Không có mã nào khớp.</p>';
+}
+$('searchBtn').onclick = () => { $('sQ').value = ''; renderSearch(); $('dS').showModal(); setTimeout(() => $('sQ').focus(), 50); };
+$('addCoin').onclick = $('searchBtn').onclick;
+$('sQ').addEventListener('input', renderSearch);
+$('sClose').onclick = () => $('dS').close();
+$('sRes').addEventListener('click', async e => {
+  const v = e.target.dataset.view, w = e.target.dataset.watch;
+  if (w) {
+    if (S.watch.includes(w)) S.watch = S.watch.filter(x => x !== w); else S.watch.push(w);
+    save(); renderSearch();
+    if (!D.candles[w + '1d']) { e.target.textContent = 'Đang tải…'; await loadCoin(Q.makeCoin(w), D.live); analyze(); renderSearch(); }
+    render();
+  }
+  if (v) {
+    e.target.textContent = 'Đang tải…';
+    if (!D.candles[v + '1d']) { extraView.add(v); await loadCoin(Q.makeCoin(v), D.live); analyze(); }
+    selCoin = v; $('dS').close(); if (location.hash === '#peak') renderPeak(); else location.hash = 'peak';
+  }
+});
+$('scanBtn').onclick = () => scan();
+$('sideSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pkSide = b.dataset.s; renderPeak(); } });
+$('bdF').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { bdF = b.dataset.f; bdLimit = 150; renderIdeas(); } });
+$('bdSort').addEventListener('change', e => { bdSort = e.target.value; bdLimit = 150; renderIdeas(); });
+$('bdQ').addEventListener('input', e => { bdQ = e.target.value; bdLimit = 150; renderIdeas(); });
+$('bdH').value = S.bdH;
+$('bdH').addEventListener('change', e => { S.bdH = +e.target.value || 1; save(); renderIdeas(); if (view === 'market') renderForecast(); });
+$('bdMore').onclick = () => { bdLimit += 150; renderIdeas(); };
+$('help').addEventListener('toggle', () => { const c = !$('help').open; if (c !== !!S.helpClosed) { S.helpClosed = c; save(); } });
+$('board').addEventListener('click', async e => {
+  const go = e.target.closest('[data-go]');
+  if (go) return openDetail(go.dataset.go, go.dataset.side);
+  const btn = e.target.closest('[data-act]');
+  if (btn) {
+    const id = btn.closest('.bd').dataset.id, g = signalOf(id); if (!g) return;
+    if (btn.dataset.act === 'chart') return openDetail(id, g.side);
+    if (btn.dataset.act === 'journal') return openJ({ coin: id, dir: g.side, entry: +g.plan.entry.toPrecision(6), sl: +g.plan.sl.toPrecision(6), signals: [] });
+    if (btn.dataset.act === 'watch') {
+      if (S.watch.includes(id)) S.watch = S.watch.filter(x => x !== id); else S.watch.push(id);
+      save(); renderIdeas();
+      if (S.watch.includes(id) && !D.candles[id + '1d']) { await loadCoin(Q.makeCoin(id), D.live); analyze(); renderIdeas(); }
+      return;
+    }
+  }
+  const row = e.target.closest('.br:not(.is-none)');
+  if (row) { expId = expId === row.dataset.id ? null : row.dataset.id; renderIdeas(); }
+});
+$('board').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.br,[data-go]')) e.target.click(); });
+$('refresh').onclick = () => load();
+const ro = new ResizeObserver(() => { if (view === 'market') renderChart(); if (view === 'peak') renderPlan(); });
+ro.observe($('chart')); ro.observe($('pkChart'));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - D.updated > 60e3) load(); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+go(); load(); schedule();
+}

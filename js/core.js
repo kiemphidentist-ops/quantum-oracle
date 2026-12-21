@@ -1,0 +1,670 @@
+/* Quantum Oracle — lõi: dữ liệu, chỉ báo, động cơ xác suất, backtest.
+   Không phụ thuộc DOM, chạy được cả trong trình duyệt lẫn Node (để kiểm thử). */
+(function (root) {
+'use strict';
+
+const COINS = [
+  { id: 'BTC', cg: 'bitcoin', sym: 'BTCUSDT', name: 'Bitcoin', base: 96000 },
+  { id: 'ETH', cg: 'ethereum', sym: 'ETHUSDT', name: 'Ethereum', base: 3400 },
+  { id: 'SOL', cg: 'solana', sym: 'SOLUSDT', name: 'Solana', base: 190 },
+  { id: 'BNB', cg: 'binancecoin', sym: 'BNBUSDT', name: 'BNB', base: 690 },
+  { id: 'XRP', cg: 'ripple', sym: 'XRPUSDT', name: 'XRP', base: 2.3 },
+  { id: 'DOGE', cg: 'dogecoin', sym: 'DOGEUSDT', name: 'Dogecoin', base: 0.32 },
+  { id: 'ADA', cg: 'cardano', sym: 'ADAUSDT', name: 'Cardano', base: 0.9 },
+  { id: 'AVAX', cg: 'avalanche-2', sym: 'AVAXUSDT', name: 'Avalanche', base: 38 },
+  { id: 'LINK', cg: 'chainlink', sym: 'LINKUSDT', name: 'Chainlink', base: 23 }
+];
+// Giá tham chiếu cho dữ liệu giả lập của các mã ngoài danh sách mặc định
+const SIM_EXTRA = { TRX: 0.25, TON: 5.5, SUI: 4.2, DOT: 7, LTC: 105, BCH: 450, NEAR: 5.5, APT: 9.5, UNI: 14, PEPE: 0.000019, SHIB: 0.000022, ARB: 0.75, OP: 1.9,
+  FIL: 5, ATOM: 6.5, INJ: 22, ETC: 27, ICP: 10, HBAR: 0.28, AAVE: 330, WIF: 2.1, SEI: 0.45, TIA: 5.5, RENDER: 7, FET: 1.3, ENA: 1.0, ORDI: 30, JUP: 0.9,
+  WLD: 2.3, STX: 1.6, ALGO: 0.4, VET: 0.045, SAND: 0.6, GALA: 0.035, IMX: 1.3, LDO: 1.8, CRV: 0.95, DYDX: 1.4, FLOKI: 0.0002, BONK: 0.00003 };
+const STABLE = new Set(['USDC', 'FDUSD', 'TUSD', 'USDP', 'DAI', 'EUR', 'AEUR', 'USDE', 'BUSD', 'XUSD', 'USD1', 'EURI', 'WBTC', 'WBETH', 'BFUSD', 'RLUSD']);
+// Mã chỉ có trên Binance Futures USDⓈ-M (hợp đồng vĩnh cửu), không có cặp Spot USDT. Được điền bởi fetchTickers.
+const FUT_ONLY = new Set();
+function makeCoin(id) {
+  id = String(id).toUpperCase().replace(/USDT$/, '');
+  const c = COINS.find(c => c.id === id) || { id, sym: id + 'USDT', name: id, base: SIM_EXTRA[id] || 1 };
+  return FUT_ONLY.has(id) ? { ...c, fut: true } : c;
+}
+const TF = { '1h': 3600e3, '4h': 4 * 3600e3, '1d': 86400e3 };
+
+/* ---------- Mạng ---------- */
+async function getJSON(url, ms = 8000) {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const t = setTimeout(() => ctl && ctl.abort(), ms);
+  try {
+    const r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+/* ---------- Giả lập (dự phòng khi API lỗi) ---------- */
+function rng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+function seedOf(str) { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function gauss(r) { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+// Nến giả lập: chuyển chế độ (tăng / phân phối / giảm / tích lũy) để có đỉnh, kháng cự thật sự.
+function simCandles(coin, tf, n = 500, now = Date.now()) {
+  const step = TF[tf];
+  const end = Math.floor(now / step) * step;
+  const r = rng(seedOf(coin.id + tf + Math.floor(now / 864e5)));
+  const vol = { '1h': 0.006, '4h': 0.012, '1d': 0.03 }[tf] * (coin.id === 'BTC' ? 0.8 : coin.id === 'ETH' ? 1 : 1.35);
+  let p = coin.base * (0.8 + r() * 0.2), regime = 0, left = 0;
+  const drifts = [0.0012, -0.0002, -0.0012, 0.0001];
+  const mr = rng(seedOf('mkt' + tf + Math.floor(now / 864e5))); // nhân tố thị trường chung → có tương quan
+  const mk = []; for (let i = 0; i < n; i++) mk.push(gauss(mr));
+  const beta = coin.id === 'BTC' ? 1 : 0.75;
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) {
+    if (left-- <= 0) { regime = Math.floor(r() * 4); left = 20 + Math.floor(r() * 60); }
+    const o = p;
+    const ret = drifts[regime] * (vol / 0.01) + vol * (beta * 0.7 * mk[n - 1 - i] + 0.6 * gauss(r)) * (regime === 3 ? 0.5 : 1);
+    const c = Math.max(o * (1 + ret), 1e-8);
+    const h = Math.max(o, c) * (1 + Math.abs(gauss(r)) * vol * 0.5);
+    const l = Math.min(o, c) * (1 - Math.abs(gauss(r)) * vol * 0.5);
+    const v = (1 + Math.abs(ret) / vol * 0.8 + r() * 0.5) * 1000 * (regime === 1 ? 1.4 : 1);
+    out.push({ t: end - i * step, o, h, l, c, v });
+    p = c;
+  }
+  // đưa giá cuối về gần giá tham chiếu
+  const k = coin.base / out[out.length - 1].c;
+  out.forEach(x => { x.o *= k; x.h *= k; x.l *= k; x.c *= k; });
+  return out;
+}
+
+function simDerivs(coin, candles) {
+  const r = rng(seedOf(coin.id + 'd' + Math.floor(Date.now() / 36e5)));
+  const last = candles.slice(-48);
+  const mom = last[last.length - 1].c / last[0].c - 1;
+  const funding = [];
+  for (let i = 0; i < 9; i++) funding.push(0.0001 + mom * 0.004 + gauss(r) * 0.00005);
+  const oi = []; let o = 1e9 * (0.5 + r());
+  for (let i = 0; i < 48; i++) { o *= 1 + mom / 48 * 1.5 + gauss(r) * 0.004; oi.push(o); }
+  const ls = []; for (let i = 0; i < 48; i++) ls.push(1.2 + mom * 4 + gauss(r) * 0.08);
+  return { funding, oi, ls, sim: true };
+}
+
+/* ---------- Nguồn dữ liệu thật ---------- */
+// Toàn bộ mã USDT trên Binance: mọi cặp Spot, cộng các hợp đồng vĩnh cửu chỉ có trên Futures USDⓈ-M
+const FAPI = 'https://fapi.binance.com';
+const FUT_ALIAS = { LUNA2: 'LUNA', RAYSOL: 'RAY', DODOX: 'DODO' };   // tên trên Futures khác tên trên Spot
+let futInfo = { t: 0, coins: null };
+// Danh sách hợp đồng coin đang giao dịch (bỏ cổ phiếu, hàng hóa TradFi và chỉ số), lưu 6 giờ
+async function futCoins() {
+  if (futInfo.coins && Date.now() - futInfo.t < 6 * 3600e3) return futInfo.coins;
+  const ex = await getJSON(`${FAPI}/fapi/v1/exchangeInfo`, 20000);
+  const coins = new Set(ex.symbols.filter(x => x.quoteAsset === 'USDT' && x.contractType === 'PERPETUAL' && x.status === 'TRADING' && (x.underlyingType || 'COIN') === 'COIN').map(x => x.symbol));
+  futInfo = { t: Date.now(), coins };
+  return coins;
+}
+const tickRow = (t, fut) => ({ id: t.symbol.slice(0, -4), sym: t.symbol, price: +t.lastPrice, ch24: +t.priceChangePercent, qv: +t.quoteVolume, fut });
+const traded = t => t.symbol.endsWith('USDT') && +t.count > 0 && +t.quoteVolume > 0;
+async function fetchTickers() {
+  let spot = null, err;
+  for (const h of SPOT_HOSTS) {
+    try { spot = await getJSON(`${h}/api/v3/ticker/24hr`, 15000); break; } catch (e) { err = e; }
+  }
+  if (!spot) throw err || new Error('no tickers');
+  const rows = spot.filter(traded).map(t => tickRow(t, false)).filter(t => t.id && !STABLE.has(t.id));
+  const have = new Set(rows.map(t => t.id));
+  // token đòn bẩy cũ (BTCUP, ETHDOWN…): chỉ bỏ khi phần gốc là mã có thật, để không bỏ nhầm JUP, SYRUP
+  const list = rows.filter(t => { const m = t.id.match(/^(.{2,})(UP|DOWN|BULL|BEAR)$/); return !(m && have.has(m[1])); });
+  try {
+    const [coins, fut] = await Promise.all([futCoins(), getJSON(`${FAPI}/fapi/v1/ticker/24hr`, 15000)]);
+    FUT_ONLY.clear();
+    for (const t of fut) {
+      if (!coins.has(t.symbol) || !traded(t)) continue;
+      const x = tickRow(t, true), m = x.id.match(/^(?:1000000|100000|10000|1000|1M)(.+)$/), base = FUT_ALIAS[x.id] || (m && m[1]);
+      if (STABLE.has(x.id) || have.has(x.id) || (base && have.has(base))) continue;
+      FUT_ONLY.add(x.id); have.add(x.id); list.push(x);
+    }
+  } catch {}
+  return list.sort((a, b) => b.qv - a.qv);
+}
+function simTickers() {
+  const ids = [...COINS.map(c => c.id), ...Object.keys(SIM_EXTRA)];
+  return ids.map((id, i) => { const c = makeCoin(id); const r = rng(seedOf(id + Math.floor(Date.now() / 864e5)));
+    return { id, sym: c.sym, price: c.base, ch24: (r() - 0.5) * 10, qv: 1e9 / (i + 1) }; });
+}
+const SPOT_HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com'];
+async function fetchCandles(coin, tf, limit = 500, minBars = 51) {
+  let err;
+  const fut = coin.fut || FUT_ONLY.has(coin.id);
+  const urls = (fut ? [`${FAPI}/fapi/v1`] : SPOT_HOSTS.map(h => h + '/api/v3')).map(b => `${b}/klines?symbol=${encodeURIComponent(coin.sym)}&interval=${tf}&limit=${limit}`);
+  for (const u of urls) {
+    try {
+      const d = await getJSON(u);
+      if (Array.isArray(d) && d.length >= minBars)
+        return d.map(k => ({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], closed: k[6] < Date.now() }));
+      if (Array.isArray(d)) { err = Object.assign(new Error('few bars'), { bars: d.length }); break; }
+    } catch (e) { err = e; }
+  }
+  throw err || new Error('no data');
+}
+async function fetchMarkets() {
+  const ids = COINS.map(c => c.cg).join(',');
+  const d = await getJSON(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${ids}&price_change_percentage=24h,7d,30d`);
+  const map = {};
+  for (const m of d) {
+    const c = COINS.find(x => x.cg === m.id); if (!c) continue;
+    map[c.id] = { price: m.current_price, ch24: m.price_change_percentage_24h_in_currency ?? m.price_change_percentage_24h,
+      ch7: m.price_change_percentage_7d_in_currency, ch30: m.price_change_percentage_30d_in_currency, vol: m.total_volume, mcap: m.market_cap };
+  }
+  return map;
+}
+async function fetchDerivs(coin) {
+  const F = 'https://fapi.binance.com';
+  const [fr, oi, ls] = await Promise.all([
+    getJSON(`${F}/fapi/v1/fundingRate?symbol=${encodeURIComponent(coin.sym)}&limit=9`),
+    getJSON(`${F}/futures/data/openInterestHist?symbol=${encodeURIComponent(coin.sym)}&period=1h&limit=48`),
+    getJSON(`${F}/futures/data/globalLongShortAccountRatio?symbol=${encodeURIComponent(coin.sym)}&period=1h&limit=48`)
+  ]);
+  return { funding: fr.map(x => +x.fundingRate), oi: oi.map(x => +x.sumOpenInterestValue), ls: ls.map(x => +x.longShortRatio), sim: false };
+}
+// Thay đổi % từ nến ngày khi CoinGecko lỗi
+function marketFromCandles(d1, h1) {
+  const c = d1.map(x => x.c), last = h1 ? h1[h1.length - 1].c : c[c.length - 1];
+  const at = k => c[Math.max(0, c.length - 1 - k)];
+  const p24 = h1 && h1.length > 24 ? h1[h1.length - 25].c : at(1);
+  return { price: last, ch24: (last / p24 - 1) * 100, ch7: (last / at(7) - 1) * 100, ch30: (last / at(30) - 1) * 100 };
+}
+
+/* ---------- Chỉ báo ---------- */
+function ema(a, n) { const k = 2 / (n + 1), o = []; let e = a[0]; for (let i = 0; i < a.length; i++) { e = i ? a[i] * k + e * (1 - k) : a[0]; o.push(e); } return o; }
+function sma(a, n) { const o = []; let s = 0; for (let i = 0; i < a.length; i++) { s += a[i]; if (i >= n) s -= a[i - n]; o.push(i >= n - 1 ? s / n : NaN); } return o; }
+function rsi(c, n = 14) {
+  const o = new Array(c.length).fill(NaN); let g = 0, l = 0;
+  for (let i = 1; i < c.length; i++) {
+    const d = c[i] - c[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+    if (i <= n) { g += up / n; l += dn / n; if (i === n) o[i] = 100 - 100 / (1 + g / (l || 1e-12)); }
+    else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; o[i] = 100 - 100 / (1 + g / (l || 1e-12)); }
+  }
+  return o;
+}
+function atr(k, n = 14) {
+  const tr = k.map((x, i) => i ? Math.max(x.h - x.l, Math.abs(x.h - k[i - 1].c), Math.abs(x.l - k[i - 1].c)) : x.h - x.l);
+  const o = []; let a = tr[0];
+  for (let i = 0; i < tr.length; i++) { a = i < n ? (a * i + tr[i]) / (i + 1) : (a * (n - 1) + tr[i]) / n; o.push(a); }
+  return o;
+}
+function bbWidth(c, n = 20, m = 2) {
+  const mid = sma(c, n);
+  return c.map((_, i) => {
+    if (i < n - 1) return NaN;
+    let s = 0; for (let j = i - n + 1; j <= i; j++) s += (c[j] - mid[i]) ** 2;
+    return (2 * m * Math.sqrt(s / n)) / mid[i];
+  });
+}
+function pivots(k, L = 3) {
+  const hi = [], lo = [];
+  for (let i = L; i < k.length - L; i++) {
+    let isH = true, isL = true;
+    for (let j = i - L; j <= i + L; j++) { if (j === i) continue; if (k[j].h >= k[i].h) isH = false; if (k[j].l <= k[i].l) isL = false; }
+    if (isH) hi.push(i); if (isL) lo.push(i);
+  }
+  return { hi, lo };
+}
+function pctRank(arr, v) { const a = arr.filter(x => isFinite(x)); if (!a.length) return 0.5; return a.filter(x => x <= v).length / a.length; }
+
+// Vùng kháng cự/hỗ trợ: gom đỉnh/đáy swing gần nhau (biên 0.6 ATR), chấm điểm theo số lần chạm + volume
+function levels(k, at, piv) {
+  const A = at[at.length - 1], vAvg = k.reduce((s, x) => s + x.v, 0) / k.length;
+  const pts = [...piv.hi.map(i => ({ p: k[i].h, i, v: k[i].v, kind: 'R' })), ...piv.lo.map(i => ({ p: k[i].l, i, v: k[i].v, kind: 'S' }))].sort((a, b) => a.p - b.p);
+  const cl = [];
+  for (const x of pts) {
+    const c = cl[cl.length - 1];
+    if (c && x.p - c.lo <= A * 0.8) { c.pts.push(x); c.hi = x.p; } else cl.push({ lo: x.p, hi: x.p, pts: [x] });
+  }
+  const last = k[k.length - 1].c;
+  return cl.map(c => {
+    const p = c.pts.reduce((s, x) => s + x.p, 0) / c.pts.length;
+    // đếm thêm các lần bị từ chối: nến có râu chạm vùng nhưng đóng cửa phía bên kia
+    let rej = 0;
+    for (let i = 0; i < k.length; i++) {
+      const x = k[i];
+      if (x.h >= p - A * 0.25 && x.c < p - A * 0.25 && x.h <= p + A) rej++;
+      else if (x.l <= p + A * 0.25 && x.c > p + A * 0.25 && x.l >= p - A) rej++;
+    }
+    const touches = c.pts.length + rej * 0.3;
+    const vol = c.pts.reduce((s, x) => s + x.v, 0) / c.pts.length / vAvg;
+    const recency = Math.max(...c.pts.map(x => x.i)) / k.length;
+    const strength = Math.min(100, Math.round(touches * 14 + vol * 12 + recency * 20));
+    return { price: p, lo: Math.min(c.lo, p - A * 0.2), hi: Math.max(c.hi, p + A * 0.2), touches: c.pts.length, rej, strength, type: p >= last ? 'R' : 'S' };
+  }).filter(z => z.strength >= 25).sort((a, b) => b.strength - a.strength).slice(0, 10).sort((a, b) => b.price - a.price);
+}
+
+/* ---------- Phân tích 1 khung ---------- */
+const SIGNALS = {
+  absorb: { name: 'Hấp thụ lực mua', hint: 'Volume tăng mạnh nhưng giá không vượt kháng cự', w: 18 },
+  rsiHot: { name: 'RSI quá mua', hint: 'RSI trên 70–75', w: 10 },
+  bearDiv: { name: 'Phân kỳ âm RSI', hint: 'Giá đỉnh cao hơn, RSI đỉnh thấp hơn', w: 16 },
+  failBO: { name: 'Phá vỡ thất bại', hint: 'Vượt kháng cự rồi đóng cửa trở lại dưới', w: 20 },
+  funding: { name: 'Funding dương cao kéo dài', hint: 'Phe Long trả phí liên tục', w: 10 },
+  oiHot: { name: 'Open Interest tăng nóng', hint: 'Đòn bẩy dồn vào khi giá tăng', w: 9 },
+  lsLong: { name: 'Long/Short lệch về Long', hint: 'Đám đông nghiêng hẳn một phía', w: 8 },
+  extended: { name: 'Giãn xa EMA20', hint: 'Giá cách EMA20 quá 2.5 ATR', w: 8 }
+};
+// Hạt bằng chứng cho ĐÁY (gợi ý Long)
+const SIGNALS_L = {
+  absorbS: { name: 'Hấp thụ lực bán', hint: 'Volume lớn, râu dưới dài, đóng cửa trên hỗ trợ', w: 18 },
+  rsiCold: { name: 'RSI quá bán', hint: 'RSI dưới 30–25', w: 10 },
+  bullDiv: { name: 'Phân kỳ dương RSI', hint: 'Giá đáy thấp hơn, RSI đáy cao hơn', w: 16 },
+  failBD: { name: 'Phá vỡ giả xuống (bẫy gấu)', hint: 'Thủng hỗ trợ rồi đóng cửa trở lại trên', w: 20 },
+  fundNeg: { name: 'Funding âm kéo dài', hint: 'Phe Short trả phí, dễ bị ép ngược', w: 10 },
+  oiFlush: { name: 'OI giảm mạnh (xả đòn bẩy)', hint: 'Đòn bẩy bị quét sạch khi giá giảm', w: 8 },
+  lsShort: { name: 'Long/Short lệch về Short', hint: 'Đám đông nghiêng về giảm', w: 8 },
+  extendedDn: { name: 'Giãn xa dưới EMA20', hint: 'Giá thấp hơn EMA20 quá 2.5 ATR', w: 8 },
+  trendPull: { name: 'Hồi về EMA50 trong xu hướng tăng', hint: 'EMA50 trên EMA200, giá chạm EMA50 rồi bật lên', w: 12 }
+};
+const ALL_SIGNALS = { ...SIGNALS, ...SIGNALS_L };
+
+function analyzeTF(k, opt = {}) {
+  const c = k.map(x => x.c), n = k.length, i = n - 1;
+  const e20 = ema(c, 20), e50 = ema(c, 50), e200 = ema(c, 200), R = rsi(c), A = atr(k), BW = bbWidth(c);
+  const piv = pivots(k, 3);
+  const lv = levels(k.slice(-300), A.slice(-300), pivots(k.slice(-300), 3));
+  const ev = {};
+  const res = lv.filter(z => z.hi >= c[i] - A[i] * 0.5).sort((a, b) => a.price - b.price)[0];
+  const sup = lv.filter(z => z.price < c[i]).sort((a, b) => b.price - a.price);
+  const vAvg = sma(k.map(x => x.v), 20);
+  const recent = k.slice(-4);
+
+  // 1. Hấp thụ: volume ≥1.8x trung bình, râu trên dài, đóng cửa dưới kháng cự
+  if (res) {
+    let s = 0;
+    for (let j = n - 4; j < n; j++) {
+      const x = k[j], vr = x.v / (vAvg[j - 1] || x.v), wick = (x.h - Math.max(x.o, x.c)) / (x.h - x.l || 1);
+      if (vr >= 1.8 && x.h >= res.lo && x.c < res.price) s = Math.max(s, Math.min(1, (vr - 1.5) / 1.5 * 0.6 + wick * 0.6));
+    }
+    if (s > 0.15) ev.absorb = s;
+  }
+  // 2. RSI quá mua
+  const rMax = Math.max(...R.slice(-5));
+  if (rMax > 70) ev.rsiHot = Math.min(1, (rMax - 68) / 12);
+  // 3. Phân kỳ âm: 2 đỉnh swing gần nhất (trong 60 nến)
+  const hs = piv.hi.filter(j => j > n - 60);
+  const lastHiIdx = (() => { let m = n - 1; for (let j = n - 6; j < n; j++) if (k[j].h > k[m].h) m = j; return m; })();
+  const cand = [...hs, lastHiIdx].filter((v, x, a) => a.indexOf(v) === x).sort((a, b) => a - b);
+  if (cand.length >= 2) {
+    const a = cand[cand.length - 2], b = cand[cand.length - 1];
+    if (b - a >= 4 && k[b].h > k[a].h && R[b] < R[a] - 2 && R[a] > 62) ev.bearDiv = Math.min(1, (R[a] - R[b]) / 12 + 0.3);
+  }
+  // 4. Phá vỡ thất bại + xác nhận sụp đổ
+  let collapsed = false, failLevel = null;
+  for (const z of lv.filter(z => z.strength >= 35)) {
+    for (let j = n - 5; j < n; j++) {
+      if (k[j].h > z.hi && k[j].c < z.price && k.slice(j).every(x => x.c < z.hi)) {
+        ev.failBO = Math.max(ev.failBO || 0, Math.min(1, 0.55 + z.strength / 200 + (k[j].h - z.hi) / A[i] * 0.1));
+        failLevel = z;
+      }
+    }
+  }
+  // Điểm sụp đổ: nến ĐÃ ĐÓNG cửa dưới đáy của nến tạo đỉnh gần nhất hoặc dưới EMA20 sau đỉnh
+  const closedIdx = k[i].closed === false ? i - 1 : i;
+  const pk = (() => { let m = closedIdx - 12; for (let j = closedIdx - 12; j <= closedIdx; j++) if (k[j].h > k[m].h) m = j; return m; })();
+  if (pk < closedIdx && (ev.failBO || ev.bearDiv || ev.absorb)) {
+    const trig = Math.max(k[pk].l, e20[closedIdx] < k[pk].h ? Math.min(e20[closedIdx], k[pk].l) : k[pk].l);
+    if (k[closedIdx].c < trig && k[closedIdx].c < k[closedIdx].o) collapsed = true;
+  }
+  // 5. Giãn xa EMA20
+  const ext = (c[i] - e20[i]) / A[i];
+  if (ext > 2.5) ev.extended = Math.min(1, (ext - 2) / 2);
+  // Bổ sung dữ liệu phái sinh
+  if (opt.derivs) {
+    const d = opt.derivs, fr = d.funding.slice(-3);
+    if (fr.length && fr.every(x => x > 0.00025)) ev.funding = Math.min(1, (Math.min(...fr) - 0.0002) / 0.0006 + 0.3);
+    if (d.oi.length > 24) {
+      const g = d.oi[d.oi.length - 1] / d.oi[d.oi.length - 25] - 1, pc = c[i] / c[Math.max(0, i - (opt.tfH === 4 ? 6 : 24))] - 1;
+      if (g > 0.06 && pc > 0) ev.oiHot = Math.min(1, (g - 0.04) / 0.12);
+    }
+    const l = d.ls[d.ls.length - 1];
+    if (l > 1.8) ev.lsLong = Math.min(1, (l - 1.6) / 1.4);
+  }
+
+  /* ----- Bằng chứng ĐÁY (Long) ----- */
+  const evL = {};
+  const supN = lv.filter(z => z.lo <= c[i] + A[i] * 0.5).sort((a, b) => b.price - a.price)[0];
+  if (supN) {
+    let s2 = 0;
+    for (let j = n - 4; j < n; j++) {
+      const x = k[j], vr = x.v / (vAvg[j - 1] || x.v), wick = (Math.min(x.o, x.c) - x.l) / (x.h - x.l || 1);
+      if (vr >= 1.8 && x.l <= supN.hi && x.c > supN.price) s2 = Math.max(s2, Math.min(1, (vr - 1.5) / 1.5 * 0.6 + wick * 0.6));
+    }
+    if (s2 > 0.15) evL.absorbS = s2;
+  }
+  const rMin = Math.min(...R.slice(-5));
+  if (rMin < 30) evL.rsiCold = Math.min(1, (32 - rMin) / 12);
+  const ls_ = piv.lo.filter(j => j > n - 60);
+  const lastLoIdx = (() => { let m = n - 1; for (let j = n - 6; j < n; j++) if (k[j].l < k[m].l) m = j; return m; })();
+  const candL = [...ls_, lastLoIdx].filter((v, x, a) => a.indexOf(v) === x).sort((a, b) => a - b);
+  if (candL.length >= 2) {
+    const a = candL[candL.length - 2], b = candL[candL.length - 1];
+    if (b - a >= 4 && k[b].l < k[a].l && R[b] > R[a] + 2 && R[a] < 38) evL.bullDiv = Math.min(1, (R[b] - R[a]) / 12 + 0.3);
+  }
+  let confirmedL = false, failLevelL = null;
+  for (const z of lv.filter(z => z.strength >= 35)) {
+    for (let j = n - 5; j < n; j++) {
+      if (k[j].l < z.lo && k[j].c > z.price && k.slice(j).every(x => x.c > z.lo)) {
+        evL.failBD = Math.max(evL.failBD || 0, Math.min(1, 0.55 + z.strength / 200 + (z.lo - k[j].l) / A[i] * 0.1));
+        failLevelL = z;
+      }
+    }
+  }
+  const tr = (() => { let m = closedIdx - 12; for (let j = closedIdx - 12; j <= closedIdx; j++) if (k[j].l < k[m].l) m = j; return m; })();
+  if (tr < closedIdx && (evL.failBD || evL.bullDiv || evL.absorbS)) {
+    if (k[closedIdx].c > k[tr].h && k[closedIdx].c > k[closedIdx].o) confirmedL = true;
+  }
+  if (ext < -2.5) evL.extendedDn = Math.min(1, (-ext - 2) / 2);
+  if (e50[i] > e200[i] && e20[i] > e50[i] * 0.995) {
+    for (let j = n - 3; j < n; j++) if (k[j].l <= e50[j] + A[i] * 0.3 && k[j].c > e50[j]) evL.trendPull = Math.max(evL.trendPull || 0, 0.7);
+  }
+  if (opt.derivs) {
+    const d = opt.derivs, fr = d.funding.slice(-3);
+    if (fr.length && fr.every(x => x < -0.00005)) evL.fundNeg = Math.min(1, (-Math.max(...fr)) / 0.0003 + 0.3);
+    if (d.oi.length > 24) {
+      const g = d.oi[d.oi.length - 1] / d.oi[d.oi.length - 25] - 1, pc = c[i] / c[Math.max(0, i - (opt.tfH === 4 ? 6 : 24))] - 1;
+      if (g < -0.06 && pc < 0) evL.oiFlush = Math.min(1, (-g - 0.04) / 0.12);
+    }
+    const l = d.ls[d.ls.length - 1];
+    if (l < 0.9) evL.lsShort = Math.min(1, (1 - l) / 0.4);
+  }
+  const resAll = lv.filter(z => z.price > c[i]).sort((a, b) => a.price - b.price);
+
+  const energyPct = pctRank(BW.slice(-150), BW[i]) * 0.6 + pctRank(A.slice(-150).map((a, j) => a / c[n - 150 + j]), A[i] / c[i]) * 0.4;
+  return { k, c, e20, e50, e200, R, A, BW, lv, res, sup, ev, collapsed, failLevel, energyPct, ext, peakIdx: pk, evL, confirmedL, failLevelL, supN, resAll, troughIdx: tr };
+}
+
+/* ---------- Điểm Xác Suất Đỉnh ---------- */
+function peakScore(ev, w = {}) {
+  let raw = 0; const parts = [];
+  for (const key in ev) {
+    const base = ALL_SIGNALS[key].w * (w[key] ?? 1);
+    const pts = base * ev[key]; raw += pts; parts.push({ key, s: ev[key], pts });
+  }
+  parts.sort((a, b) => b.pts - a.pts);
+  return { score: Math.round(100 * (1 - Math.exp(-raw / 38))), parts };
+}
+
+function analyzeCoin(byTF, derivs, weights, sim) {
+  const tfs = {}; const scores = {}; const scoresL = {};
+  for (const tf of ['1h', '4h', '1d']) {
+    if (!byTF[tf]) continue;
+    tfs[tf] = analyzeTF(byTF[tf], { derivs: tf === '1d' ? null : derivs, tfH: tf === '1h' ? 1 : 4 });
+    scores[tf] = peakScore(tfs[tf].ev, weights).score;
+    scoresL[tf] = peakScore(tfs[tf].evL, weights).score;
+  }
+  const W = { '1h': 0.3, '4h': 0.45, '1d': 0.25 };
+  let s = 0, ws = 0; for (const tf in scores) { s += scores[tf] * W[tf]; ws += W[tf]; }
+  s = ws ? s / ws : 0;
+  const hot = Object.values(scores).filter(x => x >= 45).length;
+  const resonance = hot >= 2 ? (hot === 3 ? 12 : 6) : 0;
+  const main = tfs['4h'] || tfs['1h'];
+  const score = Math.min(100, Math.round(s + resonance));
+  const collapsed = (tfs['1h'] && tfs['1h'].collapsed && scores['1h'] >= 35) || (tfs['4h'] && tfs['4h'].collapsed && scores['4h'] >= 30);
+  const state = collapsed && score >= 35 ? 'collapsed' : score >= 50 ? 'super' : 'calm';
+  // phía Long
+  let sl_ = 0; for (const tf in scoresL) sl_ += scoresL[tf] * W[tf]; sl_ = ws ? sl_ / ws : 0;
+  const hotL = Object.values(scoresL).filter(x => x >= 45).length;
+  const resonanceL = hotL >= 2 ? (hotL === 3 ? 12 : 6) : 0;
+  const scoreL = Math.min(100, Math.round(sl_ + resonanceL));
+  const conf = (tfs['1h'] && tfs['1h'].confirmedL && scoresL['1h'] >= 35) || (tfs['4h'] && tfs['4h'].confirmedL && scoresL['4h'] >= 30);
+  const stateL = conf && scoreL >= 35 ? 'confirmed' : scoreL >= 50 ? 'forming' : 'calm';
+  const spec = spectrum(main, score, scoreL);
+  const verdict = score >= 45 && score - scoreL >= 15 ? 'short' : scoreL >= 45 && scoreL - score >= 15 ? 'long' : 'wait';
+  return { tfs, scores, score, resonance, state, spec, main, sim, scoresL, scoreL, resonanceL, stateL, verdict };
+}
+
+// Phổ xác suất 3 kịch bản (softmax trên các logit từ xu hướng, điểm đỉnh, năng lượng)
+function spectrum(a, score, scoreL = 0) {
+  const i = a.c.length - 1, c = a.c[i];
+  const trend = (c > a.e20[i]) + (a.e20[i] > a.e50[i]) + (a.e50[i] > a.e200[i]) - 1.5; // -1.5..1.5
+  const slope = (a.e20[i] - a.e20[i - 5]) / a.A[i];
+  const squeeze = 1 - a.energyPct;
+  const lUp = trend * 0.9 + slope * 0.5 - score / 45 + scoreL / 50;
+  const lTop = score / 28 + Math.max(0, a.ext - 1.5) * 0.3 - 0.8;
+  const lFlat = squeeze * 1.6 - Math.abs(slope) * 0.4 + 0.1;
+  const ex = [lUp, lTop, lFlat].map(Math.exp), z = ex.reduce((s, x) => s + x, 0);
+  const p = ex.map(x => x / z);
+  const top2 = [...p].sort((x, y) => y - x);
+  const margin = top2[0] - top2[1];
+  return { up: p[0], top: p[1], flat: p[2], conf: margin > 0.3 ? 'cao' : margin > 0.12 ? 'trung bình' : 'thấp' };
+}
+
+function energyLabel(p) { return p < 0.3 ? 'Tích lũy năng lượng' : p > 0.75 ? 'Đang xả năng lượng' : 'Trung tính'; }
+
+/* ---------- Kế hoạch giao dịch ---------- */
+// Cắt lỗ không bao giờ xa quá 20% giá vào (để Short không ra mục tiêu âm); xa hơn 15% là biến động rất mạnh
+const MAX_RISK = 0.2, WIDE_RISK = 0.15;
+// Hoàn thiện kế hoạch: giới hạn cắt lỗ, mục tiêu theo vùng giá (dự phòng theo bội số rủi ro R), luôn dương
+function finishPlan(L, eLo, eHi, sl, A, zones, account, riskPct) {
+  const entry = (eLo + eHi) / 2;
+  let risk = L ? entry - sl : sl - entry, capped = false;
+  if (!(risk > 0)) risk = Math.max(A * 0.5, entry * 0.01);
+  if (risk > entry * MAX_RISK) {
+    capped = true; risk = entry * MAX_RISK;
+    const half = Math.min((eHi - eLo) / 2, risk * 0.5); // vùng vào phải nằm gọn trong mức cắt lỗ
+    eLo = entry - half; eHi = entry + half;
+  }
+  sl = L ? entry - risk : entry + risk;
+  const lv = zones.filter(z => L ? z.price > entry + risk * 0.8 : z.price < entry - risk * 0.8).slice(0, 3).map(z => z.price);
+  const fb = [1.5, 2.5, 4].map(m => L ? entry + risk * m : entry - risk * m).filter(t => t > entry * 0.05);
+  const last = lv[lv.length - 1];
+  const targets = (lv.length >= 2 ? lv : [...lv, ...fb.filter(t => !lv.length || (L ? t > last : t < last))]).slice(0, 3);
+  if (!targets.length) targets.push(L ? entry + risk : entry - risk);
+  const rr = targets.map(t => (L ? t - entry : entry - t) / risk);
+  const riskUsd = account * riskPct / 100, qty = riskUsd / risk;
+  return { side: L ? 'long' : 'short', eLo, eHi, entry, sl, risk, slPct: risk / entry * 100, wide: risk > entry * WIDE_RISK, capped, targets, rr, riskUsd, qty, notional: qty * entry, atr: A };
+}
+
+function tradePlan(a, account, riskPct, atrMult = 0.5) {
+  const i = a.c.length - 1, A = a.A[i], price = a.c[i];
+  const hs = a.k.slice(-15).map(x => x.h), peakHigh = Math.max(...hs);
+  const res = a.res || a.failLevel;
+  let eLo, eHi;
+  if (a.collapsed) { eLo = price; eHi = Math.min(peakHigh - A * 0.3, price + A * 0.6); }
+  else if (res) { eLo = Math.max(res.lo, price); eHi = Math.max(eLo, peakHigh >= res.lo ? Math.min(res.hi, peakHigh) : res.hi); }
+  else { eLo = price; eHi = price + A * 0.5; }
+  if (eHi < eLo) [eLo, eHi] = [eHi, eLo];
+  if (eHi - eLo < A * 0.25) eHi = eLo + A * 0.25; // vùng vào tối thiểu 0.25 ATR, tránh vùng chỉ một điểm giá
+  // Cắt lỗ trên đỉnh gần vùng vào; bỏ qua đỉnh nhọn cao hơn vùng vào quá 3 ATR (râu của cú bơm rồi xả)
+  const top = Math.max(eHi, ...hs.filter(h => h <= eHi + A * 3));
+  return finishPlan(false, eLo, eHi, top + A * atrMult, A, a.sup, account, riskPct);
+}
+
+function longPlan(a, account, riskPct, atrMult = 0.5) {
+  const i = a.c.length - 1, A = a.A[i], price = a.c[i];
+  const ls = a.k.slice(-15).map(x => x.l), troughLow = Math.min(...ls);
+  const sup = a.supN || a.failLevelL;
+  let eLo, eHi;
+  if (a.confirmedL) { eHi = price; eLo = Math.max(troughLow + A * 0.3, price - A * 0.6); }
+  else if (sup) { eHi = Math.min(sup.hi, price); eLo = troughLow <= sup.hi ? Math.max(Math.min(sup.lo, eHi), troughLow) : Math.min(sup.lo, eHi); }
+  else { eHi = price; eLo = price - A * 0.5; }
+  if (eHi < eLo) [eLo, eHi] = [eHi, eLo];
+  if (eHi - eLo < A * 0.25) eLo = eHi - A * 0.25;
+  // Cắt lỗ dưới đáy gần vùng vào; bỏ qua đáy nhọn thấp hơn vùng vào quá 3 ATR
+  const bot = Math.min(eLo, ...ls.filter(l => l >= eLo - A * 3));
+  return finishPlan(true, eLo, eHi, bot - A * atrMult, A, a.resAll, account, riskPct);
+}
+
+/* ---------- Tiên đoán giá (phân phối log-chuẩn) ---------- */
+function Phi(x) { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2);
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; }
+// a: phân tích của khung dùng để đo biến động; h: số nến của tầm dự báo; tilt: (P tăng tiếp − P tạo đỉnh) từ phổ xác suất
+function forecast(a, h, tilt, levels = {}) {
+  const c = a.c, n = c.length, p = c[n - 1];
+  const r = []; for (let i = Math.max(1, n - 120); i < n; i++) r.push(Math.log(c[i] / c[i - 1]));
+  const m = r.reduce((s, x) => s + x, 0) / r.length;
+  const sig = Math.sqrt(r.reduce((s, x) => s + (x - m) ** 2, 0) / (r.length - 1));
+  const mu = tilt * 0.12 * sig;              // độ lệch nhỏ theo phổ xác suất, không phóng đại
+  const sd = sig * Math.sqrt(h), mh = mu * h;
+  const q = z => p * Math.exp(mh + z * sd);
+  const touch = L => L ? Math.min(1, 2 * (1 - Phi(Math.abs(Math.log(L / p)) / sd))) : null;
+  return { price: p, median: q(0), r50: [q(-0.6745), q(0.6745)], r80: [q(-1.2816), q(1.2816)], r95: [q(-1.96), q(1.96)],
+    pUp: Phi(mh / sd), sd, touchR: touch(levels.R), touchS: touch(levels.S), R: levels.R, S: levels.S, h };
+}
+
+/* ---------- Giá cao nhất / thấp nhất dự kiến (1–6 tháng) ---------- */
+// Xác suất giá (log) chạm mức m > 0 trong h nến: chuyển động Brown có độ trôi mu và độ lệch sig mỗi nến
+function pHit(m, mu, sig, h) {
+  const s = sig * Math.sqrt(h), e = 2 * mu * m / (sig * sig);
+  const b = e > 700 ? 0 : Math.exp(e) * Phi((-m - mu * h) / s);
+  return Math.min(1, 1 - Phi((m - mu * h) / s) + b);
+}
+// Mức m mà giá cao nhất trong h nến vượt qua với xác suất p (p = 0.5: trung vị)
+function maxLevel(mu, sig, h, p = 0.5) {
+  let lo = 0, hi = Math.abs(mu) * h + 9 * sig * Math.sqrt(h);
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (pHit(m, mu, sig, h) > p) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+// a: kết quả analyzeCoin; months: số tháng (30 ngày); tilt: P(tăng) − P(đỉnh). Trả về tỷ lệ so với giá hiện tại.
+// Độ biến động lấy từ nến ngày (180 ngày) nếu có, không thì từ nến 4H. Tín hiệu kỹ thuật chỉ ảnh hưởng khoảng 1 tuần đầu.
+function extremes(a, months, tilt = 0) {
+  const d1 = a.tfs['1d'] && a.tfs['1d'].c && a.tfs['1d'].c.length > 60 ? a.tfs['1d'] : null, t = d1 || a.tfs['4h'];
+  if (!t || !t.c) return null;
+  const per = d1 ? 1 : 6, c = t.c, n = c.length, r = [];
+  for (let i = Math.max(1, n - (d1 ? 180 : 259)); i < n; i++) r.push(Math.log(c[i] / c[i - 1]));
+  if (r.length < 20) return null;
+  const mean = r.reduce((s, x) => s + x, 0) / r.length;
+  const sig = Math.sqrt(r.reduce((s, x) => s + (x - mean) ** 2, 0) / (r.length - 1));
+  if (!(sig > 0)) return null;
+  const h = months * 30 * per, mu = tilt * 0.12 * sig * Math.min(h, 7 * per) / h;
+  const up = maxLevel(mu, sig, h), dn = maxLevel(-mu, sig, h);
+  return { months, hi: Math.exp(up), lo: Math.exp(-dn), sig, per };
+}
+
+/* ---------- Backtest ---------- */
+// Quét từng nến lịch sử, chỉ dùng dữ liệu quá khứ. Thắng = giá giảm ≥ 1.5 ATR trước khi tăng 1 ATR, trong H nến.
+function backtest(k, H = 12, step = 1) {
+  const stats = {}, buckets = [0, 0, 0, 0, 0].map(() => ({ n: 0, w: 0 }));
+  for (const s in ALL_SIGNALS) stats[s] = { n: 0, w: 0 };
+  let base = { n: 0, w: 0 }, baseL = { n: 0, w: 0 };
+  const start = 220;
+  for (let i = start; i < k.length - H; i += step) {
+    const slice = k.slice(Math.max(0, i - 299), i + 1).map(x => ({ ...x, closed: true }));
+    const a = analyzeTF(slice);
+    const A = a.A[a.A.length - 1], e = k[i].c;
+    let out = 0;
+    for (let j = i + 1; j <= i + H; j++) {
+      const up = k[j].h >= e + A, dn = k[j].l <= e - 1.5 * A;
+      if (up && dn) { out = -1; break; } if (up) { out = -1; break; } if (dn) { out = 1; break; }
+    }
+    const win = out === 1 ? 1 : 0;
+    base.n++; base.w += win;
+    const keys = Object.keys(a.ev);
+    for (const s of keys) { stats[s].n++; stats[s].w += win; }
+    // Long thắng = tăng 1.5 ATR trước khi giảm 1 ATR
+    let outL = 0;
+    for (let j = i + 1; j <= i + H; j++) {
+      const dn = k[j].l <= e - A, up = k[j].h >= e + 1.5 * A;
+      if (dn) { outL = -1; break; } if (up) { outL = 1; break; }
+    }
+    const winL = outL === 1 ? 1 : 0; baseL.n++; baseL.w += winL;
+    for (const s of Object.keys(a.evL)) { stats[s].n++; stats[s].w += winL; }
+    const sc = peakScore(a.ev).score;
+    const b = Math.min(4, Math.floor(sc / 20)); buckets[b].n++; buckets[b].w += win;
+  }
+  return { stats, base, baseL, buckets, H };
+}
+// Hệ số hiệu chỉnh: tỷ lệ thắng của tín hiệu / tỷ lệ nền, co về 1 khi mẫu nhỏ
+function calibrate(bt, prior = 8) {
+  const w = {}, brS = bt.base.n ? bt.base.w / bt.base.n : 0.3, brL = bt.baseL && bt.baseL.n ? bt.baseL.w / bt.baseL.n : 0.3;
+  for (const s in bt.stats) {
+    const { n, w: win } = bt.stats[s], br = s in SIGNALS_L ? brL : brS;
+    const rate = (win + prior * br) / (n + prior);
+    w[s] = Math.max(0.5, Math.min(1.6, rate / (br || 0.3)));
+  }
+  return w;
+}
+
+/* ---------- Danh mục ---------- */
+function portfolio(trades, prices) {
+  const pos = {}; let realized = 0, fees = 0;
+  const sorted = [...trades].sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.ts - b.ts);
+  for (const t of sorted) {
+    const p = pos[t.coin] || (pos[t.coin] = { qty: 0, cost: 0, realized: 0, invested: 0 });
+    const fee = +t.fee || 0; fees += fee;
+    if (t.side === 'buy') { p.cost += t.qty * t.price + fee; p.qty += +t.qty; p.invested += t.qty * t.price + fee; }
+    else {
+      const q = Math.min(+t.qty, p.qty), avg = p.qty ? p.cost / p.qty : 0;
+      const r = q * (t.price - avg) - fee; p.realized += r; realized += r;
+      p.cost -= avg * q; p.qty -= q;
+    }
+  }
+  let value = 0, cost = 0;
+  const rows = Object.entries(pos).map(([coin, p]) => {
+    const price = prices[coin] ?? 0, val = p.qty * price, avg = p.qty > 1e-12 ? p.cost / p.qty : 0;
+    value += val; cost += p.cost;
+    return { coin, qty: p.qty, avg, price, value: val, unreal: val - p.cost, unrealPct: p.cost ? (val / p.cost - 1) * 100 : 0, realized: p.realized };
+  }).filter(r => r.qty > 1e-12 || Math.abs(r.realized) > 0);
+  rows.forEach(r => r.weight = value ? r.value / value : 0);
+  const hhi = rows.reduce((s, r) => s + r.weight ** 2, 0);
+  return { rows, value, cost, unreal: value - cost, unrealPct: cost ? (value / cost - 1) * 100 : 0, realized, fees, hhi };
+}
+// Lịch sử giá trị danh mục từ nến ngày → max drawdown
+function equityCurve(trades, daily) {
+  const days = (daily.BTC || Object.values(daily)[0] || []).map(x => x.t);
+  const curve = [];
+  for (const t of days) {
+    const ds = new Date(t + 864e5).toISOString().slice(0, 10);
+    const hold = {};
+    for (const tr of trades) if ((tr.date || '') < ds) hold[tr.coin] = (hold[tr.coin] || 0) + (tr.side === 'buy' ? 1 : -1) * tr.qty;
+    let v = 0;
+    for (const c in hold) { const k = daily[c]; if (!k) continue; const x = k.find(y => y.t === t); if (x) v += Math.max(0, hold[c]) * x.c; }
+    curve.push({ t, v });
+  }
+  let peak = 0, mdd = 0;
+  for (const p of curve) { if (p.v > peak) peak = p.v; if (peak > 0) mdd = Math.min(mdd, p.v / peak - 1); }
+  return { curve, mdd };
+}
+function correlation(daily, coins, n = 60) {
+  const rets = {};
+  for (const c of coins) { const k = (daily[c] || []).slice(-n - 1); rets[c] = k.slice(1).map((x, i) => Math.log(x.c / k[i].c)); }
+  const m = {};
+  for (const a of coins) { m[a] = {}; for (const b of coins) m[a][b] = corr(rets[a], rets[b]); }
+  return m;
+}
+function corr(x, y) {
+  const n = Math.min(x.length, y.length); if (n < 5) return NaN;
+  x = x.slice(-n); y = y.slice(-n);
+  const mx = x.reduce((s, v) => s + v, 0) / n, my = y.reduce((s, v) => s + v, 0) / n;
+  let sxy = 0, sx = 0, sy = 0;
+  for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sx += (x[i] - mx) ** 2; sy += (y[i] - my) ** 2; }
+  return sxy / Math.sqrt(sx * sy || 1e-18);
+}
+
+/* ---------- Nhật ký → trọng số cá nhân ---------- */
+const MISTAKES = { early: 'Vào sớm trước xác nhận', moveSL: 'Dời stop-loss', fomo: 'FOMO / đuổi giá', size: 'Khối lượng quá lớn', cutWin: 'Chốt lời quá sớm', noPlan: 'Không có kế hoạch' };
+function journalStats(entries) {
+  const done = entries.filter(e => e.exit && e.entry);
+  const res = done.map(e => {
+    const dir = e.dir === 'long' ? 1 : -1;
+    const pnlPct = dir * (e.exit / e.entry - 1) * 100;
+    const r = e.sl && Math.abs(e.sl - e.entry) > 0 ? dir * (e.exit - e.entry) / Math.abs(e.entry - e.sl) : null;
+    return { ...e, pnlPct, r, win: pnlPct > 0 };
+  });
+  const bySig = {}, byMis = {}, byEmo = {};
+  for (const e of res) {
+    for (const s of e.signals || []) { const b = bySig[s] || (bySig[s] = { n: 0, w: 0, r: 0 }); b.n++; b.w += e.win; b.r += e.r || 0; }
+    for (const m of e.mistakes || []) { const b = byMis[m] || (byMis[m] = { n: 0, w: 0 }); b.n++; b.w += e.win; }
+    if (e.emotion) { const b = byEmo[e.emotion] || (byEmo[e.emotion] = { n: 0, w: 0 }); b.n++; b.w += e.win; }
+  }
+  const n = res.length, w = res.filter(e => e.win).length;
+  const rs = res.filter(e => e.r != null);
+  return { res, n, w, rate: n ? w / n : 0, avgR: rs.length ? rs.reduce((s, e) => s + e.r, 0) / rs.length : 0, bySig, byMis, byEmo };
+}
+// Trọng số cá nhân: tỷ lệ thắng của tín hiệu trong nhật ký, co về 50% với 4 lệnh giả định
+function personalWeights(js) {
+  const w = {};
+  for (const s in ALL_SIGNALS) { const b = js.bySig[s]; if (!b) continue; w[s] = Math.max(0.6, Math.min(1.4, ((b.w + 2) / (b.n + 4)) / 0.5)); }
+  return w;
+}
+
+const API = { makeCoin, FUT_ONLY, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+  ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
+  portfolio, equityCurve, correlation, journalStats, personalWeights };
+if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
+})(typeof window !== 'undefined' ? window : globalThis);

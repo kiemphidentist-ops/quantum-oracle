@@ -1,0 +1,3 @@
+# Web app tĩnh: không có bước build, Netlify đăng thẳng thư mục gốc của kho.
+[build]
+  publish = "."
