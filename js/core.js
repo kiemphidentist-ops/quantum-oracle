@@ -326,6 +326,7 @@ function light(o) {
   if (bad.length) return { c: 'r', label: 'Nên tránh', why: bad };
   if (fl.mon) miss.push('Binance đang gắn nhãn theo dõi (Monitoring), mã có thể bị hủy niêm yết');
   if (fl.delF) miss.push(`hợp đồng Futures của mã này ngừng giao dịch ngày ${dd(fl.delF)}`);
+  if (o.fund && o.level >= 1) miss.push(`funding đang quá cao cho phe ${o.L ? 'Long' : 'Short'} (${(o.fund.r8 * 100).toFixed(3)}% mỗi 8 giờ), bảng điểm cho thấy lệnh vào lúc funding quá cao kém hơn`);
   if (o.news && o.level >= 1) miss.push(`sắp có tin ${o.news.short} của Mỹ (${hm(o.news.t)}), bảng điểm cho thấy lệnh mở sát giờ tin kém hơn ngày thường`);
   if (o.level < 2) miss.push(o.level ? `tín hiệu mới chỉ nghiêng ${o.L ? 'Long' : 'Short'} (${o.sc}/100)` : 'chưa có hướng rõ ràng');
   else good.push(`tín hiệu ${dir} ${o.sc}/100${o.conf ? ', đã có nến xác nhận' : ''}`);
@@ -1217,7 +1218,8 @@ function replayCoin(id, data, opt = {}) {
   const acct = opt.account || 10000, riskPct = opt.risk || 1, atrM = opt.atrMult || 0.5, btc = opt.btc || null;
   const feeOf = L => L && !opt.futOnly ? FEE.spot : FEE.fut;
   const rnd = rng(seedOf(id + ':rnd'));
-  const trades = [], base = [], fcs = []; let nofill = 0, busy = -1, hi = 0, di = 0, bi = 0, ended = false;
+  const trades = [], base = [], fcs = []; let nofill = 0, busy = -1, hi = 0, di = 0, bi = 0, fi = 0, ended = false;
+  const frs = data.fr || [], ois = data.oi || [];   // lịch sử funding (đã quy về 8 giờ) và hợp đồng mở 4 giờ, nếu có
   const start = Math.max(60, Math.min(n4 - 1, k4.length - 40));
   for (let i = start; i < k4.length - 1; i += step) {
     const tEnd = k4[i].t + 4 * HOUR;
@@ -1262,7 +1264,11 @@ function replayCoin(id, data, opt = {}) {
     if (ex) for (const kk of STOP_K) { const z = exitSim(bars, fx, pl, s.L, 'tp1', { fee, k: kk }); if (!z) { ex = null; break; } ex['k' + kk] = z.r; }
     const mx = excursion(bars, fx, pl, s.L, r.j);
     const mac = macroCover(tEnd) ? (macroNear(tEnd, 24, 4).length ? 1 : 0) : null;   // có tin vĩ mô Mỹ trong 24 giờ tới (hoặc vừa ra trong 4 giờ)
-    trades.push({ t: k4[i].t, L: s.L, lv, sc: s.sc, out: r.out, r: r.r, rr: pl.rr[0], wide: pl.wide, btc: trend ? trend.dir : null, lt, rg: rg ? rg.key : null, ra, cf, cd, cv: !!cv, vs, vo, thin: vq ? vq.thin : null, ex, mae: mx ? mx.mae : null, mfe: mx ? mx.mfe : null, mac, f });
+    const ck = ckCode3(rg ? rg.key : null, trend ? trend.dir : null, s.L, id === 'BTC', mac, pl.rr[0], pl.wide);   // 3 câu của bảng hỏi chấm được trên quá khứ
+    while (fi < frs.length && frs[fi].t <= tEnd) fi++;
+    const fr0 = fi ? frs[fi - 1] : null, frv = fr0 && tEnd - fr0.t <= 24 * HOUR ? fr0.r8 : null, fc = fundGroup(frv, s.L);
+    const oc = oiChange(ois, tEnd), oq = oiGroup(oc);
+    trades.push({ t: k4[i].t, L: s.L, lv, sc: s.sc, out: r.out, r: r.r, rr: pl.rr[0], wide: pl.wide, btc: trend ? trend.dir : null, lt, rg: rg ? rg.key : null, ra, cf, cd, cv: !!cv, vs, vo, thin: vq ? vq.thin : null, ex, mae: mx ? mx.mae : null, mfe: mx ? mx.mfe : null, mac, ck, fc, fr: frv, oq, oc, f });
     busy = i + 1 + r.j;
   }
   return { id, trades, base, nofill, fcs, from: k4[Math.min(start, k4.length - 1)].t, to: k4[k4.length - 1].t };
@@ -1284,6 +1290,11 @@ function scorecard(runs) {
     vpSup: rStats(all.filter(x => x.vs === 1)), vpNoSup: rStats(all.filter(x => x.vs === 0)), vpObs: rStats(all.filter(x => x.vo === 1)), vpClear: rStats(all.filter(x => x.vo === 0)),
     vpThin: rStats(all.filter(x => x.thin === true)), vpN: all.filter(x => x.vs != null).length, ...exitStats(all),
     macIn: rStats(all.filter(x => x.mac === 1)), macOut: rStats(all.filter(x => x.mac === 0)), macN: all.filter(x => x.mac != null).length,
+    ckOk: rStats(all.filter(x => x.ck === 'ooo')), ckRest: rStats(all.filter(x => x.ck && x.ck !== 'ooo')), ckWarn: rStats(all.filter(x => x.ck && x.ck !== 'ooo' && !x.ck.includes('b'))),
+    ckBad: rStats(all.filter(x => x.ck && x.ck.includes('b'))), ckN: all.filter(x => x.ck).length,
+    ckQ: { trend: rStats(all.filter(x => x.ck && x.ck[0] !== 'o')), event: rStats(all.filter(x => x.ck && x.ck[1] !== 'o')), stop: rStats(all.filter(x => x.ck && x.ck[2] !== 'o')) },
+    frHot: rStats(all.filter(x => x.fc === 'hot')), frNorm: rStats(all.filter(x => x.fc === 'norm')), frCold: rStats(all.filter(x => x.fc === 'cold')), frN: all.filter(x => x.fc).length,
+    oiUp: rStats(all.filter(x => x.oq === 'up')), oiFlat: rStats(all.filter(x => x.oq === 'flat')), oiDown: rStats(all.filter(x => x.oq === 'down')), oiN: all.filter(x => x.oq).length,
     all: rStats(all), green: rStats(all.filter(x => x.lt === 'g')), notGreen: rStats(all.filter(x => x.lt !== 'g')),
     long: rStats(all.filter(x => x.L)), short: rStats(all.filter(x => !x.L)),
     strong: rStats(all.filter(x => x.lv === 3)), normal: rStats(all.filter(x => x.lv === 2)),
@@ -1948,7 +1959,161 @@ function mlWalk(list, o = {}) {
   return out;
 }
 
-const API = { futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+/* ---------- Bảng hỏi 5 câu trước khi vào lệnh ---------- */
+// Mỗi câu trả về st = 'ok' (đạt), 'warn' (cần lưu ý) hoặc 'bad' (không đạt) và một câu giải thích dễ hiểu.
+// Chỉ "đạt cả 5 câu" mới tính là qua bảng hỏi; câu nào không đạt thì app khuyên không vào lệnh.
+const CK_Q = [
+  ['trend', 'Xu hướng', 'Lệnh có thuận xu hướng không?'],
+  ['event', 'Tin tức và sự kiện', '24 giờ tới có tin lớn hay sự kiện xấu không?'],
+  ['stop', 'Cắt lỗ và chốt lời', 'Cắt lỗ có hợp lý, lãi có đáng không?'],
+  ['size', 'Khối lượng', 'Khối lượng có đúng mức rủi ro an toàn không?'],
+  ['day', 'Giới hạn lỗ hôm nay', 'Hôm nay còn được phép giao dịch không?']
+];
+const RG_WORD = { up: 'đang trong xu hướng tăng', down: 'đang trong xu hướng giảm', range: 'đang đi ngang', squeeze: 'đang nén chặt (sắp bung mạnh, chưa rõ hướng)', wild: 'đang biến động mạnh' };
+const ckNum = v => String(+(+v).toFixed(2));
+const ckDay = t => { const d = new Date(t); return d.getDate() + '/' + (d.getMonth() + 1); };
+const ckHM = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' ngày ' + ckDay(t); };
+const ckCap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+// Câu 1: rg = chế độ khung 4 giờ của coin (REGIMES), btc = xu hướng BTC khung ngày ('up'|'down'|'flat'|null), self = chính là BTC
+function ckTrend(rg, btc, L, self) {
+  const side = L ? 'Long' : 'Short';
+  const ra = regAlign(rg ? { key: rg } : null, L), al = !self && btc && btc !== 'flat' ? (L === (btc === 'up') ? 1 : -1) : 0;
+  const w = (ra === 1) + (al === 1), a = (ra === -1) + (al === -1);
+  const info = (rg && RG_WORD[rg] ? `coin ${RG_WORD[rg]} (khung 4 giờ)` : 'chưa đủ dữ liệu xu hướng của coin')
+    + (self || !btc ? '' : btc === 'flat' ? ', BTC đi ngang' : `, BTC đang ${btc === 'up' ? 'tăng' : 'giảm'} (khung ngày)`);
+  if (a && !w) return { st: 'bad', why: `Ngược xu hướng: ${info}. ${side} ngược xu hướng dễ thua, người mới nên bỏ qua.` };
+  if (rg === 'wild') return { st: 'warn', why: `${ckCap(info)}: giá giật mạnh, cắt lỗ dễ bị quét. Nên giảm khối lượng hoặc chờ.` };
+  if (w && !a) return { st: 'ok', why: `Thuận xu hướng: ${info}.` };
+  if (w && a) return { st: 'warn', why: `Xu hướng lẫn lộn: ${info}. Chỉ vào khi các câu khác đều đạt.` };
+  return { st: 'warn', why: `Chưa có xu hướng rõ: ${info}. Giá dễ giật qua lại, nên chờ.` };
+}
+// Câu 2: o.news = tin vĩ mô Mỹ trong 24 giờ tới (hoặc vừa ra), o.unlock = { days, pct }, o.flag = cảnh báo Binance, o.fut = lệnh Futures
+function ckEvent(o) {
+  const fl = o.flag || {}, now = o.now || Date.now(), bad = [], warn = [];
+  if (fl.del) bad.push(`Binance ${fl.del > now ? 'sắp hủy niêm yết' : 'đã hủy niêm yết'} mã này (ngày ${ckDay(fl.del)})`);
+  if (fl.delF && (o.fut || !o.L)) bad.push(`hợp đồng Futures của mã này ngừng giao dịch ngày ${ckDay(fl.delF)}`);
+  if (o.unlock && o.L && o.unlock.days <= 7 && o.unlock.pct >= 1) bad.push(`sắp mở khóa ${o.unlock.pct.toFixed(1)}% lượng đang lưu hành trong ${o.unlock.days < 1 ? 'chưa tới 1 ngày' : Math.ceil(o.unlock.days) + ' ngày'}, dễ bị bán ra`);
+  if (bad.length) return { st: 'bad', why: `${ckCap(bad.join('; '))}. Không nên mở lệnh ${o.L ? 'Long' : 'Short'} mới.` };
+  for (const e of o.news || []) warn.push(`tin ${e.short} của Mỹ lúc ${ckHM(e.t)}`);
+  if (fl.mon) warn.push('Binance đang gắn nhãn theo dõi mã này (có thể bị hủy niêm yết)');
+  if (fl.delF && !o.fut && o.L) warn.push(`hợp đồng Futures của mã này ngừng giao dịch ngày ${ckDay(fl.delF)}`);
+  if (warn.length) return { st: 'warn', why: `Có ${warn.join('; ')}. Giá dễ giật mạnh: nên giảm khối lượng hoặc chờ qua sự kiện.` };
+  return { st: 'ok', why: 'Không có tin lớn của Mỹ trong 24 giờ tới, không có sự kiện xấu đã biết cho mã này.' };
+}
+// Câu 3: o = { L, entry, sl, tp, atr } (atr khung 4 giờ, có thể 0)
+function ckStop(o) {
+  const L = o.L, e = +o.entry, sl = +o.sl, tp = +o.tp || 0;
+  if (!(sl > 0)) return { st: 'bad', why: 'Chưa có cắt lỗ. Luôn đặt cắt lỗ trước khi vào lệnh.' };
+  if (!(e > 0)) return { st: 'bad', why: 'Chưa có giá vào.' };
+  if (L ? sl >= e : sl <= e) return { st: 'bad', why: L ? 'Long: cắt lỗ phải thấp hơn giá vào.' : 'Short: cắt lỗ phải cao hơn giá vào.' };
+  const d = Math.abs(e - sl), slPct = d / e * 100, rr = tp > 0 && (L ? tp > e : tp < e) ? Math.abs(tp - e) / d : null;
+  if (slPct > 15) return { st: 'bad', why: `Cắt lỗ cách giá vào ${Math.round(slPct)}%: quá xa, giá đang biến động quá mạnh.` };
+  const w = [];
+  if (rr == null) w.push('chưa đặt chốt lời nên chưa biết lãi có đáng không');
+  else if (rr < 1.5) w.push(`lãi ở chốt lời chỉ bằng ${rr.toFixed(1)} lần mức lỗ, cần từ 1.5 lần`);
+  if (o.atr > 0 && d < 0.5 * o.atr) w.push('cắt lỗ gần hơn nửa biên độ một nến 4 giờ, dao động bình thường cũng dễ chạm');
+  const base = `Cắt lỗ cách giá vào ${slPct.toFixed(slPct < 10 ? 1 : 0)}%${rr != null && rr >= 1.5 ? `, lãi gấp ${rr.toFixed(1)} lần lỗ` : ''}`;
+  return w.length ? { st: 'warn', why: `${base}: ${w.join('; ')}.` } : { st: 'ok', why: base + '.' };
+}
+// Câu 4: o = { risk (% vốn), fut, lev (đòn bẩy lệnh cần, 0 nếu không biết), safe (đòn bẩy an toàn đề nghị; false = không có mức nào an toàn), corr (câu cảnh báo tương quan) }
+function ckSize(o) {
+  const r = +o.risk;
+  if (!(r > 0)) return { st: 'warn', why: 'Chưa biết % rủi ro của lệnh: dùng Máy tính khối lượng để tính.' };
+  const bad = [], warn = [];
+  if (r > 2) bad.push(`rủi ro ${ckNum(r)}% vốn mỗi lệnh là quá cao (thua 5 lệnh liền mất khoảng ${ckNum(r * 5)}% vốn)`);
+  if (o.fut && o.safe === false) bad.push('không có mức đòn bẩy nào an toàn: cắt lỗ quá gần hoặc khối lượng quá lớn so với vốn');
+  if (bad.length) return { st: 'bad', why: `${ckCap(bad.join('; '))}. Giảm % rủi ro hoặc chọn lệnh khác.` };
+  if (r > 1) warn.push(`người mới nên chỉ rủi ro 0,5–1% mỗi lệnh`);
+  if (o.fut && o.lev > 3) warn.push(`cần đòn bẩy khoảng ${Math.ceil(o.lev)} lần, người mới nên dưới 3 lần`);
+  if (o.corr) warn.push('đang có lệnh mở chạy cùng chiều, nếu thua thường thua cùng lúc');
+  const base = `Rủi ro ${ckNum(r)}% vốn mỗi lệnh${o.fut && o.safe > 0 ? `, đòn bẩy đề nghị ${o.safe}x` : ''}`;
+  return warn.length ? { st: 'warn', why: `${base}: ${warn.join('; ')}.` } : { st: 'ok', why: `${base}: thua 5 lệnh liền chỉ mất khoảng ${ckNum(r * 5)}% vốn.` };
+}
+// Câu 5: o = { lim: { loss (% mỗi ngày), streak (số lệnh thua liên tiếp) }, hit, why, over (lệnh này chạm cắt lỗ sẽ vượt giới hạn), lostPct }
+function ckDayLim(o) {
+  const lim = o.lim || {};
+  if (o.hit) return { st: 'bad', why: `Hôm nay đã chạm giới hạn${o.why ? ` (${o.why})` : ''}. Dừng giao dịch tới ngày mai.` };
+  if (!lim.loss && !lim.streak) return { st: 'warn', why: 'Chưa đặt giới hạn lỗ mỗi ngày (vào Cài đặt). Có giới hạn giúp tránh gỡ gạc khi đang thua.' };
+  if (o.over) return { st: 'warn', why: `Nếu lệnh này chạm cắt lỗ, tổng lỗ hôm nay sẽ vượt giới hạn ${lim.loss}% vốn. Nên giảm % rủi ro.` };
+  const p = [];
+  if (lim.loss) p.push(`lỗ tối đa ${lim.loss}% vốn mỗi ngày${o.lostPct > 0 ? `, hôm nay đã lỗ ${o.lostPct.toFixed(1)}%` : ''}`);
+  if (lim.streak) p.push(`dừng sau ${lim.streak} lệnh thua liên tiếp`);
+  return { st: 'ok', why: `Còn trong giới hạn: ${p.join(', ')}.` };
+}
+// o = { L, entry, sl, tp, atr, rg, btc, self, news, unlock, flag, fut, risk, lev, safe, corr, day: {...}, now }
+function preTrade(o) {
+  const r = { trend: ckTrend(o.rg, o.btc, o.L, o.self), event: ckEvent(o), stop: ckStop(o), size: ckSize(o), day: ckDayLim(o.day || {}) };
+  const items = CK_Q.map(([k, name, q]) => ({ k, name, q, ...r[k] }));
+  const n = s => items.filter(x => x.st === s).length, ok = n('ok'), warn = n('warn'), bad = n('bad');
+  return {
+    items, ok, warn, bad, pass: ok === CK_Q.length, code: items.map(x => x.st[0]).join(''),
+    verdict: bad ? { c: 'dn', t: `Có ${bad} câu không đạt: không nên vào lệnh này.` }
+      : warn ? { c: 'warn', t: `Đạt ${ok}/5 câu: xem lại ${warn} câu có dấu ⚠ trước khi vào lệnh.` }
+      : { c: 'up', t: 'Đạt cả 5 câu: lệnh đúng kỷ luật. Đạt không có nghĩa là chắc thắng, chỉ là tránh được các lỗi người mới hay mắc.' }
+  };
+}
+// Trên lệnh quá khứ chỉ chấm được 3 câu: xu hướng, tin vĩ mô (mac), cắt lỗ và chốt lời (theo kế hoạch của app)
+const ckStopBT = (rr, wide) => wide ? 'b' : rr < 1.5 ? 'w' : 'o';
+function ckCode3(rg, btc, L, self, mac, rr, wide) { return mac == null ? null : ckTrend(rg, btc, L, self).st[0] + (mac ? 'w' : 'o') + ckStopBT(rr, wide); }
+// So sánh kết quả các lệnh đạt cả 5 câu với lệnh còn lại. list = [{ ck: 'ooowo', r, win }]
+function ckStats(list) {
+  const g = list.filter(e => typeof e.ck === 'string' && e.ck.length === CK_Q.length);
+  const st = l => { const n = l.length, w = l.filter(e => e.win).length, rs = l.filter(e => e.r != null && isFinite(e.r)); return { n, w, rate: n ? w / n : 0, avgR: rs.length ? rs.reduce((s, e) => s + e.r, 0) / rs.length : 0 }; };
+  const byQ = {};
+  CK_Q.forEach(([k], i) => { byQ[k] = st(g.filter(e => e.ck[i] !== 'o')); });
+  const full = 'o'.repeat(CK_Q.length);
+  return { n: g.length, pass: st(g.filter(e => e.ck === full)), rest: st(g.filter(e => e.ck !== full)), bad: st(g.filter(e => e.ck.includes('b'))), byQ };
+}
+
+/* ---------- Lịch sử funding và hợp đồng mở (OI) cho bảng điểm ---------- */
+// Funding: phí phe Long và Short trả nhau trên Futures, mặc định 0,01% mỗi 8 giờ (phe Long trả khi dương).
+// Một số hợp đồng thu mỗi 4, 2 hoặc 1 giờ: quy về mức tương đương 8 giờ để so sánh.
+const FR_BASE = 0.0001;
+function fundNorm(a) {
+  const x = (Array.isArray(a) ? a : []).map(z => ({ t: +z.fundingTime, r: +z.fundingRate })).filter(z => z.t > 0 && isFinite(z.r)).sort((p, q) => p.t - q.t);
+  for (let i = 0; i < x.length; i++) {
+    const d = i ? x[i].t - x[i - 1].t : x.length > 1 ? x[1].t - x[0].t : 8 * HOUR;
+    let h = Math.round(d / HOUR); if (![1, 2, 4, 8].includes(h)) h = h > 0 && h < 8 ? [1, 2, 4, 8].find(v => v >= h) : 8;
+    x[i].h = h; x[i].r8 = x[i].r * 8 / h;
+  }
+  return x;
+}
+async function fetchFunding(id, limit = 1000) {
+  const b = perpOf(id); if (!b) return null;
+  return fundNorm(await getJSON(`${FAPI}/fapi/v1/fundingRate?symbol=${encodeURIComponent(b + 'USDT')}&limit=${limit}`, 15000));
+}
+// Funding hiện tại của mọi hợp đồng (1 lần gọi) và khoảng thu riêng của các mã không thu mỗi 8 giờ
+async function fetchFundNow() {
+  const [pi, fi] = await Promise.all([getJSON(`${FAPI}/fapi/v1/premiumIndex`, 15000), getJSON(`${FAPI}/fapi/v1/fundingInfo`, 15000).catch(() => [])]);
+  const H = {}, m = {};
+  for (const x of Array.isArray(fi) ? fi : []) if (x && x.symbol && +x.fundingIntervalHours > 0) H[x.symbol] = +x.fundingIntervalHours;
+  for (const x of Array.isArray(pi) ? pi : []) {
+    const r = +x.lastFundingRate; if (!x || !x.symbol || !isFinite(r) || x.lastFundingRate === '') continue;
+    const h = H[x.symbol] || 8; m[x.symbol] = { r, h, r8: r * 8 / h, next: +x.nextFundingTime || 0 };
+  }
+  return m;
+}
+// Nhóm funding theo phía lệnh: 'hot' = phe mình vào đang phải trả nhiều (đông người), 'cold' = phe mình được nhận funding
+// Long: hot khi funding từ 0,03%/8 giờ, cold khi từ 0 trở xuống. Short: hot khi từ −0,01% trở xuống, cold khi từ 0,02% trở lên.
+function fundGroup(r8, L) {
+  if (r8 == null || !isFinite(r8)) return null;
+  const c = (L ? 1 : -1) * (r8 - FR_BASE);
+  return c >= 0.0002 - 1e-12 ? 'hot' : c <= -0.0001 + 1e-12 ? 'cold' : 'norm';
+}
+// Thay đổi hợp đồng mở trong `hours` giờ tính tới thời điểm t (chỉ dùng điểm có trước t); null nếu thiếu dữ liệu
+function oiChange(list, t, hours = 24) {
+  if (!list || !list.length) return null;
+  let j = -1; for (let i = list.length - 1; i >= 0; i--) if (list[i].t <= t) { j = i; break; }
+  if (j < 0 || t - list[j].t > 8 * HOUR) return null;
+  const want = list[j].t - hours * HOUR;
+  let k = -1; for (let i = j - 1; i >= 0; i--) if (list[i].t <= want + HOUR) { k = i; break; }
+  if (k < 0 || Math.abs(list[k].t - want) > 2 * HOUR || !(list[k].oi > 0)) return null;
+  return list[j].oi / list[k].oi - 1;
+}
+const OI_BIG = 0.10;
+const oiGroup = ch => ch == null || !isFinite(ch) ? null : ch >= OI_BIG ? 'up' : ch <= -OI_BIG ? 'down' : 'flat';
+
+const API = { CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;

@@ -134,6 +134,8 @@
       <li><b>📅 Tin vĩ mô Mỹ</b> (dòng trên bảng, hiện trước tin 2 ngày): giờ Fed công bố lãi suất (FOMC), lạm phát (CPI) và báo cáo việc làm (NFP), theo giờ trên máy bạn. Quanh giờ tin giá crypto hay giật mạnh cả hai chiều. Bảng điểm cho biết lệnh mở sát giờ tin có kém hơn ngày thường không; nếu kém hơn, app không bật đèn xanh trong 24 giờ trước tin.</li>
       <li><b>Thanh lý</b> (dòng giá từng giây và chi tiết mỗi coin): số tiền vị thế Long hoặc Short bị Binance Futures đóng bắt buộc vì hết ký quỹ, trong 1 giờ và 24 giờ qua (app ghi khi đang mở). <b>Vùng thanh lý ước tính</b> (cột màu cam bên trái biểu đồ) là nơi nhiều người dùng đòn bẩy sẽ bị thanh lý nếu giá chạm tới; giá hay bị hút về đó rồi đảo chiều. Đây là ước tính từ hợp đồng mở, không phải số liệu chính xác.</li>
       <li><b>Học máy</b>: app thử thêm một mô hình gồm 60 cây quyết định để tính xác suất chạm chốt lời, và chỉ dùng khi bảng điểm cho thấy nó dự đoán tốt hơn cách cũ trên dữ liệu mới mà nó chưa từng thấy. Xem kết quả ở cuối Bảng điểm.</li>
+      <li><b>Bảng hỏi 5 câu trước khi vào lệnh</b>: hiện trong Máy tính khối lượng, hộp Giao dịch thử, chi tiết mã (bấm để mở) và hộp ghi nhật ký. App tự chấm 5 câu: thuận xu hướng không, 24 giờ tới có tin lớn hay sự kiện xấu không, cắt lỗ có hợp lý và lãi có đáng không, khối lượng có đúng mức rủi ro an toàn không, hôm nay còn trong giới hạn lỗ không. ✓ là đạt, ⚠ là cần lưu ý, ✗ là không đạt (không nên vào lệnh). App lưu kết quả cùng lệnh thử và lệnh trong nhật ký, rồi so lệnh đạt cả 5 câu với lệnh còn lại.</li>
+      <li><b>Funding và hợp đồng mở trong Bảng điểm</b>: app tải lịch sử funding (phí phe Long và Short trả nhau trên Futures) và hợp đồng mở 30 ngày của Binance, rồi so lệnh vào lúc funding quá cao, lúc hợp đồng mở tăng hay giảm mạnh với lúc bình thường. Đèn chỉ chuyển vàng vì funding khi bảng điểm cho thấy lệnh vào lúc funding quá cao thật sự kém hơn.</li>
       <li><b>Bảng điểm</b> (ngay dưới phần này): nếu vào mọi tín hiệu trong khoảng 5 tháng qua thì thắng bao nhiêu, lãi hay lỗ sau phí, so với vào lệnh ngẫu nhiên. Xem trước khi tin tín hiệu.</li>
       <li><b>Bấm vào một dòng</b> để xem chi tiết cả hai phía, khối lượng nên vào theo vốn của bạn, tiên đoán 7 và 30 ngày, và mở biểu đồ.</li>
     </ul>
@@ -372,6 +374,7 @@
   <div class="fg"><label>Giá vào<input id="jEntry" type="number" step="any" inputmode="decimal" required></label><label>Ngày vào<input id="jDate" type="date"></label></div>
   <div class="fg"><label>Cắt lỗ (stop-loss)<input id="jSL" type="number" step="any" inputmode="decimal"></label><label>Chốt lời<input id="jTP" type="number" step="any" inputmode="decimal" placeholder="Không bắt buộc"></label></div>
   <label>Giá thoát (để trống nếu lệnh đang mở)<input id="jExit" type="number" step="any" inputmode="decimal"></label>
+  <div id="jCk"></div>
   <p class="small mute" style="margin:0">Lệnh đang mở có cắt lỗ hoặc chốt lời: app báo khi giá tới gần hoặc chạm (bật/tắt ở thẻ Cảnh báo).</p>
   <label>Tín hiệu đã dùng</label><div class="checks" id="jSigs"></div>
   <label>Lý do vào lệnh<textarea id="jWhy"></textarea></label>

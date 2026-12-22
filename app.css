@@ -320,3 +320,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .livebar .lq{flex-basis:100%;color:var(--mute)}
 @media(max-width:1199px){.br .c-m .flg{display:inline-block;margin:2px 0 0 6px}}
 @media(min-width:1200px){.br .c-m .flg{display:block;width:auto;max-width:100%;white-space:normal;line-height:1.25;margin:2px 0 0}}
+.ckbox{border-left:4px solid var(--acc);background:var(--panel);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.45;margin:6px 0}
+.ckh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.cklist{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.cklist li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:6px;align-items:start;overflow-wrap:anywhere}
+.cklist .ic{font-size:15px;line-height:1.35;text-align:center}
+.cklist li.bad>div{color:#ffc2c8}
+.ckv{margin-top:6px;font-weight:600}
+.ckd{background:var(--panel);border-radius:8px;padding:6px 10px;font-size:14px}
+.ckd summary{cursor:pointer;line-height:1.5}
+.ckd .ckbox{border-left:0;padding:6px 0 0;margin:0;background:none}
+.ckmini{font-size:12px;font-weight:600;margin-left:6px;white-space:nowrap}
+.ckline{margin:8px 0 0}
+#jCk{margin:2px 0 8px}
+@media(max-width:420px){.rgtab td:first-child{white-space:normal}.rgtab td,.rgtab th{padding-left:4px;padding-right:4px}}
