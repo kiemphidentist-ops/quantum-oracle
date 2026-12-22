@@ -61,7 +61,7 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 
 ## Tỷ lệ thắng ghi rõ trên bảng, thẻ điện thoại không còn chữ đè nhau
 
-- Dưới Trạng thái, mỗi tín hiệu LONG/SHORT ghi "Tỷ lệ thắng ~N% (hòa vốn M%)": % thắng nếu vào lệnh theo đúng hướng tín hiệu (giá chạm chốt lời 1 trước khi chạm cắt lỗ), cạnh tỷ lệ thắng tối thiểu để không lỗ sau phí với R:R của lệnh. Chi tiết mỗi mã dùng cùng cách gọi. Số cạnh nhãn LONG/SHORT ghi "67 điểm": độ mạnh tín hiệu từ 0 đến 100, không phải %. Phần cách đọc bảng nói rõ từng con số % trên thẻ là gì.
+- Dưới Trạng thái, mỗi tín hiệu LONG/SHORT ghi "Tỷ lệ thắng ~N% (cần trên M% mới có lãi)": % thắng nếu vào lệnh theo đúng hướng tín hiệu (giá chạm chốt lời 1 trước khi chạm cắt lỗ), cạnh tỷ lệ thắng tối thiểu để có lãi sau phí với R:R của lệnh. Chi tiết mỗi mã và hộp chẩn đoán dùng cùng cách nói "cần trên M% mới có lãi" thay cho "hòa vốn". Số cạnh nhãn LONG/SHORT ghi "67 điểm": độ mạnh tín hiệu từ 0 đến 100, không phải %. Phần cách đọc bảng nói rõ từng con số % trên thẻ là gì.
 - Điện thoại và màn vừa: dòng đầu của thẻ (tên, giá, nhãn LONG/SHORT, vốn hóa) là một lưới riêng nên các dòng dưới không chiếm chỗ của nó; giá và nhãn không bao giờ bị bóp nhỏ hơn chữ của chúng, % 24 giờ nằm dưới giá, tên mã và các nhãn Futures, Thanh khoản thấp, hủy niêm yết tự xuống dòng khi chật. Kiểm tra tự động từ 320 đến 1440px: không ô nào đè lên ô khác.
 - Máy tính: cột Cắt lỗ rộng hơn cho giá rất nhỏ (SHIB, PEPE, BONK) và giá quá dài tự xuống dòng; bảng ngang dùng từ 1280px (hẹp hơn thì hiện dạng thẻ hai cột) để cột cuối không tràn.
 

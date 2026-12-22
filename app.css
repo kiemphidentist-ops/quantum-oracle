@@ -274,7 +274,7 @@ img.shot{max-width:100%;border-radius:10px;border:1px solid var(--line);margin-t
 button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:380px){#dCalc .row button{font-size:13px;padding-inline:6px}#dCalc #ccClose{padding-inline:10px}}
 .pwbox{border-left:4px solid var(--acc);background:var(--panel);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.45}
-.br .c-st .pw{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-top:2px;line-height:1.3}.br .c-st .pw span{white-space:nowrap}.br .c-st .pw .pwbe{font-weight:500;color:var(--mute)}
+.br .c-st .pw{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-top:2px;line-height:1.3}.br .c-st .pw .pwp{white-space:nowrap}.br .c-st .pw .pwbe{display:inline-block;font-weight:500;color:var(--mute)}
 .br .c-st .pw.up{color:var(--up)}.br .c-st .pw.dn{color:var(--dn)}
 .terms .pw{font-size:12.5px;font-weight:600;white-space:nowrap}
 .btcsc td:first-child,.fctab td:first-child{white-space:nowrap}
