@@ -33,9 +33,16 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Nhật ký có ô chốt lời; lệnh đang mở hiện vị trí giá giữa cắt lỗ và chốt lời, app báo khi giá còn dưới 25% quãng đường tới cắt lỗ hoặc chốt lời và khi đã chạm.
 - Telegram: nút “Tự tìm chat id” (đọc getUpdates của bot sau khi người dùng bấm Start), hướng dẫn từng bước trong thẻ Cảnh báo, lỗi được giải thích rõ (token sai, chưa bấm Start).
 
+## Giá từng giây, hồ sơ khối lượng, cách thoát lệnh, bản tin sáng
+
+- Giá trên bảng Long/Short cập nhật từng giây qua luồng WebSocket công khai của Binance (`!miniTicker` theo từng mã): Spot qua `wss://data-stream.binance.vision`, Futures qua `wss://fstream.binance.com/market/stream`. Chỉ đăng ký các dòng đang hiện trên màn hình, danh sách theo dõi, mã có cảnh báo giá và mã đang mở (tối đa 300 Spot, 200 Futures); ẩn app thì ngắt kết nối. Trạng thái (trong vùng vào, chờ giá, đã chạm cắt lỗ) và tiên đoán 24h đổi theo giá; điểm và kế hoạch chỉ tính lại khi nến 4H đóng (có đếm ngược). Báo khi giá mã đang theo dõi vừa vào vùng vào. Tắt được trong Cài đặt.
+- Hồ sơ khối lượng 20 ngày (120 nến 4H, 40 mức giá): POC, vùng giá trị 70%, vùng giao dịch dày và mỏng. Vẽ ở cạnh phải biểu đồ, nhận xét trong chi tiết (có vùng dày đỡ phía sau điểm vào, chắn trước chốt lời 1 hay không). Hai đặc trưng mới vào mô hình xác suất thắng; bảng điểm cho biết chúng có giúp ích sau phí không.
+- Bảng điểm so sánh 5 cách thoát lệnh trên cùng các lệnh (thoát hết ở chốt lời 1, chốt một nửa rồi chốt lời 2, chốt một nửa rồi cắt lỗ trượt 2 hoặc 3 ATR, chỉ cắt lỗ trượt) và 3 khoảng cắt lỗ (0,6, 0,8, 1,25 lần). Một cách chỉ được gọi là tốt hơn khi hơn ít nhất 0,05R mỗi lệnh và tốt hơn ở cả hai nửa giai đoạn. Kèm MAE/MFE (lệnh thắng đi ngược bao xa, lệnh thua từng có lãi bao nhiêu). Giao dịch thử có tùy chọn cắt lỗ trượt theo ATR; nhật ký gợi ý dời cắt lỗ cho lệnh thật đang lãi.
+- Bản tin sáng: tóm tắt thị trường, 3 lệnh đáng chú ý nhất mỗi phía, mở khóa token 3 ngày tới, lệnh của người dùng, kết quả bảng điểm. Hiện trong app lần mở đầu mỗi ngày; gửi Telegram một lần mỗi ngày sau giờ đã chọn (mặc định 7 giờ), chỉ khi app đang mở và dùng giá thật.
+
 ## Nguồn dữ liệu
 
-- Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.
+- Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.
 - Vốn hóa, tổng cung, lượng lưu hành: API công khai không cần khóa của CoinGecko (`/coins/markets`, 6 trang × 250 coin, lưu 12 giờ trên máy).
 - Lịch mở khóa token: `data/unlocks.js`, trích từ trang công khai defillama.com/unlocks. Tác vụ hằng ngày làm mới file này; coin không có trong file được ghi là chưa có dữ liệu.
 

@@ -287,3 +287,24 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .tghelp summary{cursor:pointer;color:var(--acc);font-size:14px}
 .tghelp ol{margin:6px 0 6px;padding-left:20px}
 .tghelp li{margin:4px 0}
+
+/* v14: giá từng giây, bản tin sáng, bảng so sánh cách thoát lệnh */
+.livebar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 8px;padding:6px 10px;border-radius:10px;background:#0b1a12;border:1px solid #1fcf7a44;line-height:1.4}
+.livebar.wait{background:#1d1608;border-color:#ffb02055}
+.livebar.off{background:var(--panel);border-color:var(--line)}
+.livebar .cd{color:var(--mute)}
+.livebar .cd b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ldot{width:9px;height:9px;border-radius:50%;display:inline-block;background:var(--mute);flex:none}
+.ldot.ok{background:var(--up);animation:lpulse 1.6s infinite}
+.ldot.wait{background:var(--warn)}
+@keyframes lpulse{0%{box-shadow:0 0 0 0 rgba(31,207,122,.55)}70%{box-shadow:0 0 0 7px rgba(31,207,122,0)}100%{box-shadow:0 0 0 0 rgba(31,207,122,0)}}
+@media (prefers-reduced-motion:reduce){.ldot.ok{animation:none}}
+.c-p{border-radius:6px}
+.dgbox{margin:0 0 10px}
+.dgbox summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;cursor:pointer}
+.dgl{margin:2px 0 0;padding-left:18px}
+.dgl li{margin:3px 0}
+.xtab tr.best td{background:#0b1a12}
+.xtab td:first-child{min-width:170px}
+@media (max-width:520px){.xtab td,.xtab th{font-size:13px;padding-left:4px;padding-right:4px}.xtab td:first-child{min-width:112px}}
+@media (max-width:380px){.xtab td,.xtab th{font-size:12.5px;padding-left:3px;padding-right:3px}.xtab td:first-child{min-width:96px}}

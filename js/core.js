@@ -855,9 +855,9 @@ function condOnBtc(f, b, x, mhB = 0) {
 /* ---------- Xác suất thắng thật: hồi quy logistic, kiểm tra trên giai đoạn mới (walk-forward) ---------- */
 // Đặc trưng của một lệnh: điểm, chênh Long/Short, mức mạnh, phía Long, R:R, khoảng cắt lỗ, nến xác nhận, trong vùng vào,
 // cùng/ngược chiều xu hướng BTC, biến động hiện tại so với bình thường. Kết quả học: chạm chốt lời 1 trước cắt lỗ.
-const LR_F = ['điểm tín hiệu cao', 'chênh lệch Long/Short lớn', 'mức mạnh', 'phía Long', 'R:R cao (mục tiêu xa)', 'cắt lỗ xa', 'có nến xác nhận', 'giá đang trong vùng vào', 'cùng chiều xu hướng BTC', 'biến động đang cao hơn bình thường', 'cùng chiều xu hướng của chính coin', 'dòng tiền mua/bán chủ động ủng hộ lệnh', 'phân kỳ CVD ủng hộ lệnh'];
+const LR_F = ['điểm tín hiệu cao', 'chênh lệch Long/Short lớn', 'mức mạnh', 'phía Long', 'R:R cao (mục tiêu xa)', 'cắt lỗ xa', 'có nến xác nhận', 'giá đang trong vùng vào', 'cùng chiều xu hướng BTC', 'biến động đang cao hơn bình thường', 'cùng chiều xu hướng của chính coin', 'dòng tiền mua/bán chủ động ủng hộ lệnh', 'phân kỳ CVD ủng hộ lệnh', 'có vùng giao dịch dày đỡ phía sau điểm vào', 'có vùng giao dịch dày chắn trước chốt lời 1'];
 function lrRow(o) {
-  return [o.sc / 100, o.ad / 100, o.lv === 3 ? 1 : 0, o.L ? 1 : 0, Math.min(4, Math.max(0, o.rr || 0)), Math.log(Math.max(0.3, o.slPct || 1)), o.conf ? 1 : 0, o.st === 'in' ? 1 : 0, o.al || 0, Math.log(Math.min(3, Math.max(1 / 3, o.vr || 1))), o.ra || 0, o.cf || 0, o.cd || 0];
+  return [o.sc / 100, o.ad / 100, o.lv === 3 ? 1 : 0, o.L ? 1 : 0, Math.min(4, Math.max(0, o.rr || 0)), Math.log(Math.max(0.3, o.slPct || 1)), o.conf ? 1 : 0, o.st === 'in' ? 1 : 0, o.al || 0, Math.log(Math.min(3, Math.max(1 / 3, o.vr || 1))), o.ra || 0, o.cf || 0, o.cd || 0, o.vs || 0, o.vo || 0];
 }
 function solveLin(A, b) {
   const n = b.length, M = A.map((r, i) => [...r, b[i]]);
@@ -1042,13 +1042,20 @@ function stepBar(p, b, t, live) {
   }
   if (p.st !== 'open') return;
   if (L ? b.l <= p.slNow : b.h >= p.slNow) {
-    closePart(p, p.left, at(p.slNow), t, p.tp1Hit ? 'be' : 'sl');
+    closePart(p, p.left, at(p.slNow), t, p.tp1Hit ? (p.trail && p.slNow !== p.fill ? 'trail' : 'be') : 'sl');
     return;
   }
   if (!p.tp1Hit && (L ? b.h >= p.tp[0] : b.l <= p.tp[0])) {
     p.tp1Hit = true;
-    if (p.tp[1]) { closePart(p, 0.5, p.tp[0], t, 'tp1'); p.slNow = p.fill; }
+    if (p.tp[1] || p.trail > 0) { closePart(p, 0.5, p.tp[0], t, 'tp1'); p.slNow = p.fill; }
     else { closePart(p, p.left, p.tp[0], t, 'tp1'); return; }
+  }
+  // Cắt lỗ trượt (nếu chọn): phần còn lại theo giá tốt nhất − m·ATR, không lùi lại, không thấp hơn giá vào; không chốt ở chốt lời 2
+  if (p.tp1Hit && p.trail > 0 && p.atr > 0 && p.st === 'open') {
+    p.best = L ? Math.max(p.best || p.fill, b.h) : Math.min(p.best || p.fill, b.l);
+    const ts = L ? p.best - p.trail * p.atr : p.best + p.trail * p.atr;
+    p.slNow = L ? Math.max(p.slNow, ts) : Math.min(p.slNow, ts);
+    return;
   }
   if (p.tp1Hit && p.tp[1] && p.st === 'open' && (L ? b.h >= p.tp[1] : b.l <= p.tp[1])) closePart(p, p.left, p.tp[1], t, 'tp2');
 }
@@ -1162,15 +1169,15 @@ function dayCheck(lostPct, streak, lim) {
 function evalTrade(bars, p0, pl, L, opt = {}) {
   const W = opt.W ?? 6, H = opt.H ?? 30, fee = opt.fee ?? FEE.spot, tol = opt.tol ?? 0;
   const { eLo, eHi, sl, tp } = pl;
-  let entry = null, j0 = 0;
-  const res = (out, x, j) => ({ out, entry, exit: x, j, r: ((L ? x - entry : entry - x) - fee * (entry + x)) / Math.abs(entry - sl) });
+  let entry = null, j0 = 0, fb = -1;
+  const res = (out, x, j) => ({ out, entry, exit: x, j, fb, j0, r: ((L ? x - entry : entry - x) - fee * (entry + x)) / Math.abs(entry - sl) });
   if (p0 >= eLo - tol && p0 <= eHi + tol) entry = p0;
   else if (L ? p0 < eLo : p0 > eHi) return { out: 'past' };
   else {
     const lim = L ? eHi : eLo;
     for (let j = 0; j < Math.min(W, bars.length); j++) {
       const b = bars[j];
-      if (L ? b.l <= lim : b.h >= lim) { entry = L ? Math.min(lim, b.o) : Math.max(lim, b.o); j0 = j; break; }
+      if (L ? b.l <= lim : b.h >= lim) { entry = L ? Math.min(lim, b.o) : Math.max(lim, b.o); j0 = j; fb = j; break; }
     }
     if (entry == null) return { out: bars.length >= W ? 'nofill' : 'open' };
     const b = bars[j0];
@@ -1237,8 +1244,14 @@ function replayCoin(id, data, opt = {}) {
     const lt = light({ id, level: lv, L: s.L, sc: s.sc, conf, st, dist, rr: pl.rr[0], wide: pl.wide, slPct: pl.slPct, btc: trend, live: false }).c;
     const al = trend && trend.dir !== 'flat' ? (s.L === (trend.dir === 'up') ? 1 : -1) : 0, vg = volFit(t4.c, 500);
     const rg = regimeOf(t4, vg ? vg.vr : 1), cv = cvdOf(by['4h']), ra = regAlign(rg, s.L), cf = cvdFlow(cv, s.L), cd = cvdDiv(cv, s.L);
-    const f = lrRow({ sc: s.sc, ad: Math.abs(a.scoreL - a.score), lv, L: s.L, rr: pl.rr[0], slPct: pl.slPct, conf, st, al, vr: vg ? vg.vr : 1, ra, cf, cd });
-    trades.push({ t: k4[i].t, L: s.L, lv, sc: s.sc, out: r.out, r: r.r, rr: pl.rr[0], wide: pl.wide, btc: trend ? trend.dir : null, lt, rg: rg ? rg.key : null, ra, cf, cd, cv: !!cv, f });
+    const vq = vpRel(volProfile(by['4h'], 120, 40), pl, s.L), vs = vq ? (vq.sup ? 1 : 0) : null, vo = vq ? (vq.obs != null ? 1 : 0) : null;
+    const f = lrRow({ sc: s.sc, ad: Math.abs(a.scoreL - a.score), lv, L: s.L, rr: pl.rr[0], slPct: pl.slPct, conf, st, al, vr: vg ? vg.vr : 1, ra, cf, cd, vs, vo });
+    const fx = { entry: r.entry, fb: r.fb, j: r.j0 }, fee = feeOf(s.L);
+    let ex = {};
+    for (const key of Object.keys(EXITS)) { const z = exitSim(bars, fx, pl, s.L, key, { fee }); if (!z) { ex = null; break; } ex[key] = z.r; }
+    if (ex) for (const kk of STOP_K) { const z = exitSim(bars, fx, pl, s.L, 'tp1', { fee, k: kk }); if (!z) { ex = null; break; } ex['k' + kk] = z.r; }
+    const mx = excursion(bars, fx, pl, s.L, r.j);
+    trades.push({ t: k4[i].t, L: s.L, lv, sc: s.sc, out: r.out, r: r.r, rr: pl.rr[0], wide: pl.wide, btc: trend ? trend.dir : null, lt, rg: rg ? rg.key : null, ra, cf, cd, cv: !!cv, vs, vo, thin: vq ? vq.thin : null, ex, mae: mx ? mx.mae : null, mfe: mx ? mx.mfe : null, f });
     busy = i + 1 + r.j;
   }
   return { id, trades, base, nofill, fcs, from: k4[Math.min(start, k4.length - 1)].t, to: k4[k4.length - 1].t };
@@ -1257,6 +1270,8 @@ function scorecard(runs) {
     byReg, regWith: rStats(all.filter(x => x.ra === 1)), regAgainst: rStats(all.filter(x => x.ra === -1)), regNone: rStats(all.filter(x => x.rg && x.ra === 0)),
     cvdWith: rStats(all.filter(x => x.cv && x.cf > 0.01)), cvdAgainst: rStats(all.filter(x => x.cv && x.cf < -0.01)), cvdN: all.filter(x => x.cv).length,
     divWith: rStats(all.filter(x => x.cd === 1)), divAgainst: rStats(all.filter(x => x.cd === -1)),
+    vpSup: rStats(all.filter(x => x.vs === 1)), vpNoSup: rStats(all.filter(x => x.vs === 0)), vpObs: rStats(all.filter(x => x.vo === 1)), vpClear: rStats(all.filter(x => x.vo === 0)),
+    vpThin: rStats(all.filter(x => x.thin === true)), vpN: all.filter(x => x.vs != null).length, ...exitStats(all),
     all: rStats(all), green: rStats(all.filter(x => x.lt === 'g')), notGreen: rStats(all.filter(x => x.lt !== 'g')),
     long: rStats(all.filter(x => x.L)), short: rStats(all.filter(x => !x.L)),
     strong: rStats(all.filter(x => x.lv === 3)), normal: rStats(all.filter(x => x.lv === 2)),
@@ -1457,7 +1472,214 @@ function jWatch(e, p, near = 0.25) {
     pos: sl && tp ? (p - sl) / (tp - sl) : null, ent: sl && tp ? (en - sl) / (tp - sl) : null };
 }
 
-const API = { REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+/* ---------- Giá trực tiếp từng giây (luồng miniTicker của Binance) ---------- */
+// Spot: máy chủ chỉ có dữ liệu thị trường của Binance, dự phòng stream.binance.com. Futures USDⓈ-M: đường /market
+// (từ 2026 luồng giá Futures phải đi qua đường này, đường /ws cũ không còn đẩy giá).
+const WS_SPOT = ['wss://data-stream.binance.vision/stream', 'wss://stream.binance.com:9443/stream', 'wss://stream.binance.com:443/stream'];
+const WS_FUT = ['wss://fstream.binance.com/market/stream'];
+// Mỗi kết nối chỉ theo dõi các mã cần (dòng đang hiện trên bảng, danh sách theo dõi, lệnh đang mở), tối đa 300 mã Spot và 200 mã Futures.
+// Tin đăng ký gửi cách nhau ít nhất 400 ms (Binance giới hạn 5 tin mỗi giây cho mỗi kết nối Spot). Mất kết nối thì tự nối lại, chờ lâu dần.
+// o = { WS (lớp WebSocket), onTick(sym, d), onState(name, st), spot, fut (danh sách máy chủ), gap, backoff }
+function liveFeed(o = {}) {
+  const WS = o.WS, onTick = o.onTick || (() => {}), onState = o.onState || (() => {}), now = o.now || Date.now;
+  const BACK = o.backoff || [1000, 2000, 5000, 10000, 30000, 60000], GAP = o.gap ?? 400;
+  const mk = (name, hosts, max) => ({ name, hosts, max, hi: 0, ws: null, want: new Set(), have: new Set(), q: [], qT: null, tries: 0, rt: null, st: 'off', opened: false, id: 1, n: 0, last: 0 });
+  const C = { spot: mk('spot', o.spot || WS_SPOT, o.maxSpot || 300), fut: mk('fut', o.fut || WS_FUT, o.maxFut || 200) };
+  let on = false;
+  const setSt = (c, st) => { if (c.st !== st) { c.st = st; onState(c.name, st); } };
+  const pump = c => {
+    if (c.qT || !c.q.length || !c.ws || c.ws.readyState !== 1) return;
+    try { c.ws.send(JSON.stringify(c.q.shift())); } catch { return; }
+    c.qT = setTimeout(() => { c.qT = null; pump(c); }, GAP);
+  };
+  const queue = (c, method, list) => { for (let i = 0; i < list.length; i += 50) c.q.push({ method, params: list.slice(i, i + 50), id: c.id++ }); pump(c); };
+  const sync = c => {
+    if (!c.ws || c.ws.readyState !== 1) return;
+    const add = [...c.want].filter(s => !c.have.has(s)), del = [...c.have].filter(s => !c.want.has(s));
+    if (del.length) queue(c, 'UNSUBSCRIBE', del);
+    if (add.length) queue(c, 'SUBSCRIBE', add);
+    c.have = new Set(c.want);
+  };
+  const drop = c => { clearTimeout(c.qT); c.qT = null; c.q = []; c.have = new Set(); const ws = c.ws; c.ws = null; return ws; };
+  const close = c => {
+    clearTimeout(c.rt); c.rt = null;
+    const ws = drop(c);
+    if (ws) { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; try { ws.close(); } catch {} }
+    setSt(c, 'off');
+  };
+  const retry = (c, was) => {
+    if (!on || !c.want.size) { setSt(c, 'off'); return; }
+    if (!was) c.hi++;   // chưa từng mở được: lần sau thử máy chủ dự phòng
+    setSt(c, 'retry');
+    const wait = BACK[Math.min(c.tries++, BACK.length - 1)];
+    clearTimeout(c.rt); c.rt = setTimeout(() => { c.rt = null; connect(c); }, wait);
+  };
+  const connect = c => {
+    if (!on || !WS || c.ws || !c.want.size) return;
+    const first = [...c.want].slice(0, 60);
+    let ws;
+    try { ws = new WS(c.hosts[c.hi % c.hosts.length] + '?streams=' + first.join('/')); } catch { retry(c, false); return; }
+    c.ws = ws; c.opened = false; c.have = new Set(first); setSt(c, 'connecting');
+    ws.onopen = () => { c.opened = true; c.tries = 0; setSt(c, 'open'); sync(c); };
+    ws.onmessage = ev => {
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      const d = m && m.data; if (!d || d.e !== '24hrMiniTicker' || !d.s) return;   // trả lời đăng ký, báo lỗi: bỏ qua
+      c.n++; c.last = now();
+      onTick(d.s, { c: +d.c, o: +d.o, h: +d.h, l: +d.l, q: +d.q, E: +d.E || 0, fut: c.name === 'fut' });
+    };
+    ws.onerror = () => {};
+    ws.onclose = () => { const was = c.opened; drop(c); retry(c, was); };
+  };
+  const want = (c, syms) => {
+    c.want = new Set([...new Set(syms)].filter(Boolean).slice(0, c.max).map(s => String(s).toLowerCase() + '@miniTicker'));
+    if (!on) return;
+    if (!c.want.size) { close(c); return; }
+    if (!c.ws && !c.rt) connect(c); else sync(c);
+  };
+  return {
+    set(spot, fut) { want(C.spot, spot || []); want(C.fut, fut || []); },
+    start() { if (on) return; on = true; for (const c of Object.values(C)) connect(c); },
+    stop() { on = false; for (const c of Object.values(C)) close(c); },
+    state() { const s = c => ({ st: c.st, n: c.n, last: c.last, subs: c.want.size, host: c.hosts[c.hi % c.hosts.length] }); return { on, spot: s(C.spot), fut: s(C.fut) }; },
+    get on() { return on; }
+  };
+}
+
+/* ---------- Hồ sơ khối lượng (volume profile) ---------- */
+// Chia khối lượng của n nến gần nhất vào các ô giá (rải đều từ giá thấp tới giá cao của mỗi nến).
+// POC = ô giá có khối lượng lớn nhất; vùng giá trị = 70% khối lượng quanh POC; HVN/LVN = vùng giao dịch dày/mỏng (so với trung bình).
+function volProfile(k, n = 120, bins = 40) {
+  const a = (k || []).slice(-n).filter(x => x.v > 0 && x.h >= x.l && x.l > 0);
+  if (a.length < 30) return null;
+  let lo = Infinity, hi = -Infinity;
+  for (const x of a) { if (x.l < lo) lo = x.l; if (x.h > hi) hi = x.h; }
+  if (!(hi > lo)) return null;
+  const st = (hi - lo) / bins, vol = new Array(bins).fill(0);
+  for (const x of a) {
+    const i0 = Math.min(bins - 1, Math.floor((x.l - lo) / st)), i1 = Math.min(bins - 1, Math.floor((x.h - lo) / st));
+    if (i1 === i0) { vol[i0] += x.v; continue; }
+    const span = x.h - x.l;
+    for (let i = i0; i <= i1; i++) { const bl = lo + i * st; vol[i] += x.v * Math.max(0, Math.min(bl + st, x.h) - Math.max(bl, x.l)) / span; }
+  }
+  const tot = vol.reduce((s, v) => s + v, 0); if (!(tot > 0)) return null;
+  let pi = 0; for (let i = 1; i < bins; i++) if (vol[i] > vol[pi]) pi = i;
+  let a0 = pi, a1 = pi, acc = vol[pi];
+  while (acc < tot * 0.7 && (a0 > 0 || a1 < bins - 1)) {
+    const dn = a0 > 0 ? vol[a0 - 1] : -1, up = a1 < bins - 1 ? vol[a1 + 1] : -1;
+    if (up >= dn) acc += vol[++a1]; else acc += vol[--a0];
+  }
+  const avg = tot / bins, sm = vol.map((v, i) => (vol[i - 1] ?? v) * 0.25 + v * 0.5 + (vol[i + 1] ?? v) * 0.25);
+  const node = i => ({ price: lo + (i + 0.5) * st, lo: lo + i * st, hi: lo + (i + 1) * st, v: vol[i] / avg });
+  const hvn = [], lvn = [];
+  for (let i = 1; i < bins - 1; i++) {
+    if (sm[i] >= sm[i - 1] && sm[i] >= sm[i + 1] && sm[i] >= avg * 1.3) hvn.push(node(i));
+    if (sm[i] <= sm[i - 1] && sm[i] <= sm[i + 1] && sm[i] <= avg * 0.6) lvn.push(node(i));
+  }
+  if (!hvn.some(h => Math.abs(h.price - node(pi).price) <= st)) hvn.push(node(pi));
+  hvn.sort((x, y) => y.v - x.v);
+  return { lo, hi, st, vol, avg, poc: node(pi).price, pocI: pi, vaLo: lo + a0 * st, vaHi: lo + (a1 + 1) * st, hvn, lvn, n: a.length, bins };
+}
+// Kế hoạch so với hồ sơ khối lượng. sup: có vùng giao dịch dày nằm giữa cắt lỗ và vùng vào, hoặc ngay trong vùng vào
+// (lực đỡ cho Long, lực cản cho Short, che chắn điểm cắt lỗ). obs: vùng giao dịch dày gần nhất giữa giá vào và chốt lời 1 (giá dễ chững lại).
+// thin: cắt lỗ nằm trong vùng giao dịch mỏng (giá dễ trượt qua nhanh).
+function vpRel(vp, pl, L) {
+  if (!vp || !pl || !(pl.entry > 0)) return null;
+  const e = pl.entry, tp = pl.targets ? pl.targets[0] : pl.tp, A = pl.atr || 0, lo = Math.min, hi = Math.max;
+  const inside = (p, a, b) => p >= lo(a, b) && p <= hi(a, b);
+  const sup = vp.hvn.some(h => inside(h.price, pl.sl, L ? pl.eLo : pl.eHi) || inside(h.price, pl.eLo, pl.eHi));
+  const ahead = vp.hvn.filter(h => inside(h.price, L ? pl.eHi : pl.eLo, tp) && Math.abs(h.price - e) > A * 0.5 && Math.abs(h.price - tp) > vp.st * 0.5)
+    .sort((x, y) => Math.abs(x.price - e) - Math.abs(y.price - e));
+  const thin = vp.lvn.some(z => pl.sl >= z.lo - vp.st * 0.5 && pl.sl <= z.hi + vp.st * 0.5);
+  return { sup, obs: ahead.length ? ahead[0].price : null, thin, inVA: e >= vp.vaLo && e <= vp.vaHi, poc: vp.poc, above: e > vp.poc };
+}
+
+/* ---------- Cách thoát lệnh: chốt lời từng phần, cắt lỗ trượt theo ATR, khoảng cắt lỗ (MAE/MFE) ---------- */
+const EXITS = {
+  tp1: 'Thoát hết ở chốt lời 1 (cách bảng điểm đang chấm)',
+  half: 'Chốt 1/2 ở chốt lời 1, dời cắt lỗ về giá vào, phần còn lại ở chốt lời 2 (như giao dịch thử)',
+  tr2: 'Chốt 1/2 ở chốt lời 1, phần còn lại cắt lỗ trượt 2 ATR',
+  tr3: 'Chốt 1/2 ở chốt lời 1, phần còn lại cắt lỗ trượt 3 ATR',
+  all3: 'Không đặt chốt lời, cả lệnh dùng cắt lỗ trượt 3 ATR'
+};
+const STOP_K = [0.6, 0.8, 1.25];
+// Mô phỏng một cách thoát lệnh trên một lệnh đã khớp. f = { entry, fb: nến khớp lệnh chờ (−1 nếu vào ngay), j: nến đầu tiên quản lý lệnh }.
+// k = hệ số khoảng cắt lỗ (1 = như kế hoạch). Cắt lỗ trượt: giá tốt nhất từ lúc vào trừ (Long) hoặc cộng (Short) m lần ATR, không lùi lại,
+// sau chốt lời 1 không thấp hơn giá vào. Kết quả r theo R của chính khoảng cắt lỗ đó (cùng số tiền rủi ro mỗi lệnh), đã trừ phí hai chiều;
+// null nếu dữ liệu chưa đủ để lệnh kết thúc. Nến chạm cả cắt lỗ và chốt lời: tính cắt lỗ trước.
+function exitSim(bars, f, pl, L, pol = 'tp1', opt = {}) {
+  const fee = opt.fee ?? FEE.spot, k = opt.k ?? 1, A = pl.atr || 0, e = f.entry;
+  const m = pol === 'tr2' ? 2 : pol === 'tr3' || pol === 'all3' ? 3 : 0, H = opt.H ?? (m ? 60 : 30);
+  const risk = k * Math.abs(e - pl.sl);
+  if (!(risk > 0) || !(e > 0)) return null;
+  const tp1 = pl.targets ? pl.targets[0] : pl.tp, tp2 = pl.targets ? pl.targets[1] : null;
+  let sl = L ? e - risk : e + risk, left = 1, pnl = 0, hit1 = false, best = e;
+  const part = (fr, x) => { pnl += fr * ((L ? x - e : e - x) - fee * (e + x)); left -= fr; };
+  const out = o => ({ r: pnl / risk, out: o });
+  if (f.fb >= 0 && bars[f.fb]) { const b = bars[f.fb]; if (L ? b.l <= sl : b.h >= sl) { part(1, sl); return out('sl'); } }
+  const end = Math.min(bars.length, f.j + H);
+  for (let j = f.j; j < end; j++) {
+    const b = bars[j];
+    if (L ? b.l <= sl : b.h >= sl) { part(left, L ? Math.min(sl, b.o) : Math.max(sl, b.o)); return out(hit1 || (m && sl !== (L ? e - risk : e + risk)) ? 'trail' : 'sl'); }
+    if (pol !== 'all3' && !hit1 && (L ? b.h >= tp1 : b.l <= tp1)) {
+      hit1 = true;
+      if (pol === 'tp1' || (pol === 'half' && !tp2)) { part(left, tp1); return out('tp'); }
+      part(0.5, tp1); sl = e;
+    }
+    if (pol === 'half' && hit1 && (L ? b.h >= tp2 : b.l <= tp2)) { part(left, tp2); return out('tp2'); }
+    if (m) {
+      best = L ? Math.max(best, b.h) : Math.min(best, b.l);
+      if (hit1 || pol === 'all3') { const t = L ? best - m * A : best + m * A; sl = L ? Math.max(sl, t) : Math.min(sl, t); }
+    }
+  }
+  if (bars.length >= f.j + H) { part(left, bars[f.j + H - 1].c); return out('time'); }
+  return null;
+}
+// Giá đi ngược tối đa (MAE) và đi đúng hướng tối đa (MFE) trong lúc giữ lệnh, theo R của kế hoạch (nến khớp lệnh chờ chỉ tính MAE)
+function excursion(bars, f, pl, L, jEnd) {
+  const e = f.entry, d0 = Math.abs(e - pl.sl); if (!(d0 > 0)) return null;
+  let mae = 0, mfe = 0;
+  for (let j = f.fb >= 0 ? f.fb : f.j; j <= Math.min(jEnd, bars.length - 1); j++) {
+    const b = bars[j]; if (!b) continue;
+    mae = Math.max(mae, (L ? e - b.l : b.h - e) / d0);
+    if (j !== f.fb) mfe = Math.max(mfe, (L ? b.h - e : e - b.l) / d0);
+  }
+  return { mae, mfe };
+}
+const qtile = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+// Gộp kết quả các cách thoát trên cùng một bộ lệnh; a1/a2 = trung bình nửa đầu/nửa sau giai đoạn (kiểm tra độ bền)
+function exitStats(all) {
+  const exT = all.filter(x => x.ex), exits = {};
+  if (exT.length) {
+    const ts = exT.map(x => x.t).sort((a, b) => a - b), tm = ts[Math.floor(ts.length / 2)];
+    for (const key of [...Object.keys(EXITS), ...STOP_K.map(v => 'k' + v)]) {
+      const rs = exT.map(x => ({ r: x.ex[key], t: x.t })).filter(x => isFinite(x.r));
+      exits[key] = { ...rStats(rs), a1: rStats(rs.filter(x => x.t < tm)).avgR, a2: rStats(rs.filter(x => x.t >= tm)).avgR };
+    }
+  }
+  const W = all.filter(x => x.out === 'tp' && x.mae != null).map(x => x.mae), Ls = all.filter(x => x.out === 'sl' && x.mfe != null).map(x => x.mfe);
+  const mx = { nW: W.length, mae50: qtile(W, 0.5), mae80: qtile(W, 0.8), mae90: qtile(W, 0.9), nL: Ls.length, mfe50: qtile(Ls, 0.5),
+    l05: Ls.length ? Ls.filter(v => v >= 0.5).length / Ls.length : 0, l1: Ls.length ? Ls.filter(v => v >= 1).length / Ls.length : 0 };
+  return { exits, mx, exN: exT.length };
+}
+// Cách thoát tốt hơn rõ rệt so với thoát hết ở chốt lời 1: hơn ít nhất 0,05R mỗi lệnh và hơn ở cả nửa đầu lẫn nửa sau giai đoạn
+function exitBest(ex, keys = Object.keys(EXITS), minN = 100) {
+  const b = ex && ex.tp1; if (!b || b.n < minN) return null;
+  let best = null;
+  for (const key of keys) { if (key === 'tp1') continue; const x = ex[key]; if (x && x.n >= minN && x.avgR >= b.avgR + 0.05 && x.a1 > b.a1 && x.a2 > b.a2 && (!best || x.avgR > ex[best].avgR)) best = key; }
+  return best;
+}
+// Hệ số ATR cho cắt lỗ trượt: 2 hoặc 3, theo cách nào cho kết quả tốt hơn trong bảng điểm (mặc định 3)
+const trailM = ex => ex && ex.tr2 && ex.tr3 && ex.tr2.n >= 50 && ex.tr2.avgR > ex.tr3.avgR ? 2 : 3;
+// Cắt lỗ trượt kiểu chandelier cho lệnh đang mở: giá tốt nhất từ lúc vào trừ (Long) hoặc cộng (Short) m lần ATR
+function chandelier(bars, since, L, A, m = 3) {
+  const b = (bars || []).filter(x => x.t + HOUR > since); if (!b.length || !(A > 0)) return null;
+  const best = L ? Math.max(...b.map(x => x.h)) : Math.min(...b.map(x => x.l));
+  return { best, stop: L ? best - m * A : best + m * A };
+}
+// Giờ đóng nến tiếp theo (Binance chia nến theo giờ UTC)
+const nextClose = (ms, now = Date.now()) => Math.floor(now / ms) * ms + ms;
+
+const API = { liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;

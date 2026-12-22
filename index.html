@@ -77,8 +77,13 @@
 <section class="view" id="v-ideas">
   <div class="row" style="margin-top:4px"><h1 class="bdh">Bảng tín hiệu Long / Short</h1></div>
   <p class="small mute" style="margin:4px 0 6px" id="bdSum">Đang tải…</p>
+  <p class="livebar small" id="liveBar" hidden></p>
   <p class="btcbar small" id="btcBar" hidden></p>
   <div class="btcbar small" id="dayBar" hidden></div>
+  <details class="card dgbox" id="dgBox" hidden>
+    <summary><b>☀️ Bản tin hôm nay</b><span id="dgHead" class="small mute"></span></summary>
+    <div id="dgOut" style="margin-top:8px"></div>
+  </details>
 
   <details class="card help" id="help">
     <summary>Cách đọc bảng (dành cho người mới)</summary>
@@ -120,6 +125,10 @@
       <li><b class="rgi up" style="margin:0">↗</b> <b class="rgi down" style="margin:0">↘</b> <b class="rgi squeeze" style="margin:0">◆</b> <b class="rgi wild" style="margin:0">⚡</b> cạnh tên mã: <b>chế độ thị trường</b> của coin trên khung 4H: xu hướng tăng, xu hướng giảm, nén chặt (sắp bung mạnh, chưa rõ hướng), biến động mạnh (dễ bị quét cắt lỗ). Không có biểu tượng là đang đi ngang. Lệnh đi ngược xu hướng của chính coin được cảnh báo trong chi tiết, kèm kết quả quá khứ của kiểu lệnh đó.</li>
       <li><b>Dòng tiền chủ động</b> (trong chi tiết và dưới biểu đồ): bao nhiêu % khối lượng là lệnh mua chủ động (người mua chấp nhận giá bán đang treo). <b>CVD</b> là mua chủ động trừ bán chủ động cộng dồn. <b>Phân kỳ CVD</b>: giá lên đỉnh mới mà CVD không lên theo thường là đỉnh yếu, và ngược lại ở đáy.</li>
       <li><b>Các lệnh đang mở chạy cùng nhau</b> (thẻ Danh mục): nếu bạn mở nhiều lệnh cùng hướng trên các coin chạy giống nhau (ví dụ Long cả BTC, ETH, SOL), thực chất là một lệnh lớn. App đếm số lệnh độc lập thực tế và cảnh báo trước khi bạn mở thêm lệnh cùng nhóm.</li>
+      <li><b>Giá từng giây</b> (dòng có chấm xanh nhấp nháy trên bảng): khi app đang mở, giá, % 24 giờ, trạng thái và % “24h tới” của các dòng đang hiện trên màn hình cập nhật mỗi giây từ Binance (ô giá chớp xanh là vừa tăng, đỏ là vừa giảm). Điểm Long/Short và vùng vào chỉ tính lại khi nến 4H đóng (xem đồng hồ đếm ngược), để tín hiệu không nhảy liên tục. Mã trong danh sách theo dõi đang có tín hiệu LONG/SHORT: app báo ngay khi giá vừa vào vùng vào.</li>
+      <li><b>Hồ sơ khối lượng</b> (cột ngang bên phải biểu đồ, và trong chi tiết): mức giá nào được mua bán nhiều nhất trong 20 ngày. <b>POC</b> là mức giá giao dịch nhiều nhất. Vùng giao dịch dày hay làm giá dừng lại: nằm sau điểm vào thì che chắn cho cắt lỗ, nằm trước chốt lời thì giá dễ chững lại ở đó.</li>
+      <li><b>Cắt lỗ trượt theo ATR</b>: sau khi chạm chốt lời 1, dời cắt lỗ theo giá tốt nhất trừ (Long) hoặc cộng (Short) 2 đến 3 lần ATR (mức dao động trung bình của một nến), chỉ dời theo hướng có lợi. Bảng điểm so sánh 5 cách thoát lệnh; nhật ký gợi ý mức dời cắt lỗ cho lệnh thật đang có lãi.</li>
+      <li><b>☀️ Bản tin hôm nay</b> (trên cùng bảng): tóm tắt thị trường, 3 lệnh LONG và 3 lệnh SHORT đáng chú ý nhất, mở khóa token sắp tới và các lệnh của bạn. Có thể nhận qua Telegram mỗi sáng (bật ở thẻ Cảnh báo).</li>
       <li><b>Bảng điểm</b> (ngay dưới phần này): nếu vào mọi tín hiệu trong khoảng 5 tháng qua thì thắng bao nhiêu, lãi hay lỗ sau phí, so với vào lệnh ngẫu nhiên. Xem trước khi tin tín hiệu.</li>
       <li><b>Bấm vào một dòng</b> để xem chi tiết cả hai phía, khối lượng nên vào theo vốn của bạn, tiên đoán 7 và 30 ngày, và mở biểu đồ.</li>
     </ul>
@@ -234,6 +243,9 @@
       <label>Telegram bot token<input id="tgToken" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:AAH…"></label>
       <label>Telegram chat id<input id="tgChat" autocomplete="off" spellcheck="false" placeholder="Ví dụ 123456789"></label>
       <div class="row"><button id="tgFind">Tự tìm chat id</button><button id="tgTest">Gửi thử Telegram</button><span class="small mute">Token chỉ lưu trên máy bạn.</span></div>
+      <label class="row" style="color:var(--ink)"><input type="checkbox" id="alDg" style="width:auto;min-height:0"> Gửi bản tin sáng qua Telegram mỗi ngày</label>
+      <label>Gửi bản tin từ<select id="alDgH"><option value="5">5 giờ sáng</option><option value="6">6 giờ sáng</option><option value="7">7 giờ sáng</option><option value="8">8 giờ sáng</option><option value="9">9 giờ sáng</option><option value="10">10 giờ sáng</option><option value="11">11 giờ trưa</option></select></label>
+      <p class="small mute" style="margin:0">Bản tin gồm xu hướng BTC, 3 lệnh LONG và 3 lệnh SHORT đáng chú ý nhất, mở khóa token sắp tới và các lệnh của bạn. App gửi một lần mỗi ngày, lần đầu app đang mở sau giờ đã chọn và đã quét xong toàn sàn.</p>
       <details class="tghelp"><summary>Cách cài thông báo Telegram (khoảng 3 phút)</summary>
         <ol class="small">
           <li>Mở Telegram, tìm <b>@BotFather</b> (có dấu tích xanh), bấm <b>Start</b> rồi gửi <b>/newbot</b>. Đặt tên tùy ý, sau đó đặt username kết thúc bằng <b>bot</b>, ví dụ <i>oracle_cua_toi_bot</i>.</li>
@@ -274,6 +286,8 @@
       <label>Quét lại mỗi<select id="cfScanEvery"><option value="15">15 phút</option><option value="30">30 phút</option><option value="60">60 phút</option></select></label></div>
       <p class="small mute" style="margin:0">Quét tất cả mã tốn khoảng 3–5 MB dữ liệu mỗi lần. Trên điện thoại dùng 4G, nên chọn 150 mã và 60 phút.</p>
       <label>Tần suất làm mới (giây)<input type="number" id="cfEvery" min="30"></label>
+      <label class="row" style="color:var(--ink)"><input type="checkbox" id="cfLive" style="width:auto;min-height:0"> Giá trực tiếp từng giây khi app đang mở</label>
+      <p class="small mute" style="margin:0">Chỉ theo dõi các mã đang hiện trên màn hình, danh sách theo dõi và lệnh đang mở, tốn khoảng 15–40 MB dữ liệu mỗi giờ app mở. Chuyển sang app khác hoặc tắt màn hình thì tự ngắt.</p>
       <div class="fg"><label>Vốn tài khoản ($)<input type="number" id="cfAcc"></label><label>Rủi ro mỗi lệnh (%)<input type="number" id="cfRisk" step="0.1"></label></div>
       <div class="fg"><label>Lỗ tối đa mỗi ngày (%)<input type="number" id="cfDayLoss" step="0.5" min="0" inputmode="decimal"></label><label>Nghỉ khi thua liền (lệnh)<input type="number" id="cfDayStreak" step="1" min="0" inputmode="numeric"></label></div>
       <p class="small mute" style="margin:0">Chạm một trong hai mức: app khóa giao dịch thử tới hết ngày và nhắc bạn dừng giao dịch thật (lệnh thật tính theo nhật ký). Nhập 0 để tắt.</p>
@@ -328,6 +342,7 @@
   <div class="fg"><label>Cách vào<select id="ppHow"><option value="market">Vào ngay</option><option value="limit">Lệnh chờ</option></select></label><label>Giá vào ($)<input id="ppEntry" type="number" step="any" inputmode="decimal"></label></div>
   <div class="fg"><label>Cắt lỗ ($)<input id="ppSL" type="number" step="any" inputmode="decimal"></label><label>Rủi ro (% số dư)<input id="ppRisk" type="number" step="0.1" min="0.1" max="5" inputmode="decimal"></label></div>
   <div class="fg"><label>Chốt lời 1 ($)<input id="ppTP1" type="number" step="any" inputmode="decimal"></label><label>Chốt lời 2 ($)<input id="ppTP2" type="number" step="any" inputmode="decimal" placeholder="Không bắt buộc"></label></div>
+  <label>Phần còn lại sau chốt lời 1<select id="ppExit"><option value="tp2">Chốt ở chốt lời 2, cắt lỗ dời về giá vào</option><option value="trail">Cắt lỗ trượt theo ATR, để lệnh chạy theo xu hướng</option></select></label>
   <label>Loại tài khoản<select id="ppAcct"><option value="fut">Futures (phí 0,05% mỗi chiều)</option><option value="spot">Spot (phí 0,1% mỗi chiều, chỉ Long)</option></select></label>
   <div id="ppPrev" class="capbox"></div>
   <div class="row"><button type="button" class="ghost" id="ppCancel">Hủy</button><button class="pri" id="ppOk" value="ok">Mở lệnh thử</button></div>
