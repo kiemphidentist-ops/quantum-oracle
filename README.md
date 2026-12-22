@@ -78,6 +78,13 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Bảng điểm tự chấm lại theo luật mới và có dòng “Đã chặn” để theo dõi các tín hiệu bị chặn trên dữ liệu mới. Hướng dẫn giải thích “Trong vùng vào” chỉ nghĩa là giá chưa chạy xa khỏi kế hoạch, không phải lệnh báo vào ngay.
 - Các cách khác đã đo nhưng không cải thiện lãi lỗ sau phí nên không thêm: chờ nến 15 phút hoặc 1 giờ xác nhận, lọc theo BTC, mua bán chủ động, funding, chốt lời 1–2%.
 
+## Tỷ lệ thắng tính tại giá vào thật, chỉ cộng phần lợi thế chắc chắn
+
+- "Thắng" nghĩa là giá chạm chốt lời 1 trước cắt lỗ nếu giữ lệnh tới khi chạm một trong hai mức (bảng điểm theo dõi tối đa 30 ngày). Bản 20 chỉ theo dõi 5 ngày rồi tính lệnh chưa chạm mức nào là thua.
+- Tỷ lệ thắng và mức “cần trên M% mới có lãi” tính tại giá vào dự kiến: giá hiện tại khi đang trong vùng vào, mép gần của vùng khi chờ giá. R:R ghi trên kế hoạch tính từ giữa vùng vào nên thường cao hơn R:R khi vào lệnh thật; hộp chi tiết và nút 🩺 ghi cả hai.
+- Khi mô hình chi tiết chưa dự đoán tốt hơn trên dữ liệu mới, tỷ lệ thắng của từng mã = 1/(1 + R:R tại giá vào) cộng phần lợi thế chắc chắn của các lệnh có tín hiệu cùng hướng (mức thấp của khoảng tin cậy 95%, lấy số thấp hơn giữa toàn bộ lệnh và 60 ngày gần nhất). Chưa đủ 60 lệnh mỗi hướng thì bảng ghi “Tỷ lệ chung ~N% (chưa tính riêng mã này)”, không tô màu, không bật đèn xanh. Đèn xanh vẫn cần R:R của kế hoạch từ 1,5 như trước.
+- Đo trên 60 coin Binance (lệnh 21/8–22/11/2026, kiểm tra từ 11/10): cách tính theo R:R giữa vùng vào và lợi thế trung bình bật 18 đèn xanh (tổng −11,3R), cách này 2 (−2,0R), bản 20 có 8 (−1,7R). Không cách nào giúp chọn lệnh tốt hơn trong giai đoạn đó. Khi thị trường đổi chiều, số thận trọng vẫn có thể cao hơn thực tế (LONG thực tế 35%, app tính 46%); bảng điểm có mục “Tỷ lệ thắng theo R:R” để theo dõi điều này.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

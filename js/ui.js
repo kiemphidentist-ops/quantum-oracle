@@ -1284,9 +1284,9 @@ function digestData(all) {
     : b?.dir === 'down' && nS >= nL * 1.5 ? 'Nghiêng về Short: BTC đang giảm và tín hiệu Short nhiều hơn hẳn.'
     : 'Chưa có hướng rõ ràng: nên vào lệnh nhỏ hoặc đứng ngoài.';
   const okPick = g => g.level >= 2 && !g.plan.wide && !flagBad(g.id) && (g.st[0] === 'in' || g.st[0] === 'wait') && !isIdx(g.id) && (!D.live || (D.tick[g.id]?.qv || 0) >= 1e7) && lightOf(g).c !== 'r';
-  const rank = g => (lightOf(g).c === 'g' ? 1 : 0) + (wp(g)?.ev ?? 0) * 3 + g.level * 0.2 + g.sc / 200 + (isBig(g.id) ? 0.2 : 0);
+  const rank = g => (lightOf(g).c === 'g' ? 1 : 0) + (wp(g)?.model ? wp(g).ev : 0) * 3 + g.level * 0.2 + g.sc / 200 + (isBig(g.id) ? 0.2 : 0);
   const top = L => all.filter(g => g.L === L && okPick(g)).sort((x, y) => rank(y) - rank(x)).slice(0, 3);
-  const pick = g => { const p = g.plan, w = wp(g); return `${LT_ICON[lightOf(g).c]} ${sigLabel(g)} ${g.id} (${g.sc}/100, ${g.st[1].toLowerCase()}): vào ${fmtZ(p.eLo, p.eHi)}, cắt lỗ ${fmtP(p.sl)}, chốt lời ${fmtP(p.targets[0])}${w ? `, khoảng ${Math.round(w.p * 100)}% chạm chốt lời 1 trước cắt lỗ` : ''}.`; };
+  const pick = g => { const p = g.plan, w = wp(g); return `${LT_ICON[lightOf(g).c]} ${sigLabel(g)} ${g.id} (${g.sc}/100, ${g.st[1].toLowerCase()}): vào ${fmtZ(p.eLo, p.eHi)}, cắt lỗ ${fmtP(p.sl)}, chốt lời ${fmtP(p.targets[0])}${w ? w.model ? `, tỷ lệ thắng ~${Math.round(w.p * 100)}% (cần trên ${Math.round(w.be * 100)}% mới có lãi)` : `, tỷ lệ chung ~${Math.round(w.p * 100)}% (chưa tính riêng mã này)` : ''}.`; };
   const TL = top(true), TS = top(false);
   const ul = D.allIds.map(id => [id, unlockInfo(id)?.nx]).filter(([, n]) => n && n.days >= 0 && n.days <= 3 && (n.pct ?? 0) >= 0.5).sort((x, y) => y[1].pct - x[1].pct).slice(0, 5);
   const pl = pLive(), jo = jOpen(), pnl = pl.reduce((s, p) => s + (p.st === 'open' ? Q.paperOpenPnl(p, price(p.id)) : 0), 0);
@@ -1349,34 +1349,59 @@ function digestCheck() {
 /* ---------- Xác suất chạm chốt lời trước cắt lỗ (từ bảng điểm) ---------- */
 function lrSet() { const sc = S.score; return sc && sc.lr && !!sc.sim === !D.live ? sc.lr : null; }
 function btcAl(id, L) { return BTC_T && id !== 'BTC' && BTC_T.dir !== 'flat' ? (L === (BTC_T.dir === 'up') ? 1 : -1) : 0; }
+// Bản 21: model = 'ml' hoặc 'lr' (mô hình chi tiết đạt kiểm tra), 'rr' (theo R:R tại giá vào dự kiến, chỉ cộng phần lợi thế chắc chắn của hướng),
+// false = tỷ lệ chung của mọi lệnh cùng hướng (src 'all': ghi rõ trên bảng, không tô màu, không dùng để bật đèn xanh).
+// Mức cần để có lãi tính tại giá vào dự kiến ef (giá hiện tại khi trong vùng vào, mép gần khi chờ giá); rf = R:R tại giá đó.
 function winP(g) {
   const lr = lrSet(); if (!lr || g.level < 2 || !(g.st[0] === 'in' || g.st[0] === 'wait')) return null;
-  const ml = mlSet(), model = ml ? 'ml' : lr.ok && lr.m && lr.m.mu.length === Q.LR_F.length ? 'lr' : false, sideR = g.L ? lr.long : lr.short;
+  const v21 = S.score.yv === 21, ed = v21 ? S.score.ed : null, ml = v21 ? mlSet() : null;
+  const model = ml ? 'ml' : v21 && lr.ok && lr.m && lr.m.mu.length === Q.LR_F.length ? 'lr' : Q.edgeOk(ed, g.L) ? 'rr' : false, sideR = g.L ? lr.long : lr.short;
   if (!model && !(sideR && sideR.n >= 30)) return null;
   const vg = Q.volFit(g.a.tfs['4h'].c, 500), rg = regOf(g.id), cv = cvdFor(g.id), vq = Q.vpRel(vpFor(g.id), g.plan, g.L);
   const x = Q.lrRow({ sc: g.sc, ad: Math.abs(g.a.scoreL - g.a.score), lv: g.level, L: g.L, rr: g.plan.rr[0], slPct: g.plan.slPct, conf: g.conf, st: g.st[0], al: btcAl(g.id, g.L), vr: vg ? vg.vr : 1, ra: Q.regAlign(rg, g.L), cf: Q.cvdFlow(cv, g.L), cd: Q.cvdDiv(cv, g.L), vs: vq && vq.sup ? 1 : 0, vo: vq && vq.obs != null ? 1 : 0 });
-  const p = model === 'ml' ? Q.calP(ml.cal, Q.gbmPred(ml.m, x)) : model === 'lr' ? Q.calP(lr.cal, Q.lrPred(lr.m, x)) : sideR.rate, fee = g.L && !isFut(g.id) ? Q.FEE.spot : Q.FEE.fut;
-  return { p, model, x, ...Q.evR(p, g.plan.entry, g.plan.sl, g.plan.targets[0], fee) };
+  const tp = g.plan.targets[0], e0 = Q.entryAt(g.plan, g.L, g.st[0], g.price > 0 ? g.price : price(g.id)), r0 = Q.rrAt(g.L, e0, g.plan.sl, tp), ef = r0 > 0 ? e0 : g.plan.entry, rf = r0 > 0 ? r0 : g.plan.rr[0];
+  const p = model === 'ml' ? Q.calP(ml.cal, Q.gbmPred(ml.m, x)) : model === 'lr' ? Q.calP(lr.cal, Q.lrPred(lr.m, x)) : model === 'rr' ? Q.edgePred(g.L ? ed.aL : ed.aS, rf) : sideR.rate, fee = g.L && !isFut(g.id) ? Q.FEE.spot : Q.FEE.fut;
+  return { p, model, src: model || 'all', x, ef, rf, ...Q.evR(p, ef, g.plan.sl, tp, fee) };
 }
 const wp = g => g.w === undefined ? (g.w = winP(g)) : g.w;
 // Nhãn trên bảng Tín hiệu (bản 18): tỷ lệ thắng nếu vào lệnh theo hướng tín hiệu, cạnh mức cần vượt để hòa vốn sau phí
 function pwTag(g) {
   const w = g.w, P = Math.round(w.p * 100), BE = Math.round(w.be * 100), side = g.L ? 'LONG' : 'SHORT';
-  const tt = `Tỷ lệ thắng nếu vào lệnh ${side} theo tín hiệu: khả năng giá chạm chốt lời 1 trước khi chạm cắt lỗ (${w.model ? 'mô hình học từ các lệnh quá khứ' : `tỷ lệ chung của các lệnh ${side} quá khứ`}). Cần thắng trên ${BE}% số lần mới có lãi sau phí.`;
+  const at = w.ef > 0 && w.rf > 0 ? `vào ở ${fmtP(w.ef)} (${g.st && g.st[0] === 'in' ? 'giá hiện tại' : 'mép vùng vào'}) thì R:R ${w.rf.toFixed(1)}` : '';
+  if (!w.model) return `<small class="pw" title="Tỷ lệ chung: khả năng chạm chốt lời 1 trước cắt lỗ của mọi lệnh ${side} có tín hiệu trong quá khứ, chưa tính riêng R:R của mã này nên không dùng để bật đèn xanh. Với kế hoạch của mã này${at ? ', ' + at : ''}, cần thắng trên ${BE}% số lần mới có lãi sau phí."><span class="pwp">Tỷ lệ chung ~${P}%</span> <span class="pwbe">(chưa tính riêng mã này; cần trên ${BE}% mới có lãi)</span></small>`;
+  const how = w.model === 'rr' ? `ước tính thận trọng theo R:R tại giá vào dự kiến, chỉ cộng phần lợi thế chắc chắn của các lệnh ${side} có tín hiệu trước đây` : 'mô hình học từ các lệnh quá khứ';
+  const tt = `Tỷ lệ thắng nếu vào lệnh ${side} theo tín hiệu: khả năng giá chạm chốt lời 1 trước khi chạm cắt lỗ, nếu giữ lệnh tới khi chạm một trong hai mức (${how}). ${at ? `Tính tại giá vào dự kiến: ${at}, cần` : 'Cần'} thắng trên ${BE}% số lần mới có lãi sau phí.`;
   return `<small class="pw ${w.ev > 0.05 ? 'up' : w.ev < -0.05 ? 'dn' : ''}" title="${tt}"><span class="pwp">Tỷ lệ thắng ~${P}%</span> <span class="pwbe">(cần trên ${BE}% mới có lãi)</span></small>`;
+}
+// Vì sao bảng mới có tỷ lệ chung cho hướng L (bản 21)
+function allWhy(L) {
+  const sc = S.score, ed = sc && sc.ed, n = ed ? (L ? ed.nL : ed.nS) : 0;
+  if (!sc || sc.yv !== 21) return 'Bảng điểm hiện có được chấm theo cách cũ (chỉ theo dõi 5 ngày), app sẽ tự chấm lại.';
+  if (n < Q.ED_MIN) return `Mới có ${nVi(n)} lệnh ${L ? 'LONG' : 'SHORT'} có tín hiệu đã có kết quả trong bảng điểm, cần ít nhất ${Q.ED_MIN} lệnh để tính theo R:R.`;
+  return 'Cách tính theo R:R chưa dự đoán tốt hơn tỷ lệ chung trên dữ liệu mới.';
+}
+// Giá vào dự kiến và R:R tại đó; R:R ghi trên kế hoạch tính từ giữa vùng vào nên có thể cao hơn
+function atTxt(g, w) {
+  const a = w.rf.toFixed(1), b = g.plan.rr[0].toFixed(1);
+  return `Nếu vào ở ${g.st[0] === 'in' ? 'giá hiện tại' : 'mép vùng vào'} ${fmtP(w.ef)} thì R:R là ${a}${a !== b ? ` (kế hoạch ghi ${b} vì tính từ giữa vùng vào)` : ''}`;
 }
 function winBox(g) {
   const w = wp(g); if (!w) return '';
-  const lr = lrSet(), P = Math.round(w.p * 100), BE = Math.round(w.be * 100);
-  const v = w.ev > 0.05 ? ['up', 'kỳ vọng dương'] : w.ev < -0.05 ? ['dn', 'kỳ vọng âm'] : ['warn', 'quanh mức hòa vốn'];
-  return `<div class="pwbox"><b>🎯 Tỷ lệ thắng nếu vào lệnh ${g.L ? 'LONG' : 'SHORT'} theo tín hiệu: khoảng ${P}%</b> (thắng nghĩa là giá chạm chốt lời 1 trước khi chạm cắt lỗ). Với R:R ${g.plan.rr[0].toFixed(1)} và phí Binance, cần trên ${BE}% mới có lãi, nên lệnh này <b class="${v[0]}">${v[1]} (${fmtR(w.ev)} mỗi lệnh)</b>.
-    <span class="mute">${w.model ? `Ước tính từ ${nVi(lr.n)} lệnh quá khứ của ${S.score.ids.length} coin bằng ${w.model === 'ml' ? 'mô hình học máy (cây quyết định)' : 'hồi quy logistic'}; mô hình đã được kiểm tra trên giai đoạn mới mà nó chưa thấy.` : `Mô hình chi tiết chưa dự đoán tốt hơn tỷ lệ chung trên dữ liệu mới, nên đây là tỷ lệ của mọi lệnh ${g.L ? 'LONG' : 'SHORT'} trong quá khứ.`} Vẫn là xác suất, không phải chắc chắn.</span></div>`;
+  const lr = lrSet(), P = Math.round(w.p * 100), BE = Math.round(w.be * 100), side = g.L ? 'LONG' : 'SHORT', at = atTxt(g, w);
+  const def = '(thắng nghĩa là giá chạm chốt lời 1 trước khi chạm cắt lỗ, nếu giữ lệnh tới khi chạm một trong hai mức)';
+  if (!w.model) return `<div class="pwbox"><b>🎯 Tỷ lệ chung của các lệnh ${side} có tín hiệu: khoảng ${P}%</b> ${def}. Con số này chưa tính riêng mã này. ${at}; với phí Binance cần trên ${BE}% mới có lãi. App không dùng tỷ lệ chung để bật đèn xanh.
+    <span class="mute">${allWhy(g.L)} Vẫn là xác suất, không phải chắc chắn.</span></div>`;
+  const v = w.ev > 0.05 ? ['up', 'kỳ vọng dương'] : w.ev < -0.05 ? ['dn', 'kỳ vọng âm'] : ['warn', 'quanh mức hòa vốn'], ed = S.score.ed;
+  const how = w.model === 'rr' ? `Ước tính thận trọng: lấy R:R tại giá vào dự kiến (mục tiêu càng xa càng khó chạm trước) rồi chỉ cộng phần lợi thế chắc chắn của ${nVi(g.L ? ed.nL : ed.nS)} lệnh ${side} có tín hiệu trong quá khứ (mức thấp của khoảng tin cậy, xét cả 60 ngày gần nhất), nên con số thường thấp hơn mức trung bình đã đo. Mô hình chi tiết chưa dự đoán tốt hơn trên dữ liệu mới nên app dùng cách đơn giản này.`
+    : `Ước tính từ ${nVi(lr.n)} lệnh quá khứ của ${S.score.ids.length} coin bằng ${w.model === 'ml' ? 'mô hình học máy (cây quyết định)' : 'hồi quy logistic'}; mô hình đã được kiểm tra trên giai đoạn mới mà nó chưa thấy.`;
+  return `<div class="pwbox"><b>🎯 Tỷ lệ thắng nếu vào lệnh ${side} theo tín hiệu: khoảng ${P}%</b> ${def}. ${at}; với phí Binance cần trên ${BE}% mới có lãi, nên lệnh này <b class="${v[0]}">${v[1]} (${fmtR(w.ev)} mỗi lệnh)</b>.
+    <span class="mute">${how} Vẫn là xác suất, không phải chắc chắn.</span></div>`;
 }
 /* ---------- 🩺 Chẩn đoán khả năng thắng cho cả Long và Short (bản 17) ---------- */
 function dxSet() { const sc = S.score; return sc && sc.dx && sc.dx.n && !!sc.sim === !D.live ? sc.dx : null; }
 // Lý do cho phía đang có tín hiệu: dùng đúng mô hình của bảng Tín hiệu (học máy hoặc hồi quy logistic)
 function sigWhy(w) {
-  const lr = lrSet(); if (!w || !w.model || !w.x || !lr || !lr.m || lr.m.mu.length !== Q.LR_F.length) return [];
+  const lr = lrSet(); if (!w || (w.model !== 'ml' && w.model !== 'lr') || !w.x || !lr || !lr.m || lr.m.mu.length !== Q.LR_F.length) return [];
   const ml = mlSet(), pred = w.model === 'ml' && ml ? v => Q.calP(ml.cal, Q.gbmPred(ml.m, v)) : v => Q.calP(lr.cal, Q.lrPred(lr.m, v));
   return Q.pwWhy(pred, w.x, lr.m.mu, Q.LR_K, 0.015);
 }
@@ -1394,33 +1419,34 @@ function dxSide(id, L) {
     if (w) return { ...o, ...w, src: 'sig', avg: lr ? (L ? lr.long : lr.short).rate : null, why: sigWhy(w) };
   }
   if (!S.score || !!S.score.sim !== !D.live) return { ...o, err: 'noscore' };
-  const dx = dxSet(); if (!dx) return { ...o, err: 'old' };
-  const sideR = L ? dx.long : dx.short, model = !!(dx.ok && dx.m && dx.m.mu.length === Q.DX_K.length);
-  if (!model && !(sideR && sideR.n >= 30)) return { ...o, err: 'few' };
+  const dx = dxSet(); if (!dx || S.score.yv !== 21) return { ...o, err: 'old' };
+  const sideR = L ? dx.long : dx.short, model = !!(dx.ok && dx.m && dx.m.mu.length === Q.DX_K.length), edx = S.score.edx, er = !model && Q.edgeOk(edx, L);
+  if (!model && !er && !(sideR && sideR.n >= 30)) return { ...o, err: 'few' };
   const vg = Q.volFit(a.tfs['4h'].c, 500), rg = regOf(id), cv = cvdFor(id), vq = Q.vpRel(vpFor(id), pl, L);
   const x = Q.dxRow({ sc, so, L, rr: pl.rr[0], slPct: pl.slPct, wide: pl.wide, conf: L ? a.stateL === 'confirmed' : a.state === 'collapsed', st: st[0], al: btcAl(id, L), vr: vg ? vg.vr : 1, ra: Q.regAlign(rg, L), cf: Q.cvdFlow(cv, L), cd: Q.cvdDiv(cv, L), vs: vq && vq.sup ? 1 : 0, vo: vq && vq.obs != null ? 1 : 0 });
-  const pred = v => Q.calP(dx.cal, Q.lrPred(dx.m, v)), p = model ? pred(x) : sideR.rate;
-  return { ...o, p, model: model ? 'dx' : false, src: 'dx', x, avg: sideR ? sideR.rate : null, why: model ? Q.pwWhy(pred, x, dx.m.mu, Q.DX_K, 0.015) : [], ...Q.evR(p, pl.entry, pl.sl, pl.targets[0], o.fee) };
+  const e0 = Q.entryAt(pl, L, st[0], price(id)), r0 = Q.rrAt(L, e0, pl.sl, pl.targets[0]), ef = r0 > 0 ? e0 : pl.entry, rf = r0 > 0 ? r0 : pl.rr[0];
+  const pred = v => Q.calP(dx.cal, Q.lrPred(dx.m, v)), p = model ? pred(x) : er ? Q.edgePred(L ? edx.aL : edx.aS, rf) : sideR.rate;
+  return { ...o, p, model: model ? 'dx' : er ? 'rr' : false, src: 'dx', ef, rf, x, avg: sideR ? sideR.rate : null, why: model ? Q.pwWhy(pred, x, dx.m.mu, Q.DX_K, 0.015) : [], ...Q.evR(p, ef, pl.sl, pl.targets[0], o.fee) };
 }
 // Nút ở đầu phần chi tiết mỗi mã, kèm sẵn % của hai phía
 function dxBtn(g) {
-  const q = [true, false].map(L => { const s = dxSide(g.id, L); return s.p != null ? `<b class="${Q.dxVerdict(s.ev).c}">${L ? 'Long' : 'Short'} ${Math.round(s.p * 100)}%</b>` : ''; }).filter(Boolean);
+  const q = [true, false].map(L => { const s = dxSide(g.id, L); return s.p != null ? `<b class="${s.model ? Q.dxVerdict(s.ev).c : ''}">${L ? 'Long' : 'Short'} ${Math.round(s.p * 100)}%${s.model ? '' : ' (tỷ lệ chung)'}</b>` : ''; }).filter(Boolean);
   return `<button type="button" class="dxbtn" data-act="dx">🩺 Chẩn đoán khả năng thắng${q.length ? `<small>${q.join(' · ')}</small>` : ''}</button>`;
 }
-const DX_ERR = { x: 'Giá đã chạm mức cắt lỗ của kế hoạch phía này: không vào.', past: 'Giá đã chạy qua vùng vào của phía này: không đuổi theo, chờ kế hoạch mới.', data: 'Chưa đủ dữ liệu giá để lập kế hoạch cho phía này.', few: 'Chưa đủ lệnh quá khứ để ước tính (cần ít nhất 30 lệnh).', noscore: 'Chưa có số liệu.', old: 'Chưa có số liệu.' };
+const DX_ERR = { x: 'Giá đã chạm mức cắt lỗ của kế hoạch phía này: không vào.', past: 'Giá đã chạy qua vùng vào của phía này: không đuổi theo, chờ kế hoạch mới.', data: 'Chưa đủ dữ liệu giá để lập kế hoạch cho phía này.', few: 'Chưa đủ lệnh quá khứ để ước tính (cần ít nhất 30 lệnh).', noscore: 'Chưa có số liệu.', old: 'Chưa có số liệu theo cách tính mới.' };
 function dxCard(s) {
   const L = s.L, hd = `<div class="dxh"><b class="${L ? 'up' : 'dn'}">${L ? 'LONG' : 'SHORT'}</b><span class="small mute">${s.lv ? sigLabel({ level: s.lv, L }) : 'chưa có tín hiệu'}${s.sc != null ? ` · điểm ${s.sc}` : ''}</span></div>`;
   if (s.p == null) return `<div class="dxs">${hd}<p class="small ${s.err === 'noscore' || s.err === 'old' ? 'mute' : 'warn'}" style="margin:0">${DX_ERR[s.err] || DX_ERR.data}</p></div>`;
-  const P = Math.round(s.p * 100), BE = Math.round(s.be * 100), v = Q.dxVerdict(s.ev), pl = s.pl;
+  const P = Math.round(s.p * 100), BE = Math.round(s.be * 100), v = s.model ? Q.dxVerdict(s.ev) : { c: 'warn', t: 'tỷ lệ chung' }, pl = s.pl, rf = s.rf ?? pl.rr[0], ef = s.ef ?? pl.entry;
   const r$ = (+S.settings.account || 10000) * (+S.settings.risk || 1) / 100, e$ = s.ev * r$;
   const up = s.why.filter(x => x.d > 0).slice(0, 3), dn = s.why.filter(x => x.d < 0).slice(0, 3);
   return `<div class="dxs v-${v.c}">${hd}
-    <div class="dxp"><b class="${v.c}">${P}%</b><span>khả năng thắng</span></div>
+    <div class="dxp"><b class="${v.c}">${P}%</b><span>${s.model ? 'khả năng thắng' : 'tỷ lệ chung'}</span></div>
     <div class="dxbar" role="img" aria-label="Khả năng thắng ${P}%, cần trên ${BE}% mới có lãi"><i class="${v.c}" style="width:${Math.min(100, P)}%"></i><s style="left:${Math.min(100, BE)}%"></s></div>
-    <div class="small">Cần trên <b>${BE}%</b> mới có lãi: <b class="${v.c}">${v.t}</b>, trung bình ${fmtR(s.ev)} mỗi lệnh (khoảng ${e$ >= 0 ? '+' : '−'}${fmtU(Math.abs(e$))} khi mỗi lệnh rủi ro ${fmtU(r$)}).</div>
-    <div class="small mute">Vào ${fmtZ(pl.eLo, pl.eHi)} · cắt lỗ ${fmtP(pl.sl)} · chốt lời 1 ${fmtP(pl.targets[0])} (lãi gấp ${pl.rr[0].toFixed(1)} lần lỗ)${s.st[0] === 'wait' ? ` · ${esc(s.st[1])}` : ''}</div>
+    <div class="small">${s.model ? `Cần trên <b>${BE}%</b> mới có lãi: <b class="${v.c}">${v.t}</b>, trung bình ${fmtR(s.ev)} mỗi lệnh (khoảng ${e$ >= 0 ? '+' : '−'}${fmtU(Math.abs(e$))} khi mỗi lệnh rủi ro ${fmtU(r$)}).` : `Đây là <b>tỷ lệ chung</b> của mọi lệnh ${L ? 'Long' : 'Short'} trong quá khứ, chưa tính riêng R:R ${rf.toFixed(1)} của phía này (với R:R này cần trên <b>${BE}%</b> mới có lãi), nên app chưa kết luận.`}</div>
+    <div class="small mute">Vào ${fmtZ(pl.eLo, pl.eHi)} · cắt lỗ ${fmtP(pl.sl)} · chốt lời 1 ${fmtP(pl.targets[0])} · vào ở ${s.st[0] === 'in' ? 'giá hiện tại' : 'mép vùng'} ${fmtP(ef)} thì lãi gấp ${rf.toFixed(1)} lần lỗ${rf.toFixed(1) !== pl.rr[0].toFixed(1) ? ` (tính từ giữa vùng: ${pl.rr[0].toFixed(1)} lần)` : ''}${s.st[0] === 'wait' ? ` · ${esc(s.st[1])}` : ''}</div>
     ${s.avg != null && s.model ? `<div class="small mute">Trung bình ${s.src === 'sig' ? `các lệnh có tín hiệu ${L ? 'LONG' : 'SHORT'}` : `mọi lệnh ${L ? 'Long' : 'Short'}`} trong quá khứ: ${pct(s.avg)}</div>` : ''}
-    ${up.length || dn.length ? `<ul class="dxw">${up.map(x => `<li class="up">▲ +${Math.round(x.d * 100)}%: ${esc(x.t)}</li>`).join('')}${dn.map(x => `<li class="dn">▼ −${Math.round(-x.d * 100)}%: ${esc(x.t)}</li>`).join('')}</ul>` : s.model ? '' : '<p class="small mute" style="margin:0">Mô hình chi tiết chưa dự đoán tốt hơn tỷ lệ chung, nên đây là tỷ lệ chung của phía này.</p>'}
+    ${up.length || dn.length ? `<ul class="dxw">${up.map(x => `<li class="up">▲ +${Math.round(x.d * 100)}%: ${esc(x.t)}</li>`).join('')}${dn.map(x => `<li class="dn">▼ −${Math.round(-x.d * 100)}%: ${esc(x.t)}</li>`).join('')}</ul>` : s.model === 'rr' ? '<p class="small mute" style="margin:0">Ước tính thận trọng theo R:R tại giá vào dự kiến của phía này (mục tiêu càng xa càng khó chạm trước), chỉ cộng phần lợi thế chắc chắn của các lệnh cùng hướng trước đây, vì mô hình chi tiết chưa dự đoán tốt hơn trên dữ liệu mới.</p>' : s.model ? '' : `<p class="small mute" style="margin:0">${s.src === 'sig' ? allWhy(L) : 'Chưa đủ lệnh quá khứ đã có kết quả để tính theo R:R cho phía này.'}</p>`}
   </div>`;
 }
 function dxHTML(id) {
@@ -1429,17 +1455,18 @@ function dxHTML(id) {
   const SS = [dxSide(id, true), dxSide(id, false)], sc = S.score, ok = SS.filter(s => s.p != null);
   const need = SS.find(s => s.err === 'noscore' || s.err === 'old');
   const ask = !need ? '' : scoreBusy ? `<div class="warnbox">Đang chấm điểm tín hiệu trên dữ liệu quá khứ: <span id="dxProg">${esc(scoreProg)}</span></div>`
-    : `<div class="warnbox">${need.err === 'noscore' ? 'App cần chấm điểm tín hiệu trên dữ liệu quá khứ trước khi chẩn đoán (khoảng 1–2 phút).' : 'Bảng điểm hiện có được chấm trước khi có nút chẩn đoán, nên chưa có số liệu cho phía chưa có tín hiệu. Chấm lại một lần (khoảng 1–2 phút).'}
+    : `<div class="warnbox">${need.err === 'noscore' ? 'App cần chấm điểm tín hiệu trên dữ liệu quá khứ trước khi chẩn đoán (khoảng 1–2 phút).' : 'Bảng điểm hiện có được chấm theo cách tính cũ, nên chưa có số liệu cho phía chưa có tín hiệu. Chấm lại một lần (khoảng 1–2 phút).'}
       <div class="row" style="margin-top:6px"><button type="button" class="sm pri" id="dxRun">Chấm điểm ngay</button></div></div>`;
   // Sự kiện mà con số chưa tính: hủy niêm yết, ngừng hợp đồng, nhãn theo dõi, tin vĩ mô Mỹ sắp ra
   const fl = flagOf(id), dead = !!(fl && fl.del), rw = [...new Set([...riskWarns(id, true), ...riskWarns(id, false)])];
   const warnB = rw.length ? `<div class="warnbox">${rw.map(w => '⚠ ' + esc(w)).join('<br>')}<br><span class="small">Khả năng thắng ở trên chưa tính các sự kiện này.</span></div>` : '';
-  const good = ok.filter(s => s.ev > 0.05).sort((a, b) => b.ev - a.ev), best = dead ? null : good[0];
+  const good = ok.filter(s => s.model && s.ev > 0.05).sort((a, b) => b.ev - a.ev), best = dead ? null : good[0];
   const concl = !ok.length ? '' : dead ? `<div class="warnbox dxc">⛔ Không nên mở lệnh mới với ${esc(id)} vì Binance ${fl.del > Date.now() ? 'sắp hủy' : 'đã hủy'} niêm yết, dù con số ở trên thế nào.</div>` : best
     ? `<div class="okbox dxc">${good.length > 1 ? 'Cả hai phía đều có lợi thế trên số liệu quá khứ, phía' : 'Nếu vào lệnh, phía'} <b>${best.L ? 'LONG' : 'SHORT'}</b> ${good.length > 1 ? 'tốt hơn' : 'có lợi thế'}: khả năng thắng ${pct(best.p)}, cần trên ${pct(best.be)} mới có lãi. Vẫn có thể thua; luôn đặt cắt lỗ ngay khi vào lệnh.</div>`
+    : !ok.some(s => s.model) ? `<div class="warnbox dxc">Bảng điểm chưa đủ dữ liệu để tính riêng cho mã này, nên app chưa kết luận phía nào có lợi thế. Người mới nên đứng ngoài, chờ tín hiệu tốt hơn.</div>`
     : `<div class="warnbox dxc">${ok.length > 1 ? 'Cả hai phía' : `Phía ${ok[0].L ? 'Long' : 'Short'}`} chưa có lợi thế: khả năng thắng chưa vượt rõ mức cần để có lãi. Người mới nên đứng ngoài, chờ tín hiệu tốt hơn.</div>`;
   const ck = best ? ckPlan(id, best.L, best.pl) : null, sd = best ? (best.L ? 'long' : 'short') : '';
-  const lr = lrSet(), dx = dxSet(), src = new Set(ok.map(s => s.src)), notes = ['Thắng nghĩa là giá chạm chốt lời 1 trước khi chạm cắt lỗ, trong khoảng 5 ngày sau khi khớp lệnh. Mức cần để có lãi đã tính phí Binance (Futures 0,05%, Spot 0,1% mỗi chiều).'];
+  const lr = lrSet(), dx = dxSet(), src = new Set(ok.map(s => s.src)), notes = ['Thắng nghĩa là giá chạm chốt lời 1 trước khi chạm cắt lỗ, nếu giữ lệnh tới khi chạm một trong hai mức (app theo dõi tối đa 30 ngày; phần lớn lệnh chạm trong vài ngày). Khả năng thắng và mức cần đều tính tại giá vào dự kiến: giá hiện tại khi đang trong vùng vào, mép vùng khi chờ giá. Mức cần để có lãi đã tính phí Binance (Futures 0,05%, Spot 0,1% mỗi chiều).'];
   if (src.has('sig') && lr) notes.push(`Phía có tín hiệu LONG/SHORT dùng đúng con số trên bảng Tín hiệu, học từ ${nVi(lr.n)} lệnh có tín hiệu trong quá khứ.`);
   if (src.has('dx') && dx) notes.push(`${src.has('sig') ? 'Phía còn lại' : 'Con số'} ước tính từ ${nVi(dx.n)} tình huống quá khứ của ${sc.ids.length} coin, gồm cả lúc chưa có tín hiệu${dx.ok ? '; mô hình đã được kiểm tra trên giai đoạn mới mà nó chưa thấy và hiệu chỉnh để con số khớp với thực tế' : ''}.`);
   if (ok.some(s => s.why && s.why.length)) notes.push('Con số sau ▲ ▼ cho biết điều đó làm khả năng thắng cao hoặc thấp hơn bao nhiêu so với một tình huống trung bình; đây là quan hệ thống kê của giai đoạn đã chấm, có thể đổi khi thị trường đổi.');
@@ -1570,7 +1597,7 @@ function renderIdeas() {
     hi: (x, y) => (ext(y.id, S.bdH)?.upPct || 0) - (ext(x.id, S.bdH)?.upPct || 0),
     lo: (x, y) => (ext(x.id, S.bdH)?.dnPct || 0) - (ext(y.id, S.bdH)?.dnPct || 0),
     cap: (x, y) => capOf(y.id) - capOf(x.id),
-    ev: (x, y) => (wp(y)?.ev ?? -9) - (wp(x)?.ev ?? -9) || y.level - x.level || y.sc - x.sc
+    ev: (x, y) => (wp(y)?.model ? wp(y).ev : -9) - (wp(x)?.model ? wp(x).ev : -9) || y.level - x.level || y.sc - x.sc
   };
   const cmp = by[bdSort] || by.strong, big = {}, lo = {};
   if (S.bdCapFirst && D.live) for (const g of list) big[g.id] = isBig(g.id) ? 1 : 0;
@@ -2112,7 +2139,7 @@ function sigTrack() {
 let scoreBusy = false, scoreProg = '', scoreErrAt = 0;
 function autoScore() {
   if (!D.live || scoreBusy || document.hidden) return;
-  if (S.score && !S.score.sim && Date.now() - S.score.t < 24 * 3600e3 && S.score.dx && S.score.tg) return;   // tg: đã chấm theo bộ lọc xu hướng 4 giờ (bản 20)
+  if (S.score && !S.score.sim && Date.now() - S.score.t < 24 * 3600e3 && S.score.dx && S.score.tg && S.score.yv === 21) return;   // tg: đã chấm theo bộ lọc xu hướng 4 giờ (bản 20); yv 21: thắng = chạm chốt lời 1 trước khi giữ tới lúc chạm (bản 21)
   if (Date.now() - scoreErrAt < 3600e3) return;
   runScore(true);
 }
@@ -2146,13 +2173,19 @@ async function runScore(auto) {
     }), 3);
     if (runs.length < Math.min(5, ids.length)) throw new Error('few');
     const fc = Q.fcCalib(runs.flatMap(r => r.fcs || []));
-    const rows = runs.flatMap(r => r.trades.filter(x => x.f).map(x => ({ t: x.t, f: x.f, y: x.out === 'tp' ? 1 : 0, r: x.r })));
+    // Bản 21: học trên kết quả khi giữ lệnh tới lúc chạm chốt lời 1 hoặc cắt lỗ (theo dõi tối đa 30 ngày), không còn tính lệnh hết 5 ngày là thua
+    const rows = runs.flatMap(r => r.trades.filter(x => x.f && x.yl != null).map(x => ({ t: x.t, f: x.f, y: x.yl, r: x.rl })));
     const lr = Q.lrWalk(rows);
     scoreProg = 'Đang thử mô hình học máy…'; renderScoreHead(); await new Promise(r => setTimeout(r, 30));
     let ml = null; try { ml = Q.mlWalk(rows); } catch {}
     scoreProg = 'Đang học mô hình chẩn đoán…'; renderScoreHead(); await new Promise(r => setTimeout(r, 30));
-    let dx = null; try { dx = Q.lrWalk(runs.flatMap(r => r.base.filter(x => x.f).map(x => ({ t: x.t, f: x.f, y: x.y, r: x.r }))), { li: 4 }); } catch {}
-    S.score = { t: Date.now(), sim: !live, ids: runs.map(r => r.id), res: Q.scorecard(runs), fc, lr, ml, dx, tg: 1 };
+    let dx = null; try { dx = Q.lrWalk(runs.flatMap(r => r.base.filter(x => x.f && x.yl != null).map(x => ({ t: x.t, f: x.f, y: x.yl, r: x.rl }))), { li: 4 }); } catch {}
+    // Tỷ lệ thắng theo R:R tại giá khớp thật, cách tính thận trọng (khi mô hình chi tiết chưa đạt): ed cho lệnh có tín hiệu, edx cho lệnh
+    // vào ngẫu nhiên (phía chưa có tín hiệu). now = nến 4 giờ mới nhất, để biết 60 ngày gần nhất
+    let ed = null, edx = null; const tl = runs.map(r => r.to).filter(Number.isFinite), now = tl.length ? Math.max(...tl) : Date.now();
+    try { ed = Q.edgeWalk(runs.flatMap(r => r.trades.map(x => ({ t: x.t, L: x.L, rr: x.rf, y: x.yl, r: x.rl }))), { now }); } catch {}
+    try { edx = Q.edgeWalk(runs.flatMap(r => r.base.filter(x => x.f).map(x => ({ t: x.t, L: x.L, rr: x.rf, y: x.yl, r: x.rl }))), { now }); } catch {}
+    S.score = { t: Date.now(), sim: !live, ids: runs.map(r => r.id), res: Q.scorecard(runs), fc, lr, ml, dx, ed, edx, tg: 1, yv: 21 };
     save();
   } catch { scoreErrAt = Date.now(); if (!auto) toast('Chưa chấm điểm được (lỗi mạng hoặc Binance giới hạn). Thử lại sau ít phút.'); }
   scoreBusy = false; renderScore(); dxRefresh();
@@ -2186,6 +2219,29 @@ function topFactors(m) {
   const up = e.filter(x => x[1] > 0).slice(0, 3).map(x => x[0]), dn = e.filter(x => x[1] < 0).slice(0, 3).map(x => x[0]);
   return up.length || dn.length ? `<p class="small mute">Theo dữ liệu này, ${up.length ? 'làm tăng khả năng chạm chốt lời: ' + up.join(', ') : ''}${up.length && dn.length ? '; ' : ''}${dn.length ? 'làm giảm: ' + dn.join(', ') : ''}. Đây là quan hệ thống kê của giai đoạn đã chấm, có thể đổi khi thị trường đổi.</p>` : '';
 }
+// Bản 21: tỷ lệ thắng theo R:R tại giá vào thật (cách tính thận trọng), so trên giai đoạn mới mà cách tính chưa thấy
+function edScoreHTML(sc) {
+  const ed = sc.ed; if (!ed || sc.yv !== 21) return '';
+  const h = '<h4 style="margin:12px 0 4px">Tỷ lệ thắng theo R:R: mục tiêu càng xa càng khó chạm trước</h4>';
+  const side = L => {
+    const k = L ? 'L' : 'S', n = ed['n' + k], nm = L ? 'LONG' : 'SHORT', aR = ed['a' + k + 'R'];
+    if (!n) return `${nm} chưa có lệnh`;
+    return `${nm} ${nVi(n)} lệnh: ở R:R 1 đo được ${pct(Q.edgePred(ed['a' + k + '0'], 1))}${aR != null ? `, riêng 60 ngày gần nhất ${pct(Q.edgePred(aR, 1))}` : ''}, app dùng ${pct(Q.edgePred(ed['a' + k], 1))}`;
+  };
+  const intro = `<p class="small" style="margin:0 0 6px">Thắng nghĩa là chạm chốt lời 1 trước cắt lỗ khi giữ lệnh tới lúc chạm (theo dõi tối đa 30 ngày). R:R tính tại giá vào thật: giá hiện tại khi đang trong vùng vào, mép vùng khi chờ giá (R:R ghi trên kế hoạch tính từ giữa vùng nên thường cao hơn). Nếu giá đi ngẫu nhiên, khả năng thắng là 1/(1 + R:R): R:R 1 là 50%, R:R 2 là 33%. Khi mô hình chi tiết chưa đạt, app lấy mức này rồi chỉ cộng phần lợi thế chắc chắn của các lệnh có tín hiệu cùng hướng: mức thấp của khoảng tin cậy 95%, lấy số thấp hơn giữa toàn bộ lệnh và 60 ngày gần nhất, vì lợi thế đổi theo giai đoạn thị trường. ${side(true)}; ${side(false)} (nếu giá đi ngẫu nhiên: 50%). Mỗi hướng cần ít nhất ${Q.ED_MIN} lệnh đã có kết quả, nếu không bảng Tín hiệu ghi “Tỷ lệ chung”.</p>`;
+  if (ed.why) return h + intro + `<p class="small mute" style="margin:0">Chưa đủ lệnh để kiểm tra trên giai đoạn mới (đang có ${nVi(ed.n)} lệnh đã có kết quả).</p>`;
+  const sk = ed.skill, skT = Math.abs(sk * 100).toFixed(1).replace('.', ',') + '%', on = `Trên ${nVi(ed.nTest)} lệnh giai đoạn mới (từ ${fmtDay(ed.testFrom, 1)})`;
+  const v = !ed.nOk ? ['warnbox', `${on}, chưa hướng nào đủ ${Q.ED_MIN} lệnh để app tính theo R:R ở thời điểm đó, nên chưa so được với tỷ lệ chung.`]
+    : sk > 0.005 ? ['okbox', `${on}, cách tính của app có sai số thấp hơn tỷ lệ chung ${skT}.`]
+    : sk >= -0.01 ? ['warnbox', `${on}, sai số của cách tính của app gần bằng tỷ lệ chung (${sk >= 0 ? 'thấp hơn' : 'cao hơn'} ${skT}). App vẫn dùng cách này vì tỷ lệ chung bỏ qua khoảng cách tới chốt lời; so từng nhóm R:R ở bảng dưới.`]
+    : ['warnbox', `${on}, cách tính của app có sai số cao hơn tỷ lệ chung ${skT}, nên bảng Tín hiệu ghi “Tỷ lệ chung”.`];
+  const sd = (ed.sideTab || []).map((x, j) => x.n ? `${j ? 'SHORT' : 'LONG'} ${nVi(x.n)} lệnh: thực tế ${pct(x.rate)}, app tính ${pct(x.pred)}, tỷ lệ chung ${pct(x.base)}` : '').filter(Boolean).join('; ');
+  const rows = ed.rrTab.map((x, j) => `<tr><td>${Q.ED_RR[j][2]}</td><td>${x.n}</td><td>${x.n ? pct(x.rate) : '—'}</td><td>${x.n ? pct(x.pred) : '—'}</td><td>${x.n ? pct(x.base) : '—'}</td></tr>`).join('');
+  return h + intro + `<div class="${v[0]}">${v[1]} Mỗi đợt kiểm tra chỉ học từ những lệnh đã đủ 30 ngày để biết kết quả, như app lúc đó.</div>
+    ${sd ? `<p class="small" style="margin:6px 0">Ở những lệnh app đã tính theo R:R: ${sd}. App tính cao hơn thực tế nghĩa là đang lạc quan quá.</p>` : ''}
+    <div class="scroll"><table class="sctab"><thead><tr><th>R:R tại giá vào</th><th>Số lệnh</th><th>Thực tế chạm chốt lời 1 trước</th><th>App tính (thận trọng)</th><th>Tỷ lệ chung</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="small mute">Học trên lệnh cũ rồi so trên lệnh mới hơn mà cách tính chưa thấy. Lợi thế của từng hướng thay đổi theo giai đoạn thị trường, nên đây là con số quá khứ, không bảo đảm cho tháng tới.</p>`;
+}
 function lrScoreHTML(sc) {
   const lr = sc.lr; if (!lr) return '';
   const h = '<h4 style="margin:12px 0 4px">Xác suất thắng của từng lệnh</h4>';
@@ -2193,8 +2249,8 @@ function lrScoreHTML(sc) {
   const G = lr.groups, lab = ['Nhóm app chấm thấp', 'Nhóm giữa', 'Nhóm app chấm cao'];
   const rows = G.map((g, j) => `<tr><td>${lab[j]} <small class="mute">(${pct(g.pLo)}–${pct(g.pHi)})</small></td><td>${g.n}</td><td>${pct(g.pred)}</td><td>${pct(g.rate)}</td><td class="${cls(g.avgR)}">${fmtR(g.avgR)}</td></tr>`).join('');
   const v = lr.ok ? ['okbox', `Mô hình đang được dùng: ở giai đoạn mới (từ ${fmtDay(lr.testFrom, 1)}), nhóm app chấm cao thực tế chạm chốt lời ${pct(G[2].rate)}, nhóm chấm thấp ${pct(G[0].rate)}. Sai số dự đoán thấp hơn ${Math.max(1, Math.round(lr.skill * 100))}% so với chỉ dùng tỷ lệ chung.`]
-    : ['warnbox', `Mô hình chưa dự đoán tốt hơn tỷ lệ chung ở giai đoạn mới, nên app chỉ hiện tỷ lệ chung: LONG ${pct(lr.long.rate)}, SHORT ${pct(lr.short.rate)} chạm chốt lời 1 trước cắt lỗ.`];
-  return h + `<p class="small" style="margin:0 0 6px">App học từ ${nVi(lr.n)} lệnh quá khứ ở trên xem kiểu lệnh nào hay chạm chốt lời 1 trước cắt lỗ (hồi quy logistic). Học trên lệnh cũ rồi chấm trên ${nVi(lr.nTest)} lệnh mới hơn mà mô hình chưa thấy.</p>
+    : ['warnbox', `Mô hình chưa dự đoán tốt hơn tỷ lệ chung ở giai đoạn mới (tỷ lệ chung: LONG ${pct(lr.long.rate)}, SHORT ${pct(lr.short.rate)} chạm chốt lời 1 trước cắt lỗ), nên ${sc.yv === 21 ? 'bảng Tín hiệu tính tỷ lệ thắng theo R:R tại giá vào của từng mã (xem mục dưới)' : 'app chỉ hiện tỷ lệ chung'}.`];
+  return h + `<p class="small" style="margin:0 0 6px">App học từ ${nVi(lr.n)} lệnh quá khứ ở trên xem kiểu lệnh nào hay chạm chốt lời 1 trước cắt lỗ (hồi quy logistic).${sc.yv === 21 ? ' Thắng tính khi giữ lệnh tới lúc chạm chốt lời 1 hoặc cắt lỗ (theo dõi tối đa 30 ngày; lệnh vào trong 30 ngày gần nhất chưa đủ thời gian nên chưa tính).' : ''} Học trên lệnh cũ rồi chấm trên ${nVi(lr.nTest)} lệnh mới hơn mà mô hình chưa thấy.</p>
     <div class="${v[0]}">${v[1]}</div>
     <div class="scroll"><table class="sctab"><thead><tr><th>Lệnh giai đoạn mới</th><th>Số lệnh</th><th>App dự đoán</th><th>Thực tế chạm chốt lời</th><th>TB mỗi lệnh</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${lr.m ? topFactors(lr.m) : ''}`;
@@ -2218,14 +2274,14 @@ function renderScore() {
     if (R.long.n >= 20 && R.short.n >= 20) cmp.push(`LONG ${fmtR(R.long.avgR)}, SHORT ${fmtR(R.short.avgR)} mỗi lệnh.`);
     if (R.gated && R.gated.n >= 20) cmp.push(`Tín hiệu ngược hoặc chưa rõ xu hướng 4 giờ (app ghi CHỜ) cho ${fmtR(R.gated.avgR)} mỗi lệnh, ${R.gated.avgR < A.avgR ? 'kém hơn' : 'không kém'} các tín hiệu còn giữ.`);
     body = `${sc.sim ? '<div class="simbar" style="margin:0 0 8px;border-radius:10px">Đây là kết quả trên <b>dữ liệu giả lập</b>, không nói gì về thị trường thật. Mở app với giá thật để chấm điểm thật.</div>' : ''}
-      <p class="small" style="margin:0 0 8px">App chạy lại đúng công thức tín hiệu trên nến 4H và 1H từ <b>${fmtDay(R.from, 1)}</b> tới <b>${fmtDay(R.to, 1)}</b> của <b>${R.coins} coin</b> ${sc.sim ? '' : 'vốn hóa lớn nhất'}, giả sử bạn vào <b>mọi</b> tín hiệu LONG/SHORT (chỉ tín hiệu cùng chiều xu hướng 4 giờ, như bảng Tín hiệu) đúng kế hoạch: vào trong vùng vào (hoặc lệnh chờ ở mép vùng, chờ tối đa 1 ngày), thoát hết ở chốt lời 1 hoặc cắt lỗ, giữ tối đa 5 ngày, đã trừ phí Binance.</p>
+      <p class="small" style="margin:0 0 8px">App chạy lại đúng công thức tín hiệu trên nến 4H và 1H từ <b>${fmtDay(R.from, 1)}</b> tới <b>${fmtDay(R.to, 1)}</b> của <b>${R.coins} coin</b> ${sc.sim ? '' : 'vốn hóa lớn nhất'}, giả sử bạn vào <b>mọi</b> tín hiệu LONG/SHORT (chỉ tín hiệu cùng chiều xu hướng 4 giờ, như bảng Tín hiệu) đúng kế hoạch: vào trong vùng vào (hoặc lệnh chờ ở mép vùng, chờ tối đa 1 ngày), thoát hết ở chốt lời 1 hoặc cắt lỗ, giữ tối đa 5 ngày, đã trừ phí Binance.${sc.yv === 21 ? ' Riêng tỷ lệ thắng trên bảng Tín hiệu tính khi giữ lệnh tới lúc chạm chốt lời 1 hoặc cắt lỗ, tại giá vào dự kiến (xem mục “Tỷ lệ thắng theo R:R” bên dưới).' : ''}</p>
       <div class="${v[0]}">${v[1]}${cmp.length ? ' ' + cmp.join(' ') : ''}</div>
       <div class="scroll"><table class="sctab"><thead><tr><th>Nhóm lệnh</th><th>Số lệnh</th><th>Thắng</th><th>TB mỗi lệnh</th></tr></thead><tbody>
         ${line('Tất cả tín hiệu LONG/SHORT', A)}${line('🟢 Chỉ lệnh đèn xanh', G)}${line('Đèn vàng hoặc đỏ', R.notGreen)}${line('LONG', R.long)}${line('SHORT', R.short)}${line('Mức mạnh', R.strong)}${line('Mức thường', R.normal)}${line('Cùng chiều xu hướng BTC', R.aligned)}${line('Ngược chiều xu hướng BTC', R.against)}${line('R:R từ 1.5 trở lên', R.rr15)}${R.gated ? line('Đã chặn: ngược hoặc chưa rõ xu hướng 4 giờ (không tính ở trên)', R.gated) : ''}
         ${line('Vào ngẫu nhiên (để so sánh)', Bs, 1)}${line('Ngẫu nhiên, chỉ Long', R.baseLong, 1)}${line('Ngẫu nhiên, chỉ Short', R.baseShort, 1)}
       </tbody></table></div>
       <p class="small mute"><b>R là gì?</b> 1R là số tiền bạn chấp nhận mất nếu chạm cắt lỗ. ${fmtR(0.1)} mỗi lệnh nghĩa là: nếu mỗi lệnh bạn rủi ro 10 $, trung bình mỗi lệnh lãi 1 $ sau phí. Tỷ lệ thắng dưới 50% vẫn có thể có lãi nếu mỗi lần thắng được nhiều hơn mỗi lần thua.</p>
-      ${regScoreHTML(R, line)}${vpScoreHTML(R, line)}${exitScoreHTML(R)}${macScoreHTML(R, line)}${ckScoreHTML(R, line)}${frScoreHTML(R, line, sc.sim)}${fcScoreHTML(sc)}${lrScoreHTML(sc)}${dxScoreHTML(sc)}${mlScoreHTML(sc)}
+      ${regScoreHTML(R, line)}${vpScoreHTML(R, line)}${exitScoreHTML(R)}${macScoreHTML(R, line)}${ckScoreHTML(R, line)}${frScoreHTML(R, line, sc.sim)}${fcScoreHTML(sc)}${lrScoreHTML(sc)}${edScoreHTML(sc)}${dxScoreHTML(sc)}${mlScoreHTML(sc)}
       <p class="small mute">Cách chấm: ở mỗi mốc 8 giờ, app tính tín hiệu chỉ bằng dữ liệu có tới lúc đó (không nhìn trước tương lai), mỗi coin một lệnh mỗi lúc. Tín hiệu chạy lại không dùng funding, OI và tỷ lệ Long/Short (công thức hiện tại có dùng) nên điểm có thể hơi khác bảng hiện tại. Nếu một nến chạm cả cắt lỗ và chốt lời, app tính là thua. Phí: Spot 0,1%, Futures 0,05% mỗi chiều. “Vào ngẫu nhiên” là chọn Long hoặc Short bằng tung đồng xu ở mọi mốc, cùng cách vào và thoát lệnh. ${R.nofill ? `${R.nofill} lệnh chờ không khớp trong 1 ngày nên không tính.` : ''} Kết quả quá khứ không bảo đảm tương lai.</p>`;
   } else body = `<p class="small" style="margin:0 0 8px">Bảng điểm trả lời câu hỏi: <b>nếu vào mọi tín hiệu LONG/SHORT của app thì thắng bao nhiêu, lãi hay lỗ sau phí, có hơn vào lệnh ngẫu nhiên không?</b> App tải khoảng 5 tháng nến 4H và 1H (và gần 3 năm nến ngày) của 30 coin lớn nhất từ Binance, chạy lại công thức rồi chấm, đồng thời kiểm tra vùng tiên đoán giá có chứa giá thật đúng tỷ lệ không, học xác suất thắng của từng kiểu lệnh, xem tín hiệu hợp với chế độ thị trường nào và cách thoát lệnh nào tốt nhất. Mất khoảng một phút.</p>`;
   const fwd = `<h4 style="margin:12px 0 4px">Sổ theo dõi tín hiệu thật</h4><p class="small" style="margin:0">${fd.length
@@ -2331,7 +2387,7 @@ function checkAlerts() {
         const key = `sig-${id}-${a.verdict}`;
         if (due(key, 8)) {
           const pl = plan4h(a, a.verdict), f = forecasts(id)[0][1], g = signalOf(id), w = g && g.L === L && wp(g);
-          sigs.push({ key, tag: `${L ? 'LONG' : 'SHORT'} ${id}`, msg: `${L ? 'LONG' : 'SHORT'} ${id} (điểm ${sc}${conf ? ', đã xác nhận' : ''}): vào ${fmtZ(pl.eLo, pl.eHi)}, cắt lỗ ${fmtP(pl.sl)}, chốt lời ${pl.targets.slice(0, 2).map(fmtP).join(' / ')}.${pl.wide ? ` ⚠ Biến động rất mạnh, cắt lỗ cách giá vào ${pl.slPct.toFixed(0)}%.` : ''} Tiên đoán 24h ${fmtP(f.median)} (80%: ${fmtP(f.r80[0])}–${fmtP(f.r80[1])}).${w && w.model ? ` Xác suất chạm chốt lời 1 trước cắt lỗ khoảng ${Math.round(w.p * 100)}%.` : ''}` });
+          sigs.push({ key, tag: `${L ? 'LONG' : 'SHORT'} ${id}`, msg: `${L ? 'LONG' : 'SHORT'} ${id} (điểm ${sc}${conf ? ', đã xác nhận' : ''}): vào ${fmtZ(pl.eLo, pl.eHi)}, cắt lỗ ${fmtP(pl.sl)}, chốt lời ${pl.targets.slice(0, 2).map(fmtP).join(' / ')}.${pl.wide ? ` ⚠ Biến động rất mạnh, cắt lỗ cách giá vào ${pl.slPct.toFixed(0)}%.` : ''} Tiên đoán 24h ${fmtP(f.median)} (80%: ${fmtP(f.r80[0])}–${fmtP(f.r80[1])}).${w && w.model ? ` Tỷ lệ thắng ~${Math.round(w.p * 100)}% (chạm chốt lời 1 trước cắt lỗ; cần trên ${Math.round(w.be * 100)}% mới có lãi).` : ''}` });
         }
       }
     }
