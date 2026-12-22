@@ -4,8 +4,13 @@ const Q = window.QO;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const fmtP = p => p == null || !isFinite(p) ? '—' : '$' + (p >= 1000 ? p.toLocaleString('en-US', { maximumFractionDigits: 0 }) : p >= 100 ? p.toLocaleString('en-US', { maximumFractionDigits: 2 }) : p >= 1 ? p.toLocaleString('en-US', { maximumFractionDigits: 4 }) : String(+p.toPrecision(4)));
+// Giá dưới 0.000001 viết đủ số 0 như trên Binance (0.0000004521), không viết kiểu 4.521e-7
+const fmtP = p => p == null || !isFinite(p) ? '—' : '$' + (p >= 1000 ? p.toLocaleString('en-US', { maximumFractionDigits: 0 }) : p >= 100 ? p.toLocaleString('en-US', { maximumFractionDigits: 2 }) : p >= 1 ? p.toLocaleString('en-US', { maximumFractionDigits: 4 }) : p > 0 && p < 1e-6 ? p.toFixed(Math.min(20, Math.ceil(-Math.log10(p)) + 3)).replace(/0+$/, '') : String(+p.toPrecision(4)));
 const fmtZ = (lo, hi) => fmtP(lo) === fmtP(hi) ? 'quanh ' + fmtP(lo) : `${fmtP(lo)} – ${fmtP(hi)}`;
+// Giá trong bảng Tín hiệu: không bao giờ bẻ một con số xuống hai dòng; dòng của coin giá rất nhỏ (số dài) thu mọi con số nhỏ lại như nhau trên máy tính cho vừa cột
+const pB = p => `<span class="pn">${fmtP(p)}</span>`;
+const pzOf = (...ps) => { const n = Math.max(0, ...ps.filter(v => v != null && isFinite(v)).map(v => fmtP(v).length)); return n >= 14 ? ' pz4' : n >= 13 ? ' pz3' : n >= 12 ? ' pz2' : n >= 11 ? ' pz1' : ''; };
+const zB = (lo, hi) => fmtP(lo) === fmtP(hi) ? 'quanh ' + pB(lo) : `${pB(lo)} – ${pB(hi)}`;
 const fmtU = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 2 });
 const fmtPct = v => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + v.toFixed(2) + '%';
 const fmtQ = q => !isFinite(q) ? '—' : q >= 100 ? Math.round(q).toLocaleString('en-US') : q >= 1 ? q.toLocaleString('en-US', { maximumFractionDigits: 2 }) : q.toPrecision(3);
@@ -778,7 +783,7 @@ function livePatch(id) {
   const R = LIVE.rows.get(id); if (!R || !R.el.isConnected) return;
   const g = R.g, p = price(id); if (!(p > 0)) return;
   const st = stOf(g.plan, g.L, p), c24 = ch24(id);
-  if (R.p) R.p.innerHTML = `${fmtP(p)} <b class="${cls(c24)}">${fmtPct(c24)}</b>`;
+  if (R.p) R.p.innerHTML = `${pB(p)} <b class="${cls(c24)}">${fmtPct(c24)}</b>`;
   if (R.st) R.st.className = 'c-st st-' + st[0];
   if (R.stx) R.stx.textContent = st[1];
   if (R.fc) { const fc = (g.f.median / p - 1) * 100; R.fc.className = cls(fc); R.fc.textContent = (fc >= 0 ? '▲' : '▼') + Math.abs(fc).toFixed(1) + '%'; }
@@ -1498,19 +1503,19 @@ function detail(g) {
 function boardRow(g) {
   const pl = g.plan, f = g.f, fc = (f.median / g.price - 1) * 100, c24 = ch24(g.id), qv = D.tick[g.id]?.qv, x = ext(g.id, S.bdH);
   const kind = g.level ? (g.L ? 'long' : 'short') : 'wait', open = expId === g.id, lt = lightOf(g);
-  return `<div class="br is-${kind} ${open ? 'open' : ''}" data-id="${esc(g.id)}" tabindex="0" role="button" aria-expanded="${open}">
+  return `<div class="br is-${kind}${pzOf(g.price, pl.eLo, pl.eHi, pl.sl, pl.targets[0], pl.targets[1], f.median, x && x.pHi, x && x.pLo)} ${open ? 'open' : ''}" data-id="${esc(g.id)}" tabindex="0" role="button" aria-expanded="${open}">
     <span class="c-top"><span class="c-m"><i class="lamp ${lt.c}" title="${esc(lt.label)}"></i><b>${esc(g.id)}</b>${rgIcon(g.id)}${S.watch.includes(g.id) ? '<i class="star" title="Đang theo dõi">★</i>' : ''}${futTag(g.id)}${flagTag(g.id)}${D.live && qv && qv < 2e6 ? '<em class="lowl">Thanh khoản thấp</em>' : ''}</span>
-    <span class="c-p">${fmtP(g.price)} <b class="${cls(c24)}">${fmtPct(c24)}</b></span>
+    <span class="c-p">${pB(g.price)} <b class="${cls(c24)}">${fmtPct(c24)}</b></span>
     <span class="c-cap" data-l="Vốn hóa">${capCell(g.id)}</span>
     <span class="c-s"><b class="pill ${kind} l${g.level}">${sigLabel(g)}</b><span class="sc" title="Điểm tín hiệu từ 0 đến 100, không phải % thắng">${g.sc}<small> điểm</small></span>${g.level ? (g.conf ? '<small class="lean ok">đã xác nhận</small>' : '') : `<small class="lean">phía ${g.L ? 'Long' : 'Short'}</small>`}</span></span>
-    <span class="c-e" data-l="Vào">${fmtZ(pl.eLo, pl.eHi)}</span>
-    <span class="c-sl" data-l="Cắt lỗ">${fmtP(pl.sl)}${pl.wide ? volw(pl) : ''}</span>
-    <span class="c-tp" data-l="Chốt lời">${pl.targets.slice(0, 2).map(fmtP).join(' · ')}</span>
+    <span class="c-e" data-l="Vào">${zB(pl.eLo, pl.eHi)}</span>
+    <span class="c-sl" data-l="Cắt lỗ">${pB(pl.sl)}${pl.wide ? volw(pl) : ''}</span>
+    <span class="c-tp" data-l="Chốt lời">${pl.targets.slice(0, 2).map(pB).join(' · ')}</span>
     <span class="c-rr" data-l="R:R">${pl.rr[0].toFixed(1)}</span>
     <span class="c-st st-${g.st[0]}"><span class="stx">${g.st[1]}</span>${g.level >= 2 && wp(g) ? pwTag(g) : ''}</span>
-    <span class="c-fc" data-l="24h tới">${fmtP(f.median)} <b class="${cls(fc)}">${fc >= 0 ? '▲' : '▼'}${Math.abs(fc).toFixed(1)}%</b></span>
-    <span class="c-hi" data-l="Cao nhất ${S.bdH}T">${x ? `${fmtP(x.pHi)} <b class="up">+${x.upPct.toFixed(0)}%</b>` : '—'}</span>
-    <span class="c-lo" data-l="Thấp nhất ${S.bdH}T">${x ? `${fmtP(x.pLo)} <b class="dn">${x.dnPct.toFixed(0)}%</b>` : '—'}</span>
+    <span class="c-fc" data-l="24h tới">${pB(f.median)} <b class="${cls(fc)}">${fc >= 0 ? '▲' : '▼'}${Math.abs(fc).toFixed(1)}%</b></span>
+    <span class="c-hi" data-l="Cao nhất ${S.bdH}T">${x ? `${pB(x.pHi)} <b class="up">+${x.upPct.toFixed(0)}%</b>` : '—'}</span>
+    <span class="c-lo" data-l="Thấp nhất ${S.bdH}T">${x ? `${pB(x.pLo)} <b class="dn">${x.dnPct.toFixed(0)}%</b>` : '—'}</span>
   </div>${open ? detail(g) : ''}`;
 }
 function infoRow(id) {
@@ -1625,6 +1630,7 @@ const ROADMAP = [
   ['Đã có', 'Lịch sử funding và hợp đồng mở trong bảng điểm: so lệnh vào lúc funding quá cao, hợp đồng mở tăng hay giảm mạnh; đèn chỉ đổi khi bảng điểm cho thấy funding quá cao làm lệnh kém hơn'],
   ['Đã có', 'Nút 🩺 Chẩn đoán khả năng thắng cho cả Long và Short ở mọi mã, cả lúc chưa có tín hiệu: % thắng, mức cần để hòa vốn, kỳ vọng mỗi lệnh và lý do; xác suất được hiệu chỉnh cho khớp kết quả trên dữ liệu mới'],
   ['Đã có', 'Bảng Tín hiệu ghi rõ “Tỷ lệ thắng ~N% (cần trên M% mới có lãi)” cho lệnh theo hướng tín hiệu và “điểm” sau số điểm; thẻ trên điện thoại không còn chữ đè lên giá'],
+  ['Đã có', 'Giá coin rất nhỏ (SHIB, PEPE, BONK…) không còn bị bẻ đôi hay đè sang cột bên cạnh trên máy tính; giá dưới 0.000001 viết đủ số 0 thay vì kiểu 4.5e-7'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {

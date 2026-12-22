@@ -65,6 +65,12 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Điện thoại và màn vừa: dòng đầu của thẻ (tên, giá, nhãn LONG/SHORT, vốn hóa) là một lưới riêng nên các dòng dưới không chiếm chỗ của nó; giá và nhãn không bao giờ bị bóp nhỏ hơn chữ của chúng, % 24 giờ nằm dưới giá, tên mã và các nhãn Futures, Thanh khoản thấp, hủy niêm yết tự xuống dòng khi chật. Kiểm tra tự động từ 320 đến 1440px: không ô nào đè lên ô khác.
 - Máy tính: cột Cắt lỗ rộng hơn cho giá rất nhỏ (SHIB, PEPE, BONK) và giá quá dài tự xuống dòng; bảng ngang dùng từ 1280px (hẹp hơn thì hiện dạng thẻ hai cột) để cột cuối không tràn.
 
+## Giá coin rất nhỏ không còn bị bẻ đôi trên máy tính
+
+- Bảng Tín hiệu trên máy tính: mỗi con số giá luôn nằm trọn trên một dòng. Dòng của coin giá rất nhỏ (SHIB, PEPE, BONK…) thu mọi con số nhỏ lại như nhau cho vừa cột, nên giá cắt lỗ không còn bị bẻ thành hai dòng hay đè sang cột Chốt lời.
+- Giá dưới 0.000001 viết đủ số 0 giống Binance (ví dụ 0.0000004521) thay vì kiểu 4.521e-7.
+- Kiểm tra tự động với giá có 11 đến 14 ký tự ở 13 độ rộng màn hình từ 320 đến 1920px: không số nào bị bẻ đôi, không ô nào đè lên ô khác.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

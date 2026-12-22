@@ -149,7 +149,7 @@ img.shot{max-width:100%;border-radius:10px;border:1px solid var(--line);margin-t
 .br.is-long{border-left-color:var(--up)}.br.is-short{border-left-color:var(--dn)}
 .br.open{border-color:var(--acc);border-radius:12px 12px 0 0}
 .br .c-m b{font-size:16px}
-.c-top{display:contents}
+.c-top{display:contents}.br .pn{white-space:nowrap}
 .br .c-p{font-size:14px}
 .pill{display:inline-block;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap;line-height:1.3;border:1px solid transparent}
 .pill.long{background:#0f3a26;color:#41f0a2}.pill.long.l3{background:var(--up);color:#04130b}
@@ -230,6 +230,7 @@ img.shot{max-width:100%;border-radius:10px;border:1px solid var(--line);margin-t
   .br .c-s{text-align:left}.br .c-rr{text-align:right}
   .sc small{display:none}
   .br .c-e,.br .c-sl,.br .c-tp,.br .c-fc,.br .c-hi,.br .c-lo{overflow-wrap:break-word}
+  .br.pz1 .pn{font-size:13px;letter-spacing:-.1px}.br.pz2 .pn{font-size:12px;letter-spacing:-.2px}.br.pz3 .pn{font-size:11.2px;letter-spacing:-.25px}.br.pz4 .pn{font-size:10.4px;letter-spacing:-.25px}
   .lean{display:inline;margin-left:6px}
 }
 /* ---- Tiên đoán giá rõ hơn ---- */
