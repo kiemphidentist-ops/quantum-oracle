@@ -1408,12 +1408,14 @@ function sigWhy(w) {
   return Q.pwWhy(pred, w.x, lr.m.mu, Q.LR_K, 0.015);
 }
 // Chẩn đoán một phía của một mã: khả năng chạm chốt lời 1 trước cắt lỗ, mức cần để hòa vốn, kỳ vọng mỗi lệnh và lý do.
-// Phía đang có tín hiệu LONG/SHORT dùng đúng con số của bảng Tín hiệu; phía còn lại và lúc chưa có tín hiệu dùng mô hình chẩn đoán.
+// Phía đang có tín hiệu LONG/SHORT dùng đúng con số của bảng Tín hiệu. Phía còn lại và lúc chưa có tín hiệu (bản 21.2): cùng cách tính thận trọng
+// với bảng Tín hiệu, R:R tại giá vào dự kiến và chỉ cộng phần lợi thế chắc chắn, học từ lệnh vào ngẫu nhiên cùng hướng (edx); chưa đủ thì tỷ lệ chung.
+// Không dùng mô hình chẩn đoán (hồi quy logistic) nữa: khi kiểm tra trên dữ liệu thật ngày 22/12/2026 nó báo lệnh Long cao hơn thực tế.
 function dxSide(id, L) {
   const g = signalOf(id); if (!g) return { L, err: 'data' };
   const a = g.a, mine = g.L === L, pl = mine ? g.plan : plan4h(a, L ? 'long' : 'short');
   if (!(pl && pl.entry > 0 && pl.sl > 0 && pl.targets && pl.targets[0] > 0)) return { L, err: 'data' };
-  const st = mine ? g.st : stOf(pl, L, price(id)), sc = L ? a.scoreL : a.score, so = L ? a.score : a.scoreL;
+  const st = mine ? g.st : stOf(pl, L, price(id)), sc = L ? a.scoreL : a.score;
   const o = { id, L, pl, st, sc, lv: mine ? g.level : 0, fee: L && !isFut(id) ? Q.FEE.spot : Q.FEE.fut };
   if (st[0] === 'x' || st[0] === 'past') return { ...o, err: st[0] };
   if (mine && g.level >= 2) {
@@ -1422,13 +1424,16 @@ function dxSide(id, L) {
   }
   if (!S.score || !!S.score.sim !== !D.live) return { ...o, err: 'noscore' };
   const dx = dxSet(); if (!dx || S.score.yv !== 21) return { ...o, err: 'old' };
-  const sideR = L ? dx.long : dx.short, model = !!(S.score.lp && dx.ok && dx.m && dx.m.mu.length === Q.DX_K.length), edx = S.score.edx, er = !model && Q.edgeOk(edx, L);
-  if (!model && !er && !(sideR && sideR.n >= 30)) return { ...o, err: 'few' };
-  const vg = Q.volFit(a.tfs['4h'].c, 500), rg = regOf(id), cv = cvdFor(id), vq = Q.vpRel(vpFor(id), pl, L);
-  const x = Q.dxRow({ sc, so, L, rr: pl.rr[0], slPct: pl.slPct, wide: pl.wide, conf: L ? a.stateL === 'confirmed' : a.state === 'collapsed', st: st[0], al: btcAl(id, L), vr: vg ? vg.vr : 1, ra: Q.regAlign(rg, L), cf: Q.cvdFlow(cv, L), cd: Q.cvdDiv(cv, L), vs: vq && vq.sup ? 1 : 0, vo: vq && vq.obs != null ? 1 : 0 });
+  const sideR = L ? dx.long : dx.short, edx = S.score.edx, er = Q.edgeOk(edx, L);
+  if (!er && !(sideR && sideR.n >= 30)) return { ...o, err: 'few' };
   const e0 = Q.entryAt(pl, L, st[0], price(id)), r0 = Q.rrAt(L, e0, pl.sl, pl.targets[0]), ef = r0 > 0 ? e0 : pl.entry, rf = r0 > 0 ? r0 : pl.rr[0];
-  const pred = v => Q.calP(dx.cal, Q.lrPred(dx.m, v)), p = model ? pred(x) : er ? Q.edgePred(L ? edx.aL : edx.aS, rf) : sideR.rate;
-  return { ...o, p, model: model ? 'dx' : er ? 'rr' : false, src: 'dx', ef, rf, x, avg: sideR ? sideR.rate : null, why: model ? Q.pwWhy(pred, x, dx.m.mu, Q.DX_K, 0.015) : [], ...Q.evR(p, ef, pl.sl, pl.targets[0], o.fee) };
+  const p = er ? Q.edgePred(L ? edx.aL : edx.aS, rf) : sideR.rate;
+  return { ...o, p, model: er ? 'rr' : false, src: 'dx', ef, rf, avg: sideR ? sideR.rate : null, why: [], ...Q.evR(p, ef, pl.sl, pl.targets[0], o.fee) };
+}
+// Vì sao phía chưa có tín hiệu chỉ có tỷ lệ chung (bản 21.2)
+function dxWhy(L) {
+  const ed = S.score && S.score.edx, n = ed ? (L ? ed.nL : ed.nS) || 0 : 0;
+  return n < Q.ED_MIN ? `Mới có ${nVi(n)} lệnh ${L ? 'Long' : 'Short'} vào ngẫu nhiên đã có kết quả trong bảng điểm, cần ít nhất ${Q.ED_MIN} lệnh để tính theo R:R cho phía này.` : 'Cách tính theo R:R chưa dự đoán tốt hơn tỷ lệ chung trên dữ liệu mới.';
 }
 // Nút ở đầu phần chi tiết mỗi mã, kèm sẵn % của hai phía
 function dxBtn(g) {
@@ -1448,7 +1453,7 @@ function dxCard(s) {
     <div class="small">${s.model ? `Cần trên <b>${BE}%</b> mới có lãi: <b class="${v.c}">${v.t}</b>, trung bình ${fmtR(s.ev)} mỗi lệnh (khoảng ${e$ >= 0 ? '+' : '−'}${fmtU(Math.abs(e$))} khi mỗi lệnh rủi ro ${fmtU(r$)}).` : `Đây là <b>tỷ lệ chung</b> của mọi lệnh ${L ? 'Long' : 'Short'} trong quá khứ, chưa tính riêng R:R ${rf.toFixed(1)} của phía này (với R:R này cần trên <b>${BE}%</b> mới có lãi), nên app chưa kết luận.`}</div>
     <div class="small mute">Vào ${fmtZ(pl.eLo, pl.eHi)} · cắt lỗ ${fmtP(pl.sl)} · chốt lời 1 ${fmtP(pl.targets[0])} · vào ở ${s.st[0] === 'in' ? 'giá hiện tại' : 'mép vùng'} ${fmtP(ef)} thì lãi gấp ${rf.toFixed(1)} lần lỗ${rf.toFixed(1) !== pl.rr[0].toFixed(1) ? ` (tính từ giữa vùng: ${pl.rr[0].toFixed(1)} lần)` : ''}${s.st[0] === 'wait' ? ` · ${esc(s.st[1])}` : ''}</div>
     ${s.avg != null && s.model ? `<div class="small mute">Trung bình ${s.src === 'sig' ? `các lệnh có tín hiệu ${L ? 'LONG' : 'SHORT'}` : `mọi lệnh ${L ? 'Long' : 'Short'}`} trong quá khứ: ${pct(s.avg)}</div>` : ''}
-    ${up.length || dn.length ? `<ul class="dxw">${up.map(x => `<li class="up">▲ +${Math.round(x.d * 100)}%: ${esc(x.t)}</li>`).join('')}${dn.map(x => `<li class="dn">▼ −${Math.round(-x.d * 100)}%: ${esc(x.t)}</li>`).join('')}</ul>` : s.model === 'rr' ? '<p class="small mute" style="margin:0">Ước tính thận trọng theo R:R tại giá vào dự kiến của phía này (mục tiêu càng xa càng khó chạm trước), chỉ cộng phần lợi thế chắc chắn của các lệnh cùng hướng trước đây, vì mô hình chi tiết chưa dự đoán tốt hơn trên dữ liệu mới.</p>' : s.model ? '' : `<p class="small mute" style="margin:0">${s.src === 'sig' ? allWhy(L) : 'Chưa đủ lệnh quá khứ đã có kết quả để tính theo R:R cho phía này.'}</p>`}
+    ${up.length || dn.length ? `<ul class="dxw">${up.map(x => `<li class="up">▲ +${Math.round(x.d * 100)}%: ${esc(x.t)}</li>`).join('')}${dn.map(x => `<li class="dn">▼ −${Math.round(-x.d * 100)}%: ${esc(x.t)}</li>`).join('')}</ul>` : s.model === 'rr' ? `<p class="small mute" style="margin:0">${s.src === 'sig' ? 'Ước tính thận trọng theo R:R tại giá vào dự kiến của phía này (mục tiêu càng xa càng khó chạm trước), chỉ cộng phần lợi thế chắc chắn của các lệnh cùng hướng trước đây, vì mô hình chi tiết chưa dự đoán tốt hơn trên dữ liệu mới.' : `Ước tính thận trọng, cùng cách tính với bảng Tín hiệu: R:R tại giá vào dự kiến của phía này (mục tiêu càng xa càng khó chạm trước), chỉ cộng phần lợi thế chắc chắn của các lệnh ${L ? 'Long' : 'Short'} vào ngẫu nhiên trước đây.`}</p>` : s.model ? '' : `<p class="small mute" style="margin:0">${s.src === 'sig' ? allWhy(L) : dxWhy(L)}</p>`}
   </div>`;
 }
 function dxHTML(id) {
@@ -1470,7 +1475,7 @@ function dxHTML(id) {
   const ck = best ? ckPlan(id, best.L, best.pl) : null, sd = best ? (best.L ? 'long' : 'short') : '';
   const lr = lrSet(), dx = dxSet(), src = new Set(ok.map(s => s.src)), notes = ['Thắng nghĩa là giá chạm chốt lời 1 trước khi chạm cắt lỗ, nếu giữ lệnh tới khi chạm một trong hai mức (app theo dõi tối đa 30 ngày; phần lớn lệnh chạm trong vài ngày). Khả năng thắng và mức cần đều tính tại giá vào dự kiến: giá hiện tại khi đang trong vùng vào, mép vùng khi chờ giá. Mức cần để có lãi đã tính phí Binance (Futures 0,05%, Spot 0,1% mỗi chiều).'];
   if (src.has('sig') && lr) notes.push(`Phía có tín hiệu LONG/SHORT dùng đúng con số trên bảng Tín hiệu, học từ ${nVi(lr.n)} lệnh có tín hiệu trong quá khứ.`);
-  if (src.has('dx') && dx) notes.push(`${src.has('sig') ? 'Phía còn lại' : 'Con số'} ước tính từ ${nVi(dx.n)} tình huống quá khứ của ${sc.ids.length} coin, gồm cả lúc chưa có tín hiệu${dx.ok ? '; mô hình đã được kiểm tra trên giai đoạn mới mà nó chưa thấy và hiệu chỉnh để con số khớp với thực tế' : ''}.`);
+  if (src.has('dx') && dx) notes.push(`${src.has('sig') ? 'Phía còn lại chưa có tín hiệu nên' : 'Khi chưa có tín hiệu LONG/SHORT,'} con số học từ ${nVi(dx.n)} lệnh vào ngẫu nhiên trong quá khứ của ${sc.ids.length} coin (mỗi 8 giờ app chọn ngẫu nhiên Long hoặc Short và vào theo kế hoạch của app)${ok.some(s => s.src === 'dx' && s.model === 'rr') ? ', cùng cách tính thận trọng với bảng Tín hiệu' : ''}.`);
   if (ok.some(s => s.why && s.why.length)) notes.push('Con số sau ▲ ▼ cho biết điều đó làm khả năng thắng cao hoặc thấp hơn bao nhiêu so với một tình huống trung bình; đây là quan hệ thống kê của giai đoạn đã chấm, có thể đổi khi thị trường đổi.');
   if (sc && ok.length) notes.push(`Bảng điểm chấm lúc ${fmtT(sc.t)}${D.live ? '' : ', trên giá giả lập'}. Tín hiệu chạy lại không dùng funding, hợp đồng mở và tỷ lệ Long/Short.`);
   return `<div class="dxtop"><b>${esc(id)}</b> ${fmtP(g.price)} · ${sigLabel(g)}${D.live ? '' : ' · <b class="dn">GIÁ GIẢ LẬP</b>'}</div>
@@ -1504,20 +1509,30 @@ $('dxOut').addEventListener('click', e => {
 });
 $('dxOpen').onclick = () => { const q = $('bdQ').value.trim().toUpperCase().replace(/USDT$/, ''); openDx(q && known(q) ? q : expId && known(expId) ? expId : selCoin); };
 $('plDx').onclick = () => openDx(selCoin);
-// Bảng điểm: mô hình chẩn đoán học từ lệnh vào ngẫu nhiên
+// Bảng điểm: nút Chẩn đoán cho phía chưa có tín hiệu. Bản 21.2: cùng cách tính thận trọng với bảng Tín hiệu, học từ lệnh vào ngẫu nhiên (edx);
+// mô hình chẩn đoán (dx) chỉ còn cho tỷ lệ chung của từng hướng, không dùng cho con số nữa
 function dxScoreHTML(sc) {
-  const dx = sc.dx; if (!dx || !dx.n) return '';
-  const h = '<h4 style="margin:12px 0 4px">🩺 Mô hình của nút Chẩn đoán (mọi tình huống, cả lúc chưa có tín hiệu)</h4>';
-  if (dx.why) return h + `<p class="small" style="margin:0">Mới có ${nVi(dx.n)} tình huống quá khứ nên nút Chẩn đoán dùng tỷ lệ chung: Long chạm chốt lời 1 trước cắt lỗ ${pct(dx.long.rate)}, Short ${pct(dx.short.rate)}.</p>`;
-  const G = dx.groups, lab = ['Nhóm app chấm thấp', 'Nhóm giữa', 'Nhóm app chấm cao'];
-  const rows = G.map((g, j) => `<tr><td>${lab[j]} <small class="mute">(${pct(g.pLo)}–${pct(g.pHi)})</small></td><td>${nVi(g.n)}</td><td>${pct(g.pred)}</td><td>${pct(g.rate)}</td><td class="${cls(g.avgR)}">${fmtR(g.avgR)}</td></tr>`).join('');
-  const v = dx.ok && !sc.lp && sc.yv === 21 ? ['warnbox', `Bài kiểm tra của lần chấm này chưa bỏ khoảng 30 ngày ngay trước mỗi mốc, nên app tạm không dùng mô hình này: nút Chẩn đoán dùng cách tính thận trọng theo R:R tại giá vào. App sẽ tự chấm lại khi mở với giá thật.`]
-    : dx.ok ? ['okbox', `Mô hình đang được dùng: ở giai đoạn mới (từ ${fmtDay(dx.testFrom, 1)}), nhóm app chấm cao thực tế chạm chốt lời ${pct(G[2].rate)}, nhóm chấm thấp ${pct(G[0].rate)}.${dx.cal && dx.cal.b < 0.9 ? ' Mô hình hơi tự tin quá mức nên app đã kéo con số về gần tỷ lệ chung cho khớp thực tế.' : ''}`]
-    : ['warnbox', `Mô hình chưa dự đoán tốt hơn tỷ lệ chung ở giai đoạn mới, nên nút Chẩn đoán dùng tỷ lệ chung: Long ${pct(dx.long.rate)}, Short ${pct(dx.short.rate)} chạm chốt lời 1 trước cắt lỗ.`];
-  return h + `<p class="small" style="margin:0 0 6px">Mỗi 8 giờ trong quá khứ, app chọn ngẫu nhiên Long hoặc Short và vào theo kế hoạch của app (${nVi(dx.n)} tình huống), rồi học xem tình huống nào hay chạm chốt lời 1 trước cắt lỗ. Học trên giai đoạn cũ, chấm trên ${nVi(dx.nTest)} tình huống mới hơn mà mô hình chưa thấy.</p>
-    <div class="${v[0]}">${v[1]}</div>
-    <div class="scroll"><table class="sctab"><thead><tr><th>Tình huống giai đoạn mới</th><th>Số lần</th><th>App dự đoán</th><th>Thực tế chạm chốt lời</th><th>TB mỗi lệnh</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="small mute" style="margin:4px 0 0">Chạm chốt lời dễ hơn thường đi kèm chốt lời gần (lãi ít hơn), nên nút Chẩn đoán luôn so khả năng thắng với mức cần để có lãi của từng lệnh.</p>`;
+  const dx = sc.dx, ex = sc.edx; if (!dx || !dx.n) return '';
+  const h = '<h4 style="margin:12px 0 4px">🩺 Nút Chẩn đoán: phía chưa có tín hiệu</h4>';
+  const side = L => {
+    const k = L ? 'L' : 'S', nm = L ? 'LONG' : 'SHORT', n = ex ? ex['n' + k] || 0 : 0, aR = ex ? ex['a' + k + 'R'] : null, gen = pct((L ? dx.long : dx.short).rate);
+    if (!Q.edgeOk(ex, L)) return `${nm}: ${n < Q.ED_MIN ? `mới có ${nVi(n)} lệnh đã có kết quả (cần ${Q.ED_MIN})` : 'cách tính theo R:R chưa tốt hơn tỷ lệ chung'}, nên nút ghi tỷ lệ chung ${gen}`;
+    return `${nm} ${nVi(n)} lệnh: ở R:R 1 đo được ${pct(Q.edgePred(ex['a' + k + '0'], 1))}${aR != null ? `, riêng 60 ngày gần nhất ${pct(Q.edgePred(aR, 1))}` : ''}, app dùng ${pct(Q.edgePred(ex['a' + k], 1))}`;
+  };
+  const intro = `<p class="small" style="margin:0 0 6px">Phía đang có tín hiệu LONG/SHORT dùng đúng con số của bảng Tín hiệu. Phía còn lại học từ lệnh vào ngẫu nhiên: mỗi 8 giờ trong quá khứ, app chọn ngẫu nhiên Long hoặc Short và vào theo kế hoạch của app (${nVi(dx.n)} lệnh đã có kết quả). Từ bản 21.2 nút dùng cùng cách tính thận trọng với bảng Tín hiệu: lấy R:R tại giá vào dự kiến (nếu giá đi ngẫu nhiên, R:R 1 là 50%, R:R 2 là 33%) rồi chỉ cộng phần lợi thế chắc chắn của các lệnh cùng hướng (mức thấp của khoảng tin cậy 95%, lấy số thấp hơn giữa toàn bộ lệnh và 60 ngày gần nhất). ${side(true)}; ${side(false)}.</p>`;
+  const old = '<p class="small mute" style="margin:4px 0 0">Trước bản 21.2, nút dùng một mô hình chi tiết (hồi quy logistic) cho phía này. Khi kiểm tra trên dữ liệu thật, mô hình đó báo lệnh Long cao hơn thực tế, nên app bỏ nó để nút Chẩn đoán và bảng Tín hiệu cùng một cách tính.</p>';
+  if (!ex || ex.why) return h + intro + `<p class="small mute" style="margin:0">Chưa đủ lệnh để kiểm tra cách tính trên giai đoạn mới${ex ? ` (đang có ${nVi(ex.n)} lệnh đã có kết quả)` : ''}.</p>` + old;
+  const sk = ex.skill, skT = Math.abs(sk * 100).toFixed(1).replace('.', ',') + '%', on = `Trên ${nVi(ex.nTest)} lệnh vào ngẫu nhiên ở giai đoạn mới (từ ${fmtDay(ex.testFrom, 1)})`;
+  const v = !ex.nOk ? ['warnbox', `${on}, chưa hướng nào đủ ${Q.ED_MIN} lệnh để tính theo R:R ở thời điểm đó, nên chưa so được với tỷ lệ chung.`]
+    : sk > 0.005 ? ['okbox', `${on}, cách tính của app có sai số thấp hơn tỷ lệ chung ${skT}.`]
+    : sk >= -0.01 ? ['warnbox', `${on}, sai số của cách tính của app gần bằng tỷ lệ chung (${sk >= 0 ? 'thấp hơn' : 'cao hơn'} ${skT}). App vẫn dùng cách này vì tỷ lệ chung bỏ qua khoảng cách tới chốt lời.`]
+    : ['warnbox', `${on}, cách tính của app có sai số cao hơn tỷ lệ chung ${skT}, nên nút ghi tỷ lệ chung.`];
+  const sd = (ex.sideTab || []).map((x, j) => x.n ? `${j ? 'SHORT' : 'LONG'} ${nVi(x.n)} lệnh: thực tế ${pct(x.rate)}, app tính ${pct(x.pred)}, tỷ lệ chung ${pct(x.base)}` : '').filter(Boolean).join('; ');
+  const rows = (ex.rrTab || []).map((x, j) => `<tr><td>${Q.ED_RR[j][2]}</td><td>${x.n}</td><td>${x.n ? pct(x.rate) : '—'}</td><td>${x.n ? pct(x.pred) : '—'}</td><td>${x.n ? pct(x.base) : '—'}</td></tr>`).join('');
+  return h + intro + `<div class="${v[0]}">${v[1]} Mỗi đợt kiểm tra chỉ học từ những lệnh đã đủ 30 ngày để biết kết quả, như app lúc đó.</div>
+    ${sd ? `<p class="small" style="margin:6px 0">Ở những lệnh vào ngẫu nhiên app đã tính theo R:R: ${sd}. App tính cao hơn thực tế nghĩa là đang lạc quan quá.</p>` : ''}
+    <div class="scroll"><table class="sctab"><thead><tr><th>R:R tại giá vào</th><th>Số lệnh</th><th>Thực tế chạm chốt lời 1 trước</th><th>App tính (thận trọng)</th><th>Tỷ lệ chung</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="small mute" style="margin:4px 0 0">Chạm chốt lời dễ hơn thường đi kèm chốt lời gần (lãi ít hơn), nên nút Chẩn đoán luôn so khả năng thắng với mức cần để có lãi của từng lệnh.</p>${old}`;
 }
 
 function detail(g) {
@@ -1666,7 +1681,7 @@ const ROADMAP = [
   ['Đã có', 'Mô hình học máy (60 cây quyết định) chạy ngay trong trình duyệt, chỉ dùng khi bảng điểm cho thấy tốt hơn hồi quy logistic trên dữ liệu mới'],
   ['Đã có', 'Bảng hỏi 5 câu trước khi vào lệnh (xu hướng, tin tức và sự kiện, cắt lỗ và chốt lời, khối lượng, giới hạn lỗ hôm nay) trong máy tính khối lượng, giao dịch thử, chi tiết mã và nhật ký; so lệnh đạt với lệnh không đạt'],
   ['Đã có', 'Lịch sử funding và hợp đồng mở trong bảng điểm: so lệnh vào lúc funding quá cao, hợp đồng mở tăng hay giảm mạnh; đèn chỉ đổi khi bảng điểm cho thấy funding quá cao làm lệnh kém hơn'],
-  ['Đã có', 'Nút 🩺 Chẩn đoán khả năng thắng cho cả Long và Short ở mọi mã, cả lúc chưa có tín hiệu: % thắng, mức cần để hòa vốn, kỳ vọng mỗi lệnh và lý do; xác suất được hiệu chỉnh cho khớp kết quả trên dữ liệu mới'],
+  ['Đã có', 'Nút 🩺 Chẩn đoán khả năng thắng cho cả Long và Short ở mọi mã, cả lúc chưa có tín hiệu: % thắng, mức cần để hòa vốn, kỳ vọng mỗi lệnh; từ bản 21.2 dùng cùng cách tính thận trọng với bảng Tín hiệu, nên cùng một mã thì hai chỗ cùng một con số'],
   ['Đã có', 'Bảng Tín hiệu ghi rõ “Tỷ lệ thắng ~N% (cần trên M% mới có lãi)” cho lệnh theo hướng tín hiệu và “điểm” sau số điểm; thẻ trên điện thoại không còn chữ đè lên giá'],
   ['Đã có', 'Giá coin rất nhỏ (SHIB, PEPE, BONK…) không còn bị bẻ đôi hay đè sang cột bên cạnh trên máy tính; giá dưới 0.000001 viết đủ số 0 thay vì kiểu 4.5e-7'],
   ['Đã có', 'Chỉ gắn Nghiêng/LONG/SHORT khi cùng chiều xu hướng 4 giờ của coin (đo 9 tháng trên 60 coin: lệnh ngược xu hướng thua sau phí); ngược xu hướng thì ghi CHỜ kèm lý do. Đèn xanh không bật khi tỷ lệ thắng thấp hơn mức cần để có lãi'],
