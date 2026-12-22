@@ -71,6 +71,13 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Giá dưới 0.000001 viết đủ số 0 giống Binance (ví dụ 0.0000004521) thay vì kiểu 4.521e-7.
 - Kiểm tra tự động với giá có 11 đến 14 ký tự ở 13 độ rộng màn hình từ 320 đến 1920px: không số nào bị bẻ đôi, không ô nào đè lên ô khác.
 
+## Chỉ gắn tín hiệu khi cùng xu hướng 4 giờ
+
+- Đo trên 60 coin Binance (tháng 3 đến tháng 12/2026): tín hiệu đi ngược xu hướng 4 giờ của coin thua sau phí ở cả hai nửa giai đoạn, nên từ bản 20 app chỉ gắn Nghiêng, LONG, SHORT khi Long gặp xu hướng tăng (giá và EMA50 cùng trên EMA200 khung 4 giờ) hoặc Short gặp xu hướng giảm (cùng dưới).
+- Tín hiệu ngược hoặc chưa rõ xu hướng hiện CHỜ kèm dòng nhỏ “Long ngược xu hướng” hay “Short chưa rõ xu hướng”; chạm vào để xem lý do. Đèn xanh chỉ bật khi tỷ lệ thắng của bảng cao hơn mức cần để có lãi.
+- Bảng điểm tự chấm lại theo luật mới và có dòng “Đã chặn” để theo dõi các tín hiệu bị chặn trên dữ liệu mới. Hướng dẫn giải thích “Trong vùng vào” chỉ nghĩa là giá chưa chạy xa khỏi kế hoạch, không phải lệnh báo vào ngay.
+- Các cách khác đã đo nhưng không cải thiện lãi lỗ sau phí nên không thêm: chờ nến 15 phút hoặc 1 giờ xác nhận, lọc theo BTC, mua bán chủ động, funding, chốt lời 1–2%.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

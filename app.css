@@ -157,7 +157,7 @@ img.shot{max-width:100%;border-radius:10px;border:1px solid var(--line);margin-t
 .pill.l1{background:none;border-color:currentColor;font-weight:600}
 .pill.wait{background:#1c2633;color:var(--mute)}
 .sc{font-weight:700;margin-left:6px;white-space:nowrap}.sc small{font-size:11px;font-weight:500;color:var(--mute)}
-.lean{display:block;color:var(--mute);font-size:11.5px}.lean.ok{color:var(--up)}
+.lean{display:block;color:var(--mute);font-size:11.5px}.lean.ok{color:var(--up)}.lean.gate{color:var(--warn)}
 .br .c-s{text-align:right}
 .c-st{font-size:13px}.st-in{color:var(--warn);font-weight:650}.st-wait,.st-past{color:var(--mute)}.st-x{color:var(--dn)}
 .br .c-sl{color:var(--dn)}.br .c-tp{color:var(--up)}
