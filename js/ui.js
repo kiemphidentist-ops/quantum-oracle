@@ -1354,8 +1354,10 @@ function btcAl(id, L) { return BTC_T && id !== 'BTC' && BTC_T.dir !== 'flat' ? (
 // Mức cần để có lãi tính tại giá vào dự kiến ef (giá hiện tại khi trong vùng vào, mép gần khi chờ giá); rf = R:R tại giá đó.
 function winP(g) {
   const lr = lrSet(); if (!lr || g.level < 2 || !(g.st[0] === 'in' || g.st[0] === 'wait')) return null;
-  const v21 = S.score.yv === 21, ed = v21 ? S.score.ed : null, ml = v21 ? mlSet() : null;
-  const model = ml ? 'ml' : v21 && lr.ok && lr.m && lr.m.mu.length === Q.LR_F.length ? 'lr' : Q.edgeOk(ed, g.L) ? 'rr' : false, sideR = g.L ? lr.long : lr.short;
+  // Bản 21.1: lp = mô hình chi tiết đã qua bài kiểm tra có bỏ 30 ngày trước mỗi mốc (kết quả lệnh cần tới 30 ngày mới biết,
+  // nếu không bỏ thì lúc kiểm tra mô hình đã thấy trước một phần kết quả). Chưa có lp thì không dùng mô hình chi tiết.
+  const v21 = S.score.yv === 21, ed = v21 ? S.score.ed : null, lp = v21 && !!S.score.lp, ml = lp ? mlSet() : null;
+  const model = ml ? 'ml' : lp && lr.ok && lr.m && lr.m.mu.length === Q.LR_F.length ? 'lr' : Q.edgeOk(ed, g.L) ? 'rr' : false, sideR = g.L ? lr.long : lr.short;
   if (!model && !(sideR && sideR.n >= 30)) return null;
   const vg = Q.volFit(g.a.tfs['4h'].c, 500), rg = regOf(g.id), cv = cvdFor(g.id), vq = Q.vpRel(vpFor(g.id), g.plan, g.L);
   const x = Q.lrRow({ sc: g.sc, ad: Math.abs(g.a.scoreL - g.a.score), lv: g.level, L: g.L, rr: g.plan.rr[0], slPct: g.plan.slPct, conf: g.conf, st: g.st[0], al: btcAl(g.id, g.L), vr: vg ? vg.vr : 1, ra: Q.regAlign(rg, g.L), cf: Q.cvdFlow(cv, g.L), cd: Q.cvdDiv(cv, g.L), vs: vq && vq.sup ? 1 : 0, vo: vq && vq.obs != null ? 1 : 0 });
@@ -2248,7 +2250,8 @@ function lrScoreHTML(sc) {
   if (lr.why) return h + `<p class="small" style="margin:0">Mới có ${lr.n} lệnh quá khứ (cần khoảng 120 trở lên) nên app chưa học được mô hình xác suất. Tỷ lệ chung: LONG chạm chốt lời 1 trước cắt lỗ ${pct(lr.long.rate)} (${lr.long.n} lệnh), SHORT ${pct(lr.short.rate)} (${lr.short.n} lệnh).</p>`;
   const G = lr.groups, lab = ['Nhóm app chấm thấp', 'Nhóm giữa', 'Nhóm app chấm cao'];
   const rows = G.map((g, j) => `<tr><td>${lab[j]} <small class="mute">(${pct(g.pLo)}–${pct(g.pHi)})</small></td><td>${g.n}</td><td>${pct(g.pred)}</td><td>${pct(g.rate)}</td><td class="${cls(g.avgR)}">${fmtR(g.avgR)}</td></tr>`).join('');
-  const v = lr.ok ? ['okbox', `Mô hình đang được dùng: ở giai đoạn mới (từ ${fmtDay(lr.testFrom, 1)}), nhóm app chấm cao thực tế chạm chốt lời ${pct(G[2].rate)}, nhóm chấm thấp ${pct(G[0].rate)}. Sai số dự đoán thấp hơn ${Math.max(1, Math.round(lr.skill * 100))}% so với chỉ dùng tỷ lệ chung.`]
+  const v = lr.ok && !sc.lp && sc.yv === 21 ? ['warnbox', `Bài kiểm tra của lần chấm này chưa bỏ khoảng 30 ngày ngay trước mỗi mốc, nên mô hình có thể đã thấy trước một phần kết quả. App tạm không dùng mô hình này: bảng Tín hiệu tính tỷ lệ thắng theo R:R tại giá vào của từng mã (xem mục dưới).`]
+    : lr.ok ? ['okbox', `Mô hình đang được dùng: ở giai đoạn mới (từ ${fmtDay(lr.testFrom, 1)}), nhóm app chấm cao thực tế chạm chốt lời ${pct(G[2].rate)}, nhóm chấm thấp ${pct(G[0].rate)}. Sai số dự đoán thấp hơn ${Math.max(1, Math.round(lr.skill * 100))}% so với chỉ dùng tỷ lệ chung.`]
     : ['warnbox', `Mô hình chưa dự đoán tốt hơn tỷ lệ chung ở giai đoạn mới (tỷ lệ chung: LONG ${pct(lr.long.rate)}, SHORT ${pct(lr.short.rate)} chạm chốt lời 1 trước cắt lỗ), nên ${sc.yv === 21 ? 'bảng Tín hiệu tính tỷ lệ thắng theo R:R tại giá vào của từng mã (xem mục dưới)' : 'app chỉ hiện tỷ lệ chung'}.`];
   return h + `<p class="small" style="margin:0 0 6px">App học từ ${nVi(lr.n)} lệnh quá khứ ở trên xem kiểu lệnh nào hay chạm chốt lời 1 trước cắt lỗ (hồi quy logistic).${sc.yv === 21 ? ' Thắng tính khi giữ lệnh tới lúc chạm chốt lời 1 hoặc cắt lỗ (theo dõi tối đa 30 ngày; lệnh vào trong 30 ngày gần nhất chưa đủ thời gian nên chưa tính).' : ''} Học trên lệnh cũ rồi chấm trên ${nVi(lr.nTest)} lệnh mới hơn mà mô hình chưa thấy.</p>
     <div class="${v[0]}">${v[1]}</div>
