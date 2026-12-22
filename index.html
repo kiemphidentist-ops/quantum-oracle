@@ -80,6 +80,7 @@
   <p class="livebar small" id="liveBar" hidden></p>
   <p class="btcbar small" id="btcBar" hidden></p>
   <div class="btcbar small" id="dayBar" hidden></div>
+  <div class="btcbar small macbar" id="macBar" hidden></div>
   <details class="card dgbox" id="dgBox" hidden>
     <summary><b>☀️ Bản tin hôm nay</b><span id="dgHead" class="small mute"></span></summary>
     <div id="dgOut" style="margin-top:8px"></div>
@@ -129,6 +130,10 @@
       <li><b>Hồ sơ khối lượng</b> (cột ngang bên phải biểu đồ, và trong chi tiết): mức giá nào được mua bán nhiều nhất trong 20 ngày. <b>POC</b> là mức giá giao dịch nhiều nhất. Vùng giao dịch dày hay làm giá dừng lại: nằm sau điểm vào thì che chắn cho cắt lỗ, nằm trước chốt lời thì giá dễ chững lại ở đó.</li>
       <li><b>Cắt lỗ trượt theo ATR</b>: sau khi chạm chốt lời 1, dời cắt lỗ theo giá tốt nhất trừ (Long) hoặc cộng (Short) 2 đến 3 lần ATR (mức dao động trung bình của một nến), chỉ dời theo hướng có lợi. Bảng điểm so sánh 5 cách thoát lệnh; nhật ký gợi ý mức dời cắt lỗ cho lệnh thật đang có lãi.</li>
       <li><b>☀️ Bản tin hôm nay</b> (trên cùng bảng): tóm tắt thị trường, 3 lệnh LONG và 3 lệnh SHORT đáng chú ý nhất, mở khóa token sắp tới và các lệnh của bạn. Có thể nhận qua Telegram mỗi sáng (bật ở thẻ Cảnh báo).</li>
+      <li><b class="flg del" style="margin:0">⛔ Hủy niêm yết 22/12</b> <b class="flg mon" style="margin:0">⚠ Bị theo dõi</b> cạnh tên mã: Binance đã thông báo sẽ hủy niêm yết mã này, hoặc đang gắn nhãn theo dõi (Monitoring, có thể bị hủy sau các đợt rà soát). App lấy thẳng từ binance.com: mã sắp hủy niêm yết luôn đèn đỏ, mã bị theo dõi không bao giờ đèn xanh. Nếu bạn đang theo dõi hoặc có lệnh với mã đó, app báo ngay.</li>
+      <li><b>📅 Tin vĩ mô Mỹ</b> (dòng trên bảng, hiện trước tin 2 ngày): giờ Fed công bố lãi suất (FOMC), lạm phát (CPI) và báo cáo việc làm (NFP), theo giờ trên máy bạn. Quanh giờ tin giá crypto hay giật mạnh cả hai chiều. Bảng điểm cho biết lệnh mở sát giờ tin có kém hơn ngày thường không; nếu kém hơn, app không bật đèn xanh trong 24 giờ trước tin.</li>
+      <li><b>Thanh lý</b> (dòng giá từng giây và chi tiết mỗi coin): số tiền vị thế Long hoặc Short bị Binance Futures đóng bắt buộc vì hết ký quỹ, trong 1 giờ và 24 giờ qua (app ghi khi đang mở). <b>Vùng thanh lý ước tính</b> (cột màu cam bên trái biểu đồ) là nơi nhiều người dùng đòn bẩy sẽ bị thanh lý nếu giá chạm tới; giá hay bị hút về đó rồi đảo chiều. Đây là ước tính từ hợp đồng mở, không phải số liệu chính xác.</li>
+      <li><b>Học máy</b>: app thử thêm một mô hình gồm 60 cây quyết định để tính xác suất chạm chốt lời, và chỉ dùng khi bảng điểm cho thấy nó dự đoán tốt hơn cách cũ trên dữ liệu mới mà nó chưa từng thấy. Xem kết quả ở cuối Bảng điểm.</li>
       <li><b>Bảng điểm</b> (ngay dưới phần này): nếu vào mọi tín hiệu trong khoảng 5 tháng qua thì thắng bao nhiêu, lãi hay lỗ sau phí, so với vào lệnh ngẫu nhiên. Xem trước khi tin tín hiệu.</li>
       <li><b>Bấm vào một dòng</b> để xem chi tiết cả hai phía, khối lượng nên vào theo vốn của bạn, tiên đoán 7 và 30 ngày, và mở biểu đồ.</li>
     </ul>
@@ -288,6 +293,8 @@
       <label>Tần suất làm mới (giây)<input type="number" id="cfEvery" min="30"></label>
       <label class="row" style="color:var(--ink)"><input type="checkbox" id="cfLive" style="width:auto;min-height:0"> Giá trực tiếp từng giây khi app đang mở</label>
       <p class="small mute" style="margin:0">Chỉ theo dõi các mã đang hiện trên màn hình, danh sách theo dõi và lệnh đang mở, tốn khoảng 15–40 MB dữ liệu mỗi giờ app mở. Chuyển sang app khác hoặc tắt màn hình thì tự ngắt.</p>
+      <label class="row" style="color:var(--ink)"><input type="checkbox" id="cfLiq" style="width:auto;min-height:0"> Ghi thanh lý toàn sàn Binance Futures khi app đang mở</label>
+      <p class="small mute" style="margin:0">Dùng chung kết nối giá từng giây, thêm khoảng 1–3 MB mỗi giờ. Số liệu thanh lý lưu trên máy bạn 24 giờ.</p>
       <div class="fg"><label>Vốn tài khoản ($)<input type="number" id="cfAcc"></label><label>Rủi ro mỗi lệnh (%)<input type="number" id="cfRisk" step="0.1"></label></div>
       <div class="fg"><label>Lỗ tối đa mỗi ngày (%)<input type="number" id="cfDayLoss" step="0.5" min="0" inputmode="decimal"></label><label>Nghỉ khi thua liền (lệnh)<input type="number" id="cfDayStreak" step="1" min="0" inputmode="numeric"></label></div>
       <p class="small mute" style="margin:0">Chạm một trong hai mức: app khóa giao dịch thử tới hết ngày và nhắc bạn dừng giao dịch thật (lệnh thật tính theo nhật ký). Nhập 0 để tắt.</p>

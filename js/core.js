@@ -110,13 +110,13 @@ function simDerivs(coin, candles) {
 // Toàn bộ mã USDT trên Binance: mọi cặp Spot, cộng các hợp đồng vĩnh cửu chỉ có trên Futures USDⓈ-M
 const FAPI = 'https://fapi.binance.com';
 const FUT_ALIAS = { LUNA2: 'LUNA', RAYSOL: 'RAY', DODOX: 'DODO' };   // tên trên Futures khác tên trên Spot
-let futInfo = { t: 0, coins: null, idx: new Set(), tradfi: {}, pending: new Set() };
+let futInfo = { t: 0, coins: null, idx: new Set(), tradfi: {}, pending: new Set(), delist: {} };
 // Hợp đồng vĩnh cửu USDT đang giao dịch: coin và chỉ số (BTCDOM, ALL). Cổ phiếu, hàng hóa, ngoại tệ (TradFi) bị loại
 // nhưng được ghi lại để giải thích khi tìm kiếm. Lưu 6 giờ.
 async function futCoins() {
   if (futInfo.coins && Date.now() - futInfo.t < 6 * 3600e3) return futInfo.coins;
   const ex = await getJSON(`${FAPI}/fapi/v1/exchangeInfo`, 20000);
-  const coins = new Set(), idx = new Set(), tradfi = {}, pending = new Set();
+  const coins = new Set(), idx = new Set(), tradfi = {}, pending = new Set(), delist = {};
   for (const x of ex.symbols) {
     const ut = x.underlyingType || 'COIN';
     if (/EQUITY|PREMARKET/.test(ut)) tradfi[x.baseAsset] = 'stock';
@@ -125,10 +125,11 @@ async function futCoins() {
     const id = x.symbol.slice(0, -4);
     if (x.status === 'PENDING_TRADING') { pending.add(id); continue; }
     if (x.status !== 'TRADING') continue;
+    if (+x.deliveryDate > 0 && +x.deliveryDate < 4e12) delist[id] = +x.deliveryDate;   // hợp đồng thường có ngày giao năm 2100
     if (ut === 'COIN') coins.add(x.symbol);
     else if (ut === 'INDEX') { coins.add(x.symbol); idx.add(id); }
   }
-  futInfo = { t: Date.now(), coins, idx, tradfi, pending };
+  futInfo = { t: Date.now(), coins, idx, tradfi, pending, delist };
   return coins;
 }
 const tickRow = (t, fut) => ({ id: t.symbol.slice(0, -4), sym: t.symbol, price: +t.lastPrice, ch24: +t.priceChangePercent, qv: +t.quoteVolume, fut });
@@ -311,12 +312,21 @@ function btcTrend(d1) {
 // Đèn: g = có thể cân nhắc, y = chờ thêm, r = nên tránh; why = lý do dễ hiểu (rủi ro trước, điểm tốt sau)
 function light(o) {
   const dir = o.L ? 'LONG' : 'SHORT', bad = [], miss = [], good = [];
+  // o.flag = { del: ngày hủy niêm yết Spot, delF: ngày ngừng hợp đồng Futures, mon: bị Binance gắn nhãn theo dõi }
+  // o.news = tin vĩ mô sắp ra, chỉ truyền vào khi bảng điểm cho thấy lệnh mở sát giờ tin kém hơn ngày thường
+  const fl = o.flag || {}, now = o.now || Date.now(), dd = t => { const d = new Date(t); return d.getDate() + '/' + (d.getMonth() + 1); };
+  const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' ngày ' + dd(t); };
+  if (fl.del) bad.push(`Binance ${fl.del > now ? 'sắp hủy niêm yết' : 'đã hủy niêm yết'} mã này (ngày ${dd(fl.del)}), giá thường giảm mạnh và khó bán`);
+  if (fl.delF && (o.fut || !o.L)) bad.push(`hợp đồng Futures của mã này ngừng giao dịch ngày ${dd(fl.delF)}`);
   if (o.wide) bad.push(`điểm cắt lỗ xa ${Math.round(o.slPct)}% vì giá biến động quá mạnh`);
   if (o.live && o.qv != null && o.qv < 2e6) bad.push('thanh khoản thấp (dưới 2 triệu $ mỗi ngày), dễ bị giật giá');
   if (o.unlock && o.L && o.unlock.days <= 7 && o.unlock.pct >= 1)
     bad.push(`sắp mở khóa ${o.unlock.pct.toFixed(1)}% lượng đang lưu hành trong ${o.unlock.days < 1 ? 'chưa tới 1 ngày' : Math.ceil(o.unlock.days) + ' ngày'}, dễ bị bán ra`);
   const against = o.btc && o.id !== 'BTC' && ((o.L && o.btc.dir === 'down') || (!o.L && o.btc.dir === 'up'));
   if (bad.length) return { c: 'r', label: 'Nên tránh', why: bad };
+  if (fl.mon) miss.push('Binance đang gắn nhãn theo dõi (Monitoring), mã có thể bị hủy niêm yết');
+  if (fl.delF) miss.push(`hợp đồng Futures của mã này ngừng giao dịch ngày ${dd(fl.delF)}`);
+  if (o.news && o.level >= 1) miss.push(`sắp có tin ${o.news.short} của Mỹ (${hm(o.news.t)}), bảng điểm cho thấy lệnh mở sát giờ tin kém hơn ngày thường`);
   if (o.level < 2) miss.push(o.level ? `tín hiệu mới chỉ nghiêng ${o.L ? 'Long' : 'Short'} (${o.sc}/100)` : 'chưa có hướng rõ ràng');
   else good.push(`tín hiệu ${dir} ${o.sc}/100${o.conf ? ', đã có nến xác nhận' : ''}`);
   if (o.level >= 1) {
@@ -1251,7 +1261,8 @@ function replayCoin(id, data, opt = {}) {
     for (const key of Object.keys(EXITS)) { const z = exitSim(bars, fx, pl, s.L, key, { fee }); if (!z) { ex = null; break; } ex[key] = z.r; }
     if (ex) for (const kk of STOP_K) { const z = exitSim(bars, fx, pl, s.L, 'tp1', { fee, k: kk }); if (!z) { ex = null; break; } ex['k' + kk] = z.r; }
     const mx = excursion(bars, fx, pl, s.L, r.j);
-    trades.push({ t: k4[i].t, L: s.L, lv, sc: s.sc, out: r.out, r: r.r, rr: pl.rr[0], wide: pl.wide, btc: trend ? trend.dir : null, lt, rg: rg ? rg.key : null, ra, cf, cd, cv: !!cv, vs, vo, thin: vq ? vq.thin : null, ex, mae: mx ? mx.mae : null, mfe: mx ? mx.mfe : null, f });
+    const mac = macroCover(tEnd) ? (macroNear(tEnd, 24, 4).length ? 1 : 0) : null;   // có tin vĩ mô Mỹ trong 24 giờ tới (hoặc vừa ra trong 4 giờ)
+    trades.push({ t: k4[i].t, L: s.L, lv, sc: s.sc, out: r.out, r: r.r, rr: pl.rr[0], wide: pl.wide, btc: trend ? trend.dir : null, lt, rg: rg ? rg.key : null, ra, cf, cd, cv: !!cv, vs, vo, thin: vq ? vq.thin : null, ex, mae: mx ? mx.mae : null, mfe: mx ? mx.mfe : null, mac, f });
     busy = i + 1 + r.j;
   }
   return { id, trades, base, nofill, fcs, from: k4[Math.min(start, k4.length - 1)].t, to: k4[k4.length - 1].t };
@@ -1272,6 +1283,7 @@ function scorecard(runs) {
     divWith: rStats(all.filter(x => x.cd === 1)), divAgainst: rStats(all.filter(x => x.cd === -1)),
     vpSup: rStats(all.filter(x => x.vs === 1)), vpNoSup: rStats(all.filter(x => x.vs === 0)), vpObs: rStats(all.filter(x => x.vo === 1)), vpClear: rStats(all.filter(x => x.vo === 0)),
     vpThin: rStats(all.filter(x => x.thin === true)), vpN: all.filter(x => x.vs != null).length, ...exitStats(all),
+    macIn: rStats(all.filter(x => x.mac === 1)), macOut: rStats(all.filter(x => x.mac === 0)), macN: all.filter(x => x.mac != null).length,
     all: rStats(all), green: rStats(all.filter(x => x.lt === 'g')), notGreen: rStats(all.filter(x => x.lt !== 'g')),
     long: rStats(all.filter(x => x.L)), short: rStats(all.filter(x => !x.L)),
     strong: rStats(all.filter(x => x.lv === 3)), normal: rStats(all.filter(x => x.lv === 2)),
@@ -1479,11 +1491,12 @@ const WS_SPOT = ['wss://data-stream.binance.vision/stream', 'wss://stream.binanc
 const WS_FUT = ['wss://fstream.binance.com/market/stream'];
 // Mỗi kết nối chỉ theo dõi các mã cần (dòng đang hiện trên bảng, danh sách theo dõi, lệnh đang mở), tối đa 300 mã Spot và 200 mã Futures.
 // Tin đăng ký gửi cách nhau ít nhất 400 ms (Binance giới hạn 5 tin mỗi giây cho mỗi kết nối Spot). Mất kết nối thì tự nối lại, chờ lâu dần.
-// o = { WS (lớp WebSocket), onTick(sym, d), onState(name, st), spot, fut (danh sách máy chủ), gap, backoff }
+// o = { WS (lớp WebSocket), onTick(sym, d), onLiq(o, name) (lệnh thanh lý), onState(name, st), spot, fut (danh sách máy chủ), gap, backoff }
+// set(spot, fut, futExtra): futExtra là các luồng Futures thêm, dùng nguyên tên (ví dụ '!forceOrder@arr')
 function liveFeed(o = {}) {
-  const WS = o.WS, onTick = o.onTick || (() => {}), onState = o.onState || (() => {}), now = o.now || Date.now;
+  const WS = o.WS, onTick = o.onTick || (() => {}), onLiq = o.onLiq || (() => {}), onState = o.onState || (() => {}), now = o.now || Date.now;
   const BACK = o.backoff || [1000, 2000, 5000, 10000, 30000, 60000], GAP = o.gap ?? 400;
-  const mk = (name, hosts, max) => ({ name, hosts, max, hi: 0, ws: null, want: new Set(), have: new Set(), q: [], qT: null, tries: 0, rt: null, st: 'off', opened: false, id: 1, n: 0, last: 0 });
+  const mk = (name, hosts, max) => ({ name, hosts, max, hi: 0, ws: null, want: new Set(), have: new Set(), extra: [], q: [], qT: null, tries: 0, rt: null, st: 'off', opened: false, id: 1, n: 0, last: 0 });
   const C = { spot: mk('spot', o.spot || WS_SPOT, o.maxSpot || 300), fut: mk('fut', o.fut || WS_FUT, o.maxFut || 200) };
   let on = false;
   const setSt = (c, st) => { if (c.st !== st) { c.st = st; onState(c.name, st); } };
@@ -1523,24 +1536,27 @@ function liveFeed(o = {}) {
     ws.onopen = () => { c.opened = true; c.tries = 0; setSt(c, 'open'); sync(c); };
     ws.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
-      const d = m && m.data; if (!d || d.e !== '24hrMiniTicker' || !d.s) return;   // trả lời đăng ký, báo lỗi: bỏ qua
+      const d = m && m.data; if (!d || !d.e) return;   // trả lời đăng ký, báo lỗi: bỏ qua
+      if (d.e === 'forceOrder') { c.n++; c.last = now(); if (d.o) onLiq(d.o, c.name); return; }
+      if (d.e !== '24hrMiniTicker' || !d.s) return;
       c.n++; c.last = now();
       onTick(d.s, { c: +d.c, o: +d.o, h: +d.h, l: +d.l, q: +d.q, E: +d.E || 0, fut: c.name === 'fut' });
     };
     ws.onerror = () => {};
     ws.onclose = () => { const was = c.opened; drop(c); retry(c, was); };
   };
-  const want = (c, syms) => {
-    c.want = new Set([...new Set(syms)].filter(Boolean).slice(0, c.max).map(s => String(s).toLowerCase() + '@miniTicker'));
+  const want = (c, syms, extra = []) => {
+    c.extra = [...new Set(extra)].filter(Boolean);
+    c.want = new Set([...c.extra, ...[...new Set(syms)].filter(Boolean).slice(0, c.max).map(s => String(s).toLowerCase() + '@miniTicker')]);
     if (!on) return;
     if (!c.want.size) { close(c); return; }
     if (!c.ws && !c.rt) connect(c); else sync(c);
   };
   return {
-    set(spot, fut) { want(C.spot, spot || []); want(C.fut, fut || []); },
+    set(spot, fut, futExtra) { want(C.spot, spot || []); want(C.fut, fut || [], futExtra || []); },
     start() { if (on) return; on = true; for (const c of Object.values(C)) connect(c); },
     stop() { on = false; for (const c of Object.values(C)) close(c); },
-    state() { const s = c => ({ st: c.st, n: c.n, last: c.last, subs: c.want.size, host: c.hosts[c.hi % c.hosts.length] }); return { on, spot: s(C.spot), fut: s(C.fut) }; },
+    state() { const s = c => ({ st: c.st, n: c.n, last: c.last, subs: c.want.size - c.extra.length, xs: c.extra.length, host: c.hosts[c.hi % c.hosts.length] }); return { on, spot: s(C.spot), fut: s(C.fut) }; },
     get on() { return on; }
   };
 }
@@ -1679,7 +1695,260 @@ function chandelier(bars, since, L, A, m = 3) {
 // Giờ đóng nến tiếp theo (Binance chia nến theo giờ UTC)
 const nextClose = (ms, now = Date.now()) => Math.floor(now / ms) * ms + ms;
 
-const API = { liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+/* ---------- Lịch tin vĩ mô Mỹ (FOMC, CPI, NFP) ---------- */
+// Giờ công bố chính thức theo giờ New York: FOMC 14:00, CPI và báo cáo việc làm 8:30 (đã đổi sang UTC, có tính giờ mùa hè của Mỹ).
+// Nguồn: federalreserve.gov (lịch họp FOMC) và bls.gov (lịch công bố CPI, Employment Situation). Lịch FOMC năm 2027 là dự kiến.
+const MACRO = {
+  fomc: { name: 'Fed công bố lãi suất (FOMC)', short: 'FOMC' },
+  cpi: { name: 'Lạm phát Mỹ (CPI)', short: 'CPI' },
+  nfp: { name: 'Báo cáo việc làm Mỹ (NFP)', short: 'NFP' }
+};
+const MACRO_EV = ('nfp 2026-07-02T12:30,cpi 2026-07-14T12:30,fomc 2026-07-29T18:00,nfp 2026-08-07T12:30,cpi 2026-08-12T12:30,' +
+  'nfp 2026-09-04T12:30,cpi 2026-09-11T12:30,fomc 2026-09-16T18:00,nfp 2026-10-02T12:30,cpi 2026-10-14T12:30,fomc 2026-10-28T18:00,' +
+  'nfp 2026-11-06T13:30,cpi 2026-11-10T13:30,nfp 2026-12-04T13:30,fomc 2026-12-09T19:00,cpi 2026-12-10T13:30,' +
+  'nfp 2027-01-08T13:30,cpi 2027-01-13T13:30,fomc 2027-01-27T19:00,nfp 2027-02-05T13:30,cpi 2027-02-11T13:30,' +
+  'nfp 2027-03-05T13:30,cpi 2027-03-10T13:30,fomc 2027-03-17T18:00,nfp 2027-04-02T12:30,cpi 2027-04-13T12:30,fomc 2027-04-28T18:00,' +
+  'nfp 2027-05-07T12:30,cpi 2027-05-12T12:30,nfp 2027-06-04T12:30,fomc 2027-06-09T18:00,cpi 2027-06-10T12:30,' +
+  'nfp 2027-07-02T12:30,cpi 2027-07-14T12:30,fomc 2027-07-28T18:00,nfp 2027-08-06T12:30,cpi 2027-08-11T12:30,' +
+  'nfp 2027-09-03T12:30,cpi 2027-09-14T12:30,fomc 2027-09-15T18:00,nfp 2027-10-08T12:30,cpi 2027-10-14T12:30,fomc 2027-10-27T18:00,' +
+  'nfp 2027-11-05T12:30,cpi 2027-11-10T13:30,fomc 2027-11-17T19:00,nfp 2027-12-03T13:30,cpi 2027-12-10T13:30')
+  .split(',').map(s => { const [k, d] = s.split(' '); return { k, t: Date.parse(d + ':00Z'), tent: k === 'fomc' && d >= '2027' }; }).sort((a, b) => a.t - b.t);
+const MACRO_FROM = Date.parse('2026-07-01T00:00:00Z'), MACRO_TO = MACRO_EV[MACRO_EV.length - 1].t;
+const macroOf = e => ({ ...e, ...MACRO[e.k] });
+// Tin từ 2 giờ trước tới `hours` giờ tới
+function macroNext(now = Date.now(), hours = 72) { return MACRO_EV.filter(e => e.t >= now - 2 * HOUR && e.t <= now + hours * HOUR).map(macroOf); }
+// Tin mà thời điểm t nằm trong khoảng từ `before` giờ trước tin tới `after` giờ sau tin
+function macroNear(t, before = 24, after = 4) { return MACRO_EV.filter(e => t >= e.t - before * HOUR && t <= e.t + after * HOUR).map(macroOf); }
+function macroCover(t) { return t >= MACRO_FROM && t <= MACRO_TO; }
+
+/* ---------- Mã bị Binance gắn nhãn theo dõi hoặc sắp hủy niêm yết ---------- */
+// Nhãn "Monitoring" (Binance đang theo dõi, có thể hủy niêm yết) và "Seed" (dự án mới, rủi ro cao) lấy từ danh sách sản phẩm của
+// binance.com; lịch hủy niêm yết Spot lấy từ mục thông báo Delisting (tiêu đề "Binance Will Delist A, B on 2026-12-22").
+// Hợp đồng Futures sắp ngừng: exchangeInfo đặt ngày giao (deliveryDate) thật thay cho năm 2100.
+const BAPI = 'https://www.binance.com/bapi';
+function parseDelist(arts) {
+  const out = {};
+  for (const a of arts || []) {
+    const m = /^Binance Will Delist (.+?) on (\d{4}-\d{2}-\d{2})/i.exec(String(a && a.title || '').trim());
+    if (!m) continue;
+    const at = Date.parse(m[2] + 'T03:00:00Z'); if (!Number.isFinite(at)) continue;
+    for (const s of m[1].split(/\s*,\s*|\s+and\s+|\s*&\s*/i)) {
+      const id = s.trim().toUpperCase();
+      if (!/^[A-Z0-9]{1,15}$/.test(id)) continue;
+      if (!out[id] || out[id].at < at) out[id] = { at, title: String(a.title).slice(0, 160), code: a.code || '' };
+    }
+  }
+  return out;
+}
+function tagsOf(products) {
+  const mon = new Set(), seed = new Set();
+  for (const p of products || []) {
+    if (!p || !p.b || p.st !== 'TRADING' || !Array.isArray(p.tags)) continue;
+    if (p.tags.includes('Monitoring')) mon.add(p.b);
+    if (p.tags.includes('Seed')) seed.add(p.b);
+  }
+  return { mon, seed };
+}
+async function fetchFlags() {
+  const [pr, cm] = await Promise.allSettled([
+    getJSON(`${BAPI}/asset/v2/public/asset-service/product/get-products?includeEtf=true`, 25000),
+    getJSON(`${BAPI}/apex/v1/public/apex/cms/article/list/query?type=1&pageNo=1&pageSize=20&catalogId=161`, 15000)
+  ]);
+  const out = { t: Date.now(), mon: [], seed: [], delist: {}, ok: { tags: false, delist: false } };
+  const list = pr.status === 'fulfilled' && pr.value && pr.value.data;
+  if (Array.isArray(list) && list.length > 100) { const g = tagsOf(list); out.mon = [...g.mon].sort(); out.seed = [...g.seed].sort(); out.ok.tags = true; }
+  const arts = cm.status === 'fulfilled' && cm.value && cm.value.data && cm.value.data.catalogs && cm.value.data.catalogs[0] && cm.value.data.catalogs[0].articles;
+  if (Array.isArray(arts)) { out.delist = parseDelist(arts); out.ok.delist = true; }
+  return out;
+}
+// Hợp đồng vĩnh cửu USDT đang giao dịch nhưng đã có ngày ngừng (tên trên Futures → thời điểm)
+function futDelist() { return futInfo.delist || {}; }
+
+/* ---------- Thanh lý trên Binance Futures ---------- */
+// Luồng !forceOrder@arr đẩy lệnh thanh lý toàn sàn (mỗi mã tối đa 1 lệnh mỗi giây). Lệnh thanh lý SELL = vị thế Long bị thanh lý.
+// Lưu theo ô 5 phút trong 24 giờ: toàn sàn (g), từng mã (c), ô nào app đang kết nối (cov), các lệnh từ 100.000 $ (big).
+const LIQ_MS = 300e3, LIQ_BIG = 1e5;
+function liqNew() { return { v: 1, g: {}, c: {}, cov: {}, big: [] }; }
+function liqAdd(st, o, now = Date.now()) {
+  if (!st || !o || !o.s) return null;
+  const p = +o.ap || +o.p, q = +o.z || +o.q, usd = p * q;
+  if (!(usd > 0)) return null;
+  const L = o.S === 'SELL', t = +o.T || now, k = Math.floor(t / LIQ_MS), i = L ? 0 : 1;
+  const g = st.g[k] || (st.g[k] = [0, 0]); g[i] += usd;
+  const cs = st.c[o.s] || (st.c[o.s] = {}), c = cs[k] || (cs[k] = [0, 0]); c[i] += usd;
+  if (usd >= LIQ_BIG) { st.big.push([t, o.s, L ? 1 : 0, Math.round(usd), p]); if (st.big.length > 60) st.big.splice(0, st.big.length - 60); }
+  return { s: o.s, L, usd, p, t };
+}
+function liqMark(st, now = Date.now()) { if (st) st.cov[Math.floor(now / LIQ_MS)] = 1; }
+// Bỏ dữ liệu cũ hơn 24 giờ; maxCoins > 0: chỉ giữ những mã có nhiều thanh lý nhất (cộng các mã trong keep)
+function liqPrune(st, now = Date.now(), maxCoins = 0, keep = []) {
+  const k0 = Math.floor((now - 24 * HOUR) / LIQ_MS);
+  for (const k in st.g) if (+k < k0) delete st.g[k];
+  for (const k in st.cov) if (+k < k0) delete st.cov[k];
+  for (const s in st.c) { const cs = st.c[s]; for (const k in cs) if (+k < k0) delete cs[k]; if (!Object.keys(cs).length) delete st.c[s]; }
+  st.big = st.big.filter(x => x[0] >= now - 24 * HOUR);
+  if (maxCoins > 0) {
+    const ks = new Set(keep), tot = s => Object.values(st.c[s]).reduce((a, x) => a + x[0] + x[1], 0);
+    const rank = Object.keys(st.c).filter(s => !ks.has(s)).map(s => [s, tot(s)]).sort((a, b) => b[1] - a[1]);
+    for (const [s] of rank.slice(maxCoins)) delete st.c[s];
+  }
+  return st;
+}
+// Tổng thanh lý trong `hours` giờ qua (toàn sàn, hoặc một mã Futures như "BTCUSDT"); cov: phần thời gian app đã ghi được
+function liqSum(st, now = Date.now(), hours = 1, sym = null) {
+  const k1 = Math.floor(now / LIQ_MS), nb = Math.max(1, Math.round(hours * 3600e3 / LIQ_MS)), k0 = k1 - nb + 1;
+  const src = sym ? (st && st.c[sym]) || {} : (st && st.g) || {};
+  let L = 0, S = 0, cov = 0;
+  for (let k = k0; k <= k1; k++) { const x = src[k]; if (x) { L += x[0]; S += x[1]; } if (st && st.cov[k]) cov++; }
+  return { L, S, cov: cov / nb };
+}
+// Vùng thanh lý ước tính từ hợp đồng mở theo 4 giờ (Binance chỉ giữ 30 ngày) và nến 4H.
+// Mỗi lần hợp đồng mở tăng: phần tăng là vị thế mới quanh giá trung bình của nến đó, chia cho phía Long theo tỷ lệ mua chủ động
+// (giới hạn 20–80%), rải theo các mức đòn bẩy phổ biến. Mức thanh lý = giá vào × (1 − 1/đòn bẩy + 0,5%) với Long,
+// × (1 + 1/đòn bẩy − 0,5%) với Short. Mức nào giá đã chạm coi như đã bị thanh lý; hợp đồng mở giảm thì giảm đều mọi mức.
+// Đây là ước tính theo mô hình, không phải sổ lệnh thật của Binance.
+const LIQ_LEV = [[10, 0.3], [25, 0.3], [50, 0.25], [100, 0.15]], LIQ_MMR = 0.005;
+function liqMap(k4, oi, price, o = {}) {
+  const bins = o.bins || 50, span = o.span || 0.25, H4 = 4 * HOUR;
+  const k = (k4 || []).filter(x => x.closed !== false), pts = (oi || []).filter(x => x.oi > 0 && x.usd > 0).sort((a, b) => a.t - b.t);
+  if (k.length < 20 || pts.length < 10 || !(price > 0)) return null;
+  const close = k.map(x => x.t + H4);
+  const barAt = ts => {
+    let lo = 0, hi = k.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (close[m] < ts) lo = m + 1; else hi = m; }
+    if (lo > 0 && Math.abs(close[lo - 1] - ts) < Math.abs(close[lo] - ts)) lo--;
+    return Math.abs(close[lo] - ts) <= 2 * HOUR ? lo : -1;
+  };
+  let lv = [], cur = -1, used = 0, from = 0;
+  const cross = to => { for (let j = cur + 1; j <= to; j++) { const b = k[j]; lv = lv.filter(x => x.L ? b.l > x.p : b.h < x.p); } if (to > cur) cur = to; };
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], j = barAt(b.t);
+    if (j < 0) continue;
+    cross(j);
+    if (!from) from = a.t;
+    used++;
+    const d = b.oi - a.oi;
+    if (d > 0) {
+      const x = k[j], E = (x.h + x.l + x.c) / 3, usd = d * b.usd / b.oi;
+      const wL = Math.min(0.8, Math.max(0.2, x.tb > 0 && x.v > 0 ? x.tb / x.v : 0.5));
+      for (const [lev, w] of LIQ_LEV) {
+        lv.push({ L: true, p: E * (1 - 1 / lev + LIQ_MMR), usd: usd * wL * w });
+        lv.push({ L: false, p: E * (1 + 1 / lev - LIQ_MMR), usd: usd * (1 - wL) * w });
+      }
+    } else if (d < 0) { const f = b.oi / a.oi; for (const z of lv) z.usd *= f; }
+  }
+  if (!used) return null;
+  cross(k.length - 1);
+  lv = lv.filter(x => x.L ? x.p < price : x.p > price);
+  const lo = price * (1 - span), hi = price * (1 + span), w = (hi - lo) / bins;
+  const B = Array.from({ length: bins }, (_, i) => ({ lo: lo + i * w, hi: lo + (i + 1) * w, L: 0, S: 0 }));
+  let totL = 0, totS = 0;
+  for (const z of lv) {
+    if (z.p < lo || z.p >= hi || !(z.usd > 0)) continue;
+    const b = B[Math.min(bins - 1, Math.floor((z.p - lo) / w))];
+    if (z.L) { b.L += z.usd; totL += z.usd; } else { b.S += z.usd; totS += z.usd; }
+  }
+  const max = Math.max(0, ...B.map(b => Math.max(b.L, b.S)));
+  // 3 ô lớn nhất mỗi phía (Short bị thanh lý ở phía trên giá, Long ở phía dưới), chỉ tính ô từ 15% ô lớn nhất trở lên
+  const top = up => B.map(b => ({ p: (b.lo + b.hi) / 2, lo: b.lo, hi: b.hi, usd: up ? b.S : b.L }))
+    .filter(b => b.usd > 0 && b.usd >= max * 0.15 && (up ? b.p > price : b.p < price)).sort((x, y) => y.usd - x.usd).slice(0, 3)
+    .map(b => ({ ...b, pct: (b.p / price - 1) * 100 }));
+  return { bins: B, up: top(true), dn: top(false), totL, totS, max, price, from, to: pts[pts.length - 1].t, n: used };
+}
+// Hợp đồng mở theo 4 giờ, 30 ngày (180 điểm) của hợp đồng vĩnh cửu ứng với mã id
+async function fetchOI4h(id) {
+  const b = perpOf(id); if (!b) return null;
+  const a = await getJSON(`${FAPI}/futures/data/openInterestHist?symbol=${encodeURIComponent(b + 'USDT')}&period=4h&limit=180`, 15000);
+  return (Array.isArray(a) ? a : []).map(x => ({ t: +x.timestamp, oi: +x.sumOpenInterest, usd: +x.sumOpenInterestValue })).filter(x => x.oi > 0 && x.usd > 0).sort((p, q) => p.t - q.t);
+}
+
+/* ---------- Học máy nhẹ: cây quyết định tăng cường (gradient boosting) ---------- */
+// Mỗi cây sâu 2 tầng học phần sai số còn lại của các cây trước (hàm mất mát logistic, bước Newton, phạt lam).
+// Ngưỡng chia lấy theo phân vị của từng đặc trưng (tối đa nq ngưỡng), mỗi lá cần ít nhất minLeaf lệnh.
+function gbmFit(X, y, o = {}) {
+  const T = o.trees || 60, lr = o.lr || 0.1, lam = o.lam ?? 1, minLeaf = o.minLeaf || 15, depth = o.depth || 2, nq = o.nq || 8;
+  const n = X.length, k = n ? X[0].length : 0;
+  if (n < 2 * minLeaf || !k) return null;
+  const th = [], B = [];
+  for (let j = 0; j < k; j++) {
+    const v = [...new Set(X.map(x => x[j]))].sort((a, b) => a - b);
+    let c = [];
+    if (v.length <= nq + 1) for (let i = 0; i + 1 < v.length; i++) c.push((v[i] + v[i + 1]) / 2);
+    else for (let q = 1; q <= nq; q++) { const i = Math.floor(q * v.length / (nq + 1)); c.push((v[i - 1] + v[i]) / 2); }
+    c = [...new Set(c.map(x => +x.toPrecision(6)))].sort((a, b) => a - b);
+    th.push(c);
+    const b = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { let m = 0; while (m < c.length && X[i][j] > c[m]) m++; b[i] = m; }
+    B.push(b);
+  }
+  const yb = y.reduce((s, v) => s + v, 0) / n, f0 = Math.log(Math.max(1e-3, yb) / Math.max(1e-3, 1 - yb));
+  const F = new Float64Array(n).fill(f0), g = new Float64Array(n), h = new Float64Array(n), trees = [];
+  const grow = (idx, d) => {
+    let G = 0, Hs = 0; for (const i of idx) { G += g[i]; Hs += h[i]; }
+    const leaf = { v: +(G / (Hs + lam)).toFixed(5) };
+    if (d >= depth || idx.length < 2 * minLeaf) return leaf;
+    const base = G * G / (Hs + lam); let best = null, bg = 1e-9;
+    for (let j = 0; j < k; j++) {
+      const c = th[j]; if (!c.length) continue;
+      const nb = c.length + 1, sg = new Float64Array(nb), sh = new Float64Array(nb), sn = new Int32Array(nb), b = B[j];
+      for (const i of idx) { const m = b[i]; sg[m] += g[i]; sh[m] += h[i]; sn[m]++; }
+      let gl = 0, hl = 0, nl = 0;
+      for (let m = 0; m < c.length; m++) {
+        gl += sg[m]; hl += sh[m]; nl += sn[m];
+        if (nl < minLeaf) continue;
+        if (idx.length - nl < minLeaf) break;
+        const gr = G - gl, hr = Hs - hl, gain = gl * gl / (hl + lam) + gr * gr / (hr + lam) - base;
+        if (gain > bg) { bg = gain; best = { j, m, c: c[m] }; }
+      }
+    }
+    if (!best) return leaf;
+    const L = [], R = [];
+    for (const i of idx) (B[best.j][i] <= best.m ? L : R).push(i);
+    return { j: best.j, c: best.c, l: grow(L, d + 1), r: grow(R, d + 1) };
+  };
+  const all = Array.from({ length: n }, (_, i) => i);
+  for (let t = 0; t < T; t++) {
+    for (let i = 0; i < n; i++) { const p = 1 / (1 + Math.exp(-F[i])); g[i] = y[i] - p; h[i] = Math.max(1e-6, p * (1 - p)); }
+    const tr = grow(all, 0); trees.push(tr);
+    for (let i = 0; i < n; i++) F[i] += lr * gbmTree(tr, X[i]);
+  }
+  return { f0: +f0.toFixed(5), lr, k, trees };
+}
+function gbmTree(t, x) { while (t.l) t = x[t.j] <= t.c ? t.l : t.r; return t.v; }
+function gbmPred(m, x) { let s = m.f0; for (const t of m.trees) s += m.lr * gbmTree(t, x); return 1 / (1 + Math.exp(-s)); }
+// Kiểm tra walk-forward giống hồi quy logistic (cùng 3 đợt), so trực tiếp với hồi quy logistic trên từng lệnh của giai đoạn mới.
+// Chỉ bật khi: dự đoán tốt hơn tỷ lệ chung, tốt hơn hồi quy logistic ít nhất 0,5% (Brier), tốt hơn cả hai ở cả nửa đầu và nửa sau
+// của giai đoạn kiểm tra, và nhóm xác suất cao thực sự thắng nhiều hơn, lãi theo R nhiều hơn nhóm thấp.
+function mlWalk(list, o = {}) {
+  const T = list.filter(x => x.f && x.f.every(Number.isFinite)).sort((a, b) => a.t - b.t), n = T.length;
+  const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+  const res = { n, k: n ? T[0].f.length : 0, ok: false };
+  if (n < 120) return { ...res, why: 'few' };
+  const t0 = T[0].t, t1 = T[n - 1].t, cuts = [0.55, 0.7, 0.85].map(q => t0 + (t1 - t0) * q).concat(Infinity), test = [];
+  for (let j = 0; j < 3; j++) {
+    const tr = T.filter(x => x.t < cuts[j]), te = T.filter(x => x.t >= cuts[j] && x.t < cuts[j + 1]);
+    if (tr.length < 80 || !te.length) continue;
+    const X = tr.map(x => x.f), Y = tr.map(x => x.y), g = gbmFit(X, Y, o); if (!g) continue;
+    const m = lrFit(X, Y), b = mean(Y);
+    for (const x of te) test.push({ p: gbmPred(g, x.f), q: lrPred(m, x.f), b, y: x.y, r: x.r });
+  }
+  const N = test.length;
+  if (N < 40) return { ...res, why: 'fewTest', nTest: N };
+  const bri = (a, key) => mean(a.map(x => (x[key] - x.y) ** 2));
+  const brier = bri(test, 'p'), brierLr = bri(test, 'q'), brier0 = bri(test, 'b');
+  const halves = [test.slice(0, N >> 1), test.slice(N >> 1)].map(a => ({ n: a.length, ml: bri(a, 'p'), lr: bri(a, 'q'), b: bri(a, 'b') }));
+  const s = test.slice().sort((a, b) => a.p - b.p);
+  const groups = [0, 1, 2].map(j => s.slice(Math.floor(j * N / 3), Math.floor((j + 1) * N / 3)))
+    .map(a => ({ n: a.length, pred: mean(a.map(x => x.p)), rate: mean(a.map(x => x.y)), avgR: mean(a.map(x => x.r)) }));
+  const skill = 1 - brier / brier0, skillLr = 1 - brierLr / brier0;
+  const ok = N >= 60 && skill > 0.005 && brier < brierLr * 0.995 && halves.every(x => x.ml < x.lr && x.ml < x.b) &&
+    groups[2].rate > groups[0].rate && groups[2].avgR > groups[0].avgR;
+  const out = { ...res, nTest: N, testFrom: cuts[0], brier, brierLr, brier0, skill, skillLr, halves, groups, ok };
+  if (ok) out.m = gbmFit(T.map(x => x.f), T.map(x => x.y), o);
+  return out;
+}
+
+const API = { futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
