@@ -56,8 +56,14 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 ## Nút 🩺 Chẩn đoán khả năng thắng
 
 - Nút nằm ở đầu chi tiết mỗi mã (kèm sẵn % của Long và Short), cạnh ô lọc mã và trong thẻ Đỉnh · Đáy. Hộp chẩn đoán cho cả Long và Short: khả năng thắng (giá chạm chốt lời 1 trước cắt lỗ, trong khoảng 5 ngày sau khi khớp), mức cần đạt để hòa vốn sau phí Binance, kết luận (có lợi thế, sát hòa vốn, bất lợi theo kỳ vọng ±0,05R), lãi/lỗ trung bình mỗi lệnh theo vốn và % rủi ro trong Cài đặt, và tối đa 3 lý do làm tăng, 3 lý do làm giảm. Khi có phía có lợi thế, hộp hiện bảng hỏi 5 câu và nút sang Giao dịch thử, Máy tính khối lượng.
-- Phía đang có tín hiệu LONG/SHORT dùng đúng con số "~N% chạm TP1" của bảng Tín hiệu. Phía còn lại và lúc chưa có tín hiệu dùng mô hình chẩn đoán: bảng điểm lưu thêm đặc trưng của các lệnh "vào ngẫu nhiên" (mỗi 8 giờ chọn ngẫu nhiên Long hoặc Short, cùng cách vào và thoát), nên có cả lệnh thuận tín hiệu, ngược tín hiệu và lúc chưa có tín hiệu; hồi quy logistic 16 đặc trưng, kiểm tra walk-forward. Mô hình chưa tốt hơn tỷ lệ chung thì hộp dùng tỷ lệ chung của từng phía và ghi rõ.
+- Phía đang có tín hiệu LONG/SHORT dùng đúng con số "Tỷ lệ thắng ~N%" của bảng Tín hiệu. Phía còn lại và lúc chưa có tín hiệu dùng mô hình chẩn đoán: bảng điểm lưu thêm đặc trưng của các lệnh "vào ngẫu nhiên" (mỗi 8 giờ chọn ngẫu nhiên Long hoặc Short, cùng cách vào và thoát), nên có cả lệnh thuận tín hiệu, ngược tín hiệu và lúc chưa có tín hiệu; hồi quy logistic 16 đặc trưng, kiểm tra walk-forward. Mô hình chưa tốt hơn tỷ lệ chung thì hộp dùng tỷ lệ chung của từng phía và ghi rõ.
 - Xác suất của cả mô hình tín hiệu, học máy và mô hình chẩn đoán được hiệu chỉnh (Platt) trên các dự đoán của giai đoạn mới mà mô hình chưa thấy, để con số khớp với tỷ lệ thật. Lý do: so xác suất hiện tại với khi riêng điều đó ở mức trung bình của dữ liệu học (từ 1,5 điểm % trở lên). Bảng điểm chấm trước bản 17 chưa có mô hình chẩn đoán: app tự chấm lại sau khi quét xong, hoặc bấm "Chấm điểm ngay" trong hộp.
+
+## Tỷ lệ thắng ghi rõ trên bảng, thẻ điện thoại không còn chữ đè nhau
+
+- Dưới Trạng thái, mỗi tín hiệu LONG/SHORT ghi "Tỷ lệ thắng ~N% (hòa vốn M%)": % thắng nếu vào lệnh theo đúng hướng tín hiệu (giá chạm chốt lời 1 trước khi chạm cắt lỗ), cạnh tỷ lệ thắng tối thiểu để không lỗ sau phí với R:R của lệnh. Chi tiết mỗi mã dùng cùng cách gọi. Số cạnh nhãn LONG/SHORT ghi "67 điểm": độ mạnh tín hiệu từ 0 đến 100, không phải %. Phần cách đọc bảng nói rõ từng con số % trên thẻ là gì.
+- Điện thoại và màn vừa: dòng đầu của thẻ (tên, giá, nhãn LONG/SHORT, vốn hóa) là một lưới riêng nên các dòng dưới không chiếm chỗ của nó; giá và nhãn không bao giờ bị bóp nhỏ hơn chữ của chúng, % 24 giờ nằm dưới giá, tên mã và các nhãn Futures, Thanh khoản thấp, hủy niêm yết tự xuống dòng khi chật. Kiểm tra tự động từ 320 đến 1440px: không ô nào đè lên ô khác.
+- Máy tính: cột Cắt lỗ rộng hơn cho giá rất nhỏ (SHIB, PEPE, BONK) và giá quá dài tự xuống dòng; bảng ngang dùng từ 1280px (hẹp hơn thì hiện dạng thẻ hai cột) để cột cuối không tràn.
 
 ## Nguồn dữ liệu
 

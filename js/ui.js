@@ -1346,11 +1346,17 @@ function winP(g) {
   return { p, model, x, ...Q.evR(p, g.plan.entry, g.plan.sl, g.plan.targets[0], fee) };
 }
 const wp = g => g.w === undefined ? (g.w = winP(g)) : g.w;
+// Nhãn trên bảng Tín hiệu (bản 18): tỷ lệ thắng nếu vào lệnh theo hướng tín hiệu, cạnh mức cần vượt để hòa vốn sau phí
+function pwTag(g) {
+  const w = g.w, P = Math.round(w.p * 100), BE = Math.round(w.be * 100), side = g.L ? 'LONG' : 'SHORT';
+  const tt = `Tỷ lệ thắng nếu vào lệnh ${side} theo tín hiệu: khả năng giá chạm chốt lời 1 trước khi chạm cắt lỗ (${w.model ? 'mô hình học từ các lệnh quá khứ' : `tỷ lệ chung của các lệnh ${side} quá khứ`}). Cần trên ${BE}% mới hòa vốn sau phí.`;
+  return `<small class="pw ${w.ev > 0.05 ? 'up' : w.ev < -0.05 ? 'dn' : ''}" title="${tt}"><span class="pwp">Tỷ lệ thắng ~${P}%</span> <span class="pwbe">(hòa vốn ${BE}%)</span></small>`;
+}
 function winBox(g) {
   const w = wp(g); if (!w) return '';
   const lr = lrSet(), P = Math.round(w.p * 100), BE = Math.round(w.be * 100);
   const v = w.ev > 0.05 ? ['up', 'kỳ vọng dương'] : w.ev < -0.05 ? ['dn', 'kỳ vọng âm'] : ['warn', 'quanh mức hòa vốn'];
-  return `<div class="pwbox"><b>🎯 ${w.model ? 'Xác suất' : 'Tỷ lệ chung'} chạm chốt lời 1 trước cắt lỗ: khoảng ${P}%</b>. Với R:R ${g.plan.rr[0].toFixed(1)} và phí Binance, cần trên ${BE}% mới hòa vốn, nên lệnh này <b class="${v[0]}">${v[1]} (${fmtR(w.ev)} mỗi lệnh)</b>.
+  return `<div class="pwbox"><b>🎯 Tỷ lệ thắng nếu vào lệnh ${g.L ? 'LONG' : 'SHORT'} theo tín hiệu: khoảng ${P}%</b> (thắng nghĩa là giá chạm chốt lời 1 trước khi chạm cắt lỗ). Với R:R ${g.plan.rr[0].toFixed(1)} và phí Binance, cần trên ${BE}% mới hòa vốn, nên lệnh này <b class="${v[0]}">${v[1]} (${fmtR(w.ev)} mỗi lệnh)</b>.
     <span class="mute">${w.model ? `Ước tính từ ${nVi(lr.n)} lệnh quá khứ của ${S.score.ids.length} coin bằng ${w.model === 'ml' ? 'mô hình học máy (cây quyết định)' : 'hồi quy logistic'}; mô hình đã được kiểm tra trên giai đoạn mới mà nó chưa thấy.` : `Mô hình chi tiết chưa dự đoán tốt hơn tỷ lệ chung trên dữ liệu mới, nên đây là tỷ lệ của mọi lệnh ${g.L ? 'LONG' : 'SHORT'} trong quá khứ.`} Vẫn là xác suất, không phải chắc chắn.</span></div>`;
 }
 /* ---------- 🩺 Chẩn đoán khả năng thắng cho cả Long và Short (bản 17) ---------- */
@@ -1493,15 +1499,15 @@ function boardRow(g) {
   const pl = g.plan, f = g.f, fc = (f.median / g.price - 1) * 100, c24 = ch24(g.id), qv = D.tick[g.id]?.qv, x = ext(g.id, S.bdH);
   const kind = g.level ? (g.L ? 'long' : 'short') : 'wait', open = expId === g.id, lt = lightOf(g);
   return `<div class="br is-${kind} ${open ? 'open' : ''}" data-id="${esc(g.id)}" tabindex="0" role="button" aria-expanded="${open}">
-    <span class="c-m"><i class="lamp ${lt.c}" title="${esc(lt.label)}"></i><b>${esc(g.id)}</b>${rgIcon(g.id)}${S.watch.includes(g.id) ? '<i class="star" title="Đang theo dõi">★</i>' : ''}${futTag(g.id)}${flagTag(g.id)}${D.live && qv && qv < 2e6 ? '<em class="lowl">Thanh khoản thấp</em>' : ''}</span>
+    <span class="c-top"><span class="c-m"><i class="lamp ${lt.c}" title="${esc(lt.label)}"></i><b>${esc(g.id)}</b>${rgIcon(g.id)}${S.watch.includes(g.id) ? '<i class="star" title="Đang theo dõi">★</i>' : ''}${futTag(g.id)}${flagTag(g.id)}${D.live && qv && qv < 2e6 ? '<em class="lowl">Thanh khoản thấp</em>' : ''}</span>
     <span class="c-p">${fmtP(g.price)} <b class="${cls(c24)}">${fmtPct(c24)}</b></span>
     <span class="c-cap" data-l="Vốn hóa">${capCell(g.id)}</span>
-    <span class="c-s"><b class="pill ${kind} l${g.level}">${sigLabel(g)}</b><span class="sc">${g.sc}</span>${g.level ? (g.conf ? '<small class="lean ok">đã xác nhận</small>' : '') : `<small class="lean">phía ${g.L ? 'Long' : 'Short'}</small>`}</span>
+    <span class="c-s"><b class="pill ${kind} l${g.level}">${sigLabel(g)}</b><span class="sc" title="Điểm tín hiệu từ 0 đến 100, không phải % thắng">${g.sc}<small> điểm</small></span>${g.level ? (g.conf ? '<small class="lean ok">đã xác nhận</small>' : '') : `<small class="lean">phía ${g.L ? 'Long' : 'Short'}</small>`}</span></span>
     <span class="c-e" data-l="Vào">${fmtZ(pl.eLo, pl.eHi)}</span>
     <span class="c-sl" data-l="Cắt lỗ">${fmtP(pl.sl)}${pl.wide ? volw(pl) : ''}</span>
     <span class="c-tp" data-l="Chốt lời">${pl.targets.slice(0, 2).map(fmtP).join(' · ')}</span>
     <span class="c-rr" data-l="R:R">${pl.rr[0].toFixed(1)}</span>
-    <span class="c-st st-${g.st[0]}"><span class="stx">${g.st[1]}</span>${g.level >= 2 && wp(g) ? `<small class="pw ${g.w.ev > 0.05 ? 'up' : g.w.ev < -0.05 ? 'dn' : ''}" title="${g.w.model ? 'Xác suất' : 'Tỷ lệ chung'} chạm chốt lời 1 trước cắt lỗ">~${Math.round(g.w.p * 100)}% chạm TP1</small>` : ''}</span>
+    <span class="c-st st-${g.st[0]}"><span class="stx">${g.st[1]}</span>${g.level >= 2 && wp(g) ? pwTag(g) : ''}</span>
     <span class="c-fc" data-l="24h tới">${fmtP(f.median)} <b class="${cls(fc)}">${fc >= 0 ? '▲' : '▼'}${Math.abs(fc).toFixed(1)}%</b></span>
     <span class="c-hi" data-l="Cao nhất ${S.bdH}T">${x ? `${fmtP(x.pHi)} <b class="up">+${x.upPct.toFixed(0)}%</b>` : '—'}</span>
     <span class="c-lo" data-l="Thấp nhất ${S.bdH}T">${x ? `${fmtP(x.pLo)} <b class="dn">${x.dnPct.toFixed(0)}%</b>` : '—'}</span>
@@ -1618,6 +1624,7 @@ const ROADMAP = [
   ['Đã có', 'Bảng hỏi 5 câu trước khi vào lệnh (xu hướng, tin tức và sự kiện, cắt lỗ và chốt lời, khối lượng, giới hạn lỗ hôm nay) trong máy tính khối lượng, giao dịch thử, chi tiết mã và nhật ký; so lệnh đạt với lệnh không đạt'],
   ['Đã có', 'Lịch sử funding và hợp đồng mở trong bảng điểm: so lệnh vào lúc funding quá cao, hợp đồng mở tăng hay giảm mạnh; đèn chỉ đổi khi bảng điểm cho thấy funding quá cao làm lệnh kém hơn'],
   ['Đã có', 'Nút 🩺 Chẩn đoán khả năng thắng cho cả Long và Short ở mọi mã, cả lúc chưa có tín hiệu: % thắng, mức cần để hòa vốn, kỳ vọng mỗi lệnh và lý do; xác suất được hiệu chỉnh cho khớp kết quả trên dữ liệu mới'],
+  ['Đã có', 'Bảng Tín hiệu ghi rõ “Tỷ lệ thắng ~N% (hòa vốn M%)” cho lệnh theo hướng tín hiệu và “điểm” sau số điểm; thẻ trên điện thoại không còn chữ đè lên giá'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
