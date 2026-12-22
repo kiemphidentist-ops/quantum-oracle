@@ -334,3 +334,19 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .ckline{margin:8px 0 0}
 #jCk{margin:2px 0 8px}
 @media(max-width:420px){.rgtab td:first-child{white-space:normal}.rgtab td,.rgtab th{padding-left:4px;padding-right:4px}}
+
+/* Bản 17: chẩn đoán khả năng thắng */
+.dxbtn{width:100%;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px;border:1px solid #4f8dff88;background:linear-gradient(90deg,#4f8dff26,#1fcf7a1f);color:var(--ink);font-weight:650;border-radius:12px;padding:9px 12px}
+.dxbtn small{font-weight:600;font-size:13.5px}
+.dxtop{font-size:15px}
+.dxg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.dxg{grid-template-columns:1fr}}
+.dxs{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px;background:var(--panel2);align-content:start}
+.dxs.v-up{border-color:#1fcf7a88}.dxs.v-dn{border-color:#ff4d5e77}.dxs.v-warn{border-color:#ffb02077}
+.dxh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.dxp{display:flex;align-items:baseline;gap:8px}.dxp b{font-size:34px;line-height:1.05;font-weight:750}.dxp span{color:var(--mute);font-size:14px}
+.dxbar{position:relative;height:10px;border-radius:6px;background:#ffffff14;margin:4px 0 2px}
+.dxbar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--warn)}.dxbar i.up{background:var(--up)}.dxbar i.dn{background:var(--dn)}
+.dxbar s{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px}
+.dxw{margin:0;padding:0;list-style:none;font-size:13.5px;display:grid;gap:2px}
+.dxout{display:grid;gap:10px}

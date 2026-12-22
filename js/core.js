@@ -904,10 +904,10 @@ function lrFit(X, y, lam = 2) {
 function lrPred(m, x) { let s = m.w[0]; for (let j = 0; j < x.length; j++) s += m.w[j + 1] * (x[j] - m.mu[j]) / m.sd[j]; return 1 / (1 + Math.exp(-s)); }
 // Kiểm tra walk-forward: học trên các lệnh trước mốc, dự đoán các lệnh sau mốc (3 đợt: 55–70%, 70–85%, 85–100% thời gian).
 // Chỉ dùng mô hình khi nó dự đoán tốt hơn tỷ lệ chung trên dữ liệu mới và nhóm điểm cao thực sự thắng nhiều hơn nhóm thấp.
-function lrWalk(list) {
-  const T = list.filter(x => x.f && x.f.every(Number.isFinite)).sort((a, b) => a.t - b.t), n = T.length;
+function lrWalk(list, o = {}) {
+  const T = list.filter(x => x.f && x.f.every(Number.isFinite)).sort((a, b) => a.t - b.t), n = T.length, li = o.li ?? 3;
   const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
-  const side = L => { const a = T.filter(x => (x.f[3] === 1) === L); return { n: a.length, rate: mean(a.map(x => x.y)) }; };
+  const side = L => { const a = T.filter(x => (x.f[li] === 1) === L); return { n: a.length, rate: mean(a.map(x => x.y)) }; };
   const res = { n, base: mean(T.map(x => x.y)), long: side(true), short: side(false), from: n ? T[0].t : 0, to: n ? T[n - 1].t : 0, ok: false };
   if (n < 120) return { ...res, why: 'few' };
   const t0 = T[0].t, t1 = T[n - 1].t, cuts = [0.55, 0.7, 0.85].map(q => t0 + (t1 - t0) * q).concat(Infinity), test = [];
@@ -923,8 +923,8 @@ function lrWalk(list) {
   const s = test.slice().sort((a, b) => a.p - b.p);
   const groups = [0, 1, 2].map(j => s.slice(Math.floor(j * N / 3), Math.floor((j + 1) * N / 3)))
     .map(a => ({ n: a.length, pred: mean(a.map(x => x.p)), rate: mean(a.map(x => x.y)), avgR: mean(a.map(x => x.r)), pLo: a[0].p, pHi: a[a.length - 1].p }));
-  const m = lrFit(T.map(x => x.f), T.map(x => x.y));
-  return { ...res, nTest: N, testFrom: cuts[0], brier, brier0, skill, groups, m, ok: N >= 60 && skill > 0.005 && groups[2].avgR > groups[0].avgR && groups[2].rate > groups[0].rate };
+  const m = lrFit(T.map(x => x.f), T.map(x => x.y)), cal = platt(test.map(x => x.p), test.map(x => x.y));
+  return { ...res, nTest: N, testFrom: cuts[0], brier, brier0, skill, groups, m, cal, ok: N >= 60 && skill > 0.005 && groups[2].avgR > groups[0].avgR && groups[2].rate > groups[0].rate };
 }
 // Kỳ vọng mỗi lệnh theo R khi xác suất chạm chốt lời trước cắt lỗ là p (đã trừ phí hai chiều); be: xác suất hòa vốn
 function evR(p, e, sl, tp, fee) {
@@ -1236,9 +1236,31 @@ function replayCoin(id, data, opt = {}) {
     }
     if (ended) continue;
     const planOf = L => { const pl = (L ? longPlan : tradePlan)(t4, acct, riskPct, atrM); return { ...pl, tp: pl.targets[0] }; };
-    // mốc so sánh: hướng ngẫu nhiên, cùng cách vào và thoát lệnh
+    // Dữ liệu dùng chung cho các lệnh của mốc này, chỉ tính khi cần: xu hướng BTC, biến động, chế độ thị trường, dòng tiền, hồ sơ khối lượng
+    let cx = null;
+    const ctx = () => {
+      if (cx) return cx;
+      let trend = null;
+      if (btc && id !== 'BTC') { while (bi < btc.length && btc[bi].t + 86400e3 <= tEnd) bi++; trend = btcTrend(btc.slice(Math.max(0, bi - 200), bi)); }
+      const vg = volFit(t4.c, 500);
+      return (cx = { trend, vg, rg: regimeOf(t4, vg ? vg.vr : 1), cv: cvdOf(by['4h']), vp: volProfile(by['4h'], 120, 40) });
+    };
+    const feat = (L, pl) => {
+      const { trend, vg, rg, cv, vp } = ctx(), vq = vpRel(vp, pl, L);
+      return { al: trend && trend.dir !== 'flat' ? (L === (trend.dir === 'up') ? 1 : -1) : 0, vr: vg ? vg.vr : 1, ra: regAlign(rg, L), cf: cvdFlow(cv, L), cd: cvdDiv(cv, L),
+        vs: vq ? (vq.sup ? 1 : 0) : null, vo: vq ? (vq.obs != null ? 1 : 0) : null, vq };
+    };
+    // mốc so sánh: hướng ngẫu nhiên, cùng cách vào và thoát lệnh; kèm đặc trưng để học mô hình chẩn đoán (cả lúc chưa có tín hiệu)
     const Lr = rnd() < 0.5, pr = planOf(Lr), rr = evalTrade(bars, p0, pr, Lr, { W, H, fee: feeOf(Lr), tol: pr.atr * 0.15 });
-    if (rr.out === 'tp' || rr.out === 'sl' || rr.out === 'time') base.push({ r: rr.r, L: Lr });
+    if (rr.out === 'tp' || rr.out === 'sl' || rr.out === 'time') {
+      const b = { r: rr.r, L: Lr };
+      if (opt.dx !== false) {
+        const tb = pr.atr * 0.15, stb = p0 >= pr.eLo - tb && p0 <= pr.eHi + tb ? 'in' : 'wait';
+        b.t = k4[i].t; b.y = rr.out === 'tp' ? 1 : 0;
+        b.f = dxRow({ sc: Lr ? a.scoreL : a.score, so: Lr ? a.score : a.scoreL, L: Lr, rr: pr.rr[0], slPct: pr.slPct, wide: pr.wide, conf: Lr ? a.stateL === 'confirmed' : a.state === 'collapsed', st: stb, ...feat(Lr, pr) });
+      }
+      base.push(b);
+    }
     if (i <= busy) continue;
     const s = sigLevel(a);
     if (s.level < 2) continue;
@@ -1250,13 +1272,10 @@ function replayCoin(id, data, opt = {}) {
     if (r.out === 'past') continue;
     if (r.out === 'open') { ended = true; continue; }
     if (r.out === 'nofill') { nofill++; busy = i + W; continue; }
-    let trend = null;
-    if (btc && id !== 'BTC') { while (bi < btc.length && btc[bi].t + 86400e3 <= tEnd) bi++; trend = btcTrend(btc.slice(Math.max(0, bi - 200), bi)); }
+    const { trend, vg, rg, cv } = ctx();
     const conf = s.L ? a.stateL === 'confirmed' : a.state === 'collapsed';
     const lt = light({ id, level: lv, L: s.L, sc: s.sc, conf, st, dist, rr: pl.rr[0], wide: pl.wide, slPct: pl.slPct, btc: trend, live: false }).c;
-    const al = trend && trend.dir !== 'flat' ? (s.L === (trend.dir === 'up') ? 1 : -1) : 0, vg = volFit(t4.c, 500);
-    const rg = regimeOf(t4, vg ? vg.vr : 1), cv = cvdOf(by['4h']), ra = regAlign(rg, s.L), cf = cvdFlow(cv, s.L), cd = cvdDiv(cv, s.L);
-    const vq = vpRel(volProfile(by['4h'], 120, 40), pl, s.L), vs = vq ? (vq.sup ? 1 : 0) : null, vo = vq ? (vq.obs != null ? 1 : 0) : null;
+    const { al, ra, cf, cd, vs, vo, vq } = feat(s.L, pl);
     const f = lrRow({ sc: s.sc, ad: Math.abs(a.scoreL - a.score), lv, L: s.L, rr: pl.rr[0], slPct: pl.slPct, conf, st, al, vr: vg ? vg.vr : 1, ra, cf, cd, vs, vo });
     const fx = { entry: r.entry, fb: r.fb, j: r.j0 }, fee = feeOf(s.L);
     let ex = {};
@@ -1955,7 +1974,7 @@ function mlWalk(list, o = {}) {
   const ok = N >= 60 && skill > 0.005 && brier < brierLr * 0.995 && halves.every(x => x.ml < x.lr && x.ml < x.b) &&
     groups[2].rate > groups[0].rate && groups[2].avgR > groups[0].avgR;
   const out = { ...res, nTest: N, testFrom: cuts[0], brier, brierLr, brier0, skill, skillLr, halves, groups, ok };
-  if (ok) out.m = gbmFit(T.map(x => x.f), T.map(x => x.y), o);
+  if (ok) { out.m = gbmFit(T.map(x => x.f), T.map(x => x.y), o); out.cal = platt(test.map(x => x.p), test.map(x => x.y)); }
   return out;
 }
 
@@ -2113,7 +2132,82 @@ function oiChange(list, t, hours = 24) {
 const OI_BIG = 0.10;
 const oiGroup = ch => ch == null || !isFinite(ch) ? null : ch >= OI_BIG ? 'up' : ch <= -OI_BIG ? 'down' : 'flat';
 
-const API = { CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+/* ---------- Chẩn đoán khả năng thắng cho cả hai phía, mọi lúc (bản 17) ---------- */
+// Mức tín hiệu của một phía, giống bảng Tín hiệu; phía yếu hơn luôn là 0. Cắt lỗ quá xa (wide) thì không gắn mức "mạnh".
+function sideLevel(sc, so, wide) {
+  const d = sc - so, ad = Math.abs(d);
+  const lv = d > 0 ? (ad >= 15 && sc >= 60 ? 3 : ad >= 15 && sc >= 45 ? 2 : ad >= 8 && sc >= 25 ? 1 : 0) : 0;
+  return wide && lv === 3 ? 2 : lv;
+}
+// Mô hình chẩn đoán học từ các lệnh "vào ngẫu nhiên" của bảng điểm: mỗi mốc 8 giờ chọn ngẫu nhiên Long hoặc Short, cùng cách vào
+// và thoát lệnh như tín hiệu thật, nên có đủ lệnh thuận tín hiệu, ngược tín hiệu và lúc chưa có tín hiệu.
+// Kết quả học: chạm chốt lời 1 trước cắt lỗ. Tên đặc trưng (khóa) dùng để viết lý do.
+const DX_K = ['sc', 'd', 'lv2', 'lv3', 'L', 'rr', 'sl', 'conf', 'in', 'al', 'vr', 'ra', 'cf', 'cd', 'vs', 'vo'];
+const LR_K = ['sc', 'ad', 'lv3', 'L', 'rr', 'sl', 'conf', 'in', 'al', 'vr', 'ra', 'cf', 'cd', 'vs', 'vo'];   // khóa của lrRow (LR_F)
+function dxRow(o) {
+  const lv = sideLevel(o.sc, o.so, o.wide);
+  return [o.sc / 100, (o.sc - o.so) / 100, lv >= 2 ? 1 : 0, lv === 3 ? 1 : 0, o.L ? 1 : 0, Math.min(4, Math.max(0, o.rr || 0)), Math.log(Math.max(0.3, o.slPct || 1)), o.conf ? 1 : 0, o.st === 'in' ? 1 : 0, o.al || 0, Math.log(Math.min(3, Math.max(1 / 3, o.vr || 1))), o.ra || 0, o.cf || 0, o.cd || 0, o.vs || 0, o.vo || 0];
+}
+// Câu giải thích từng đặc trưng theo giá trị hiện tại x (m: mức trung bình của dữ liệu học)
+const PW_TXT = {
+  sc: (x, m) => `điểm tín hiệu phía này ${x >= m ? 'cao' : 'thấp'} (${Math.round(x * 100)}/100)`,
+  d: x => x >= 0.08 ? 'phía này đang mạnh hơn phía kia' : x <= -0.08 ? 'phía kia đang mạnh hơn (lệnh đi ngược tín hiệu)' : 'điểm hai phía gần ngang nhau',
+  ad: (x, m) => `chênh lệch điểm Long và Short ${x >= m ? 'lớn' : 'nhỏ'}`,
+  lv2: x => x ? 'đang có tín hiệu LONG/SHORT' : 'chưa có tín hiệu LONG/SHORT',
+  lv3: x => x ? 'tín hiệu ở mức mạnh' : 'chưa phải tín hiệu mạnh',
+  L: x => x ? 'là lệnh Long' : 'là lệnh Short',
+  rr: (x, m) => `chốt lời 1 ${x >= m ? 'xa' : 'gần'} (lãi gấp ${x.toFixed(1)} lần lỗ)`,
+  sl: (x, m) => `cắt lỗ ${x >= m ? 'xa' : 'gần'} (cách giá vào ${Math.exp(x).toFixed(1)}%)`,
+  conf: x => x ? 'đã có nến xác nhận' : 'chưa có nến xác nhận',
+  in: x => x ? 'giá đang trong vùng vào' : 'giá chưa về vùng vào',
+  al: x => x > 0 ? 'cùng chiều xu hướng BTC' : x < 0 ? 'ngược chiều xu hướng BTC' : 'BTC chưa có xu hướng rõ',
+  vr: x => `biến động đang ${x >= 0 ? 'cao' : 'thấp'} hơn bình thường`,
+  ra: x => x > 0 ? 'cùng chiều xu hướng của chính coin' : x < 0 ? 'ngược xu hướng của chính coin' : 'coin chưa có xu hướng rõ',
+  cf: x => x > 0.01 ? 'dòng tiền mua/bán chủ động ủng hộ lệnh' : x < -0.01 ? 'dòng tiền mua/bán chủ động đi ngược lệnh' : 'dòng tiền mua/bán chủ động cân bằng',
+  cd: x => x > 0 ? 'có phân kỳ CVD ủng hộ lệnh' : x < 0 ? 'có phân kỳ CVD ngược lệnh' : 'không có phân kỳ CVD',
+  vs: x => x ? 'có vùng giao dịch dày đỡ phía sau điểm vào' : 'không có vùng giao dịch dày đỡ phía sau điểm vào',
+  vo: x => x ? 'có vùng giao dịch dày chắn trước chốt lời 1' : 'không có vùng giao dịch dày chắn trước chốt lời 1'
+};
+// Lý do: mỗi đặc trưng làm xác suất cao hay thấp hơn bao nhiêu so với khi riêng nó ở mức trung bình của dữ liệu học.
+// pred: hàm dự đoán của mô hình; trả về các lý do từ min (1 điểm %) trở lên, lớn nhất trước.
+function pwWhy(pred, x, mu, keys, min = 0.01) {
+  const p = pred(x), out = [];
+  for (let j = 0; j < x.length && j < keys.length; j++) {
+    if (!Number.isFinite(mu[j]) || !Number.isFinite(x[j]) || x[j] === mu[j]) continue;
+    const z = x.slice(); z[j] = mu[j];
+    const d = p - pred(z);
+    if (Math.abs(d) >= min) { const f = PW_TXT[keys[j]]; out.push({ k: keys[j], d, t: f ? f(x[j], mu[j]) : keys[j] }); }
+  }
+  return out.sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+}
+// Kết luận theo kỳ vọng mỗi lệnh (R, đã trừ phí): trên +0,05R là có lợi thế, dưới −0,05R là bất lợi
+const dxVerdict = ev => ev > 0.05 ? { c: 'up', t: 'Có lợi thế' } : ev < -0.05 ? { c: 'dn', t: 'Bất lợi' } : { c: 'warn', t: 'Sát hòa vốn' };
+
+// Hiệu chỉnh xác suất (Platt) trên các dự đoán của giai đoạn mới mà mô hình chưa thấy: logit(p') = a + b·logit(p).
+// Mô hình tự tin quá mức thì b < 1 (kéo về tỷ lệ chung); dự đoán ngược thực tế thì b = 0 (chỉ còn tỷ lệ chung).
+function platt(ps, ys) {
+  const n = ps.length; if (n < 40) return null;
+  const lg = p => { const q = Math.max(1e-4, Math.min(1 - 1e-4, p)); return Math.log(q / (1 - q)); };
+  const X = ps.map(lg), yb = ys.reduce((s, v) => s + v, 0) / n;
+  let a = 0, b = 1;
+  for (let it = 0; it < 60; it++) {
+    let ga = 0, gb = 0, haa = 1e-6, hab = 0, hbb = 1e-6;
+    for (let i = 0; i < n; i++) { const p = 1 / (1 + Math.exp(-(a + b * X[i]))), d = ys[i] - p, q = p * (1 - p); ga += d; gb += d * X[i]; haa += q; hab += q * X[i]; hbb += q * X[i] * X[i]; }
+    const det = haa * hbb - hab * hab; if (!(det > 0)) break;
+    const da = (hbb * ga - hab * gb) / det, db = (haa * gb - hab * ga) / det;
+    a += da; b += db; if (!Number.isFinite(a + b)) return null;
+    if (Math.abs(da) + Math.abs(db) < 1e-9) break;
+  }
+  if (!(b > 0)) return { a: +lg(yb).toFixed(5), b: 0 };
+  return { a: +a.toFixed(5), b: +Math.min(1.5, b).toFixed(5) };
+}
+function calP(cal, p) {
+  if (!cal || !Number.isFinite(p)) return p;
+  const q = Math.max(1e-4, Math.min(1 - 1e-4, p));
+  return 1 / (1 + Math.exp(-(cal.a + cal.b * Math.log(q / (1 - q)))));
+}
+
+const API = { sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;

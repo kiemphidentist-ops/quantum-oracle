@@ -136,6 +136,7 @@
       <li><b>Học máy</b>: app thử thêm một mô hình gồm 60 cây quyết định để tính xác suất chạm chốt lời, và chỉ dùng khi bảng điểm cho thấy nó dự đoán tốt hơn cách cũ trên dữ liệu mới mà nó chưa từng thấy. Xem kết quả ở cuối Bảng điểm.</li>
       <li><b>Bảng hỏi 5 câu trước khi vào lệnh</b>: hiện trong Máy tính khối lượng, hộp Giao dịch thử, chi tiết mã (bấm để mở) và hộp ghi nhật ký. App tự chấm 5 câu: thuận xu hướng không, 24 giờ tới có tin lớn hay sự kiện xấu không, cắt lỗ có hợp lý và lãi có đáng không, khối lượng có đúng mức rủi ro an toàn không, hôm nay còn trong giới hạn lỗ không. ✓ là đạt, ⚠ là cần lưu ý, ✗ là không đạt (không nên vào lệnh). App lưu kết quả cùng lệnh thử và lệnh trong nhật ký, rồi so lệnh đạt cả 5 câu với lệnh còn lại.</li>
       <li><b>Funding và hợp đồng mở trong Bảng điểm</b>: app tải lịch sử funding (phí phe Long và Short trả nhau trên Futures) và hợp đồng mở 30 ngày của Binance, rồi so lệnh vào lúc funding quá cao, lúc hợp đồng mở tăng hay giảm mạnh với lúc bình thường. Đèn chỉ chuyển vàng vì funding khi bảng điểm cho thấy lệnh vào lúc funding quá cao thật sự kém hơn.</li>
+      <li><b>🩺 Chẩn đoán khả năng thắng</b>: bấm nút ở đầu chi tiết mỗi mã, cạnh ô lọc mã hoặc trong thẻ Đỉnh · Đáy. App cho biết khả năng thắng (giá chạm chốt lời 1 trước cắt lỗ) của cả Long và Short, mức cần đạt để hòa vốn sau phí, kỳ vọng mỗi lệnh và lý do. Con số học từ kết quả quá khứ; khi chưa đủ dữ liệu app sẽ nói rõ.</li>
       <li><b>Bảng điểm</b> (ngay dưới phần này): nếu vào mọi tín hiệu trong khoảng 5 tháng qua thì thắng bao nhiêu, lãi hay lỗ sau phí, so với vào lệnh ngẫu nhiên. Xem trước khi tin tín hiệu.</li>
       <li><b>Bấm vào một dòng</b> để xem chi tiết cả hai phía, khối lượng nên vào theo vốn của bạn, tiên đoán 7 và 30 ngày, và mở biểu đồ.</li>
     </ul>
@@ -152,6 +153,7 @@
       <label class="chk"><input type="checkbox" id="bdCapFirst" checked> <span>Vốn hóa trên 1 tỷ $ lên đầu</span></label></div>
     <div class="row">
       <input id="bdQ" type="search" placeholder="Lọc mã, ví dụ SOL" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1 1 160px">
+      <button id="dxOpen" class="sm pri" type="button" style="flex:0 0 auto">🩺 Chẩn đoán</button>
       <select id="bdSort" style="flex:1 1 180px" aria-label="Sắp xếp">
         <option value="strong">Tín hiệu mạnh nhất</option><option value="near">Gần vùng vào nhất</option><option value="rr">R:R tốt nhất</option><option value="vol">Khối lượng lớn nhất</option><option value="move">Biến động 24h mạnh nhất</option><option value="hi">Tiềm năng tăng (cao nhất dự kiến)</option><option value="lo">Rủi ro giảm (thấp nhất dự kiến)</option><option value="cap">Vốn hóa lớn nhất</option><option value="ev">Kỳ vọng tốt nhất</option>
       </select>
@@ -191,7 +193,7 @@
     <div class="row"><h3 style="margin:0" id="plTitle">Kế hoạch gợi ý (short, khung 4H)</h3><span class="sp"></span>
       <label style="width:120px">Vốn ($)<input id="plAcc" type="number" inputmode="decimal" min="0"></label>
       <label style="width:90px">Rủi ro %<input id="plRisk" type="number" inputmode="decimal" step="0.1" min="0.1"></label>
-      <button class="sm" id="plCalc" style="align-self:end">🧮 Tính khối lượng</button></div>
+      <button class="sm" id="plCalc" style="align-self:end">🧮 Tính khối lượng</button><button class="sm" id="plDx" style="align-self:end">🩺 Chẩn đoán</button></div>
     <div class="plan" id="plan" style="margin-top:10px"></div>
     <div class="chartbox" style="height:min(50vh,340px)"><canvas id="pkChart"></canvas></div>
   </div>
@@ -384,6 +386,13 @@
   <label>Ảnh chụp chart<input id="jImg" type="file" accept="image/*"></label>
   <div class="row"><button type="button" class="ghost" id="jCancel">Hủy</button><button class="pri" value="save">Lưu</button></div>
 </form></dialog>
+
+<dialog id="dDx"><div style="padding:16px;display:grid;gap:10px">
+  <div class="row"><h2 style="margin:0">🩺 Chẩn đoán khả năng thắng</h2><span class="sp"></span><button type="button" class="ghost sm" id="dxX" style="flex:none" aria-label="Đóng">✕</button></div>
+  <div class="row"><input id="dxCoin" list="allSyms" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã, ví dụ BTC" aria-label="Mã coin" style="flex:1 1 140px"><button type="button" class="pri" id="dxGo" style="flex:0 0 auto">Chẩn đoán</button></div>
+  <div id="dxOut" class="dxout"></div>
+  <div class="row"><button type="button" class="ghost" id="dxClose">Đóng</button></div>
+</div></dialog>
 
 <script src="data/unlocks.js"></script>
 <script src="js/core.js"></script>
