@@ -62,7 +62,8 @@
     <svg id="fan" style="width:100%;height:150px;display:block" aria-label="Biểu đồ quạt dự báo 7 ngày"></svg>
     <div class="legline" style="margin-top:4px"><span><i style="background:#e7eef5"></i>Giá 7 ngày qua</span><span><i style="background:#ffd166"></i>Giá dự kiến</span><span><i style="background:#4f8dff88;height:8px"></i>Vùng 50% khả năng</span><span><i style="background:#4f8dff33;height:8px"></i>Vùng 80% khả năng</span></div>
     <div id="fcRows" class="grid" style="margin-top:8px"></div>
-    <p class="small mute" style="margin:8px 0 0">Dải giá tính từ biến động thực tế 120 nến gần nhất, nghiêng nhẹ theo phổ xác suất. Vùng 80% nghĩa là khoảng 8 trên 10 lần giá sẽ nằm trong đó, không phải giá chắc chắn.</p>
+    <div id="fcBtc"></div>
+    <p class="small mute" style="margin:8px 0 0">Cách tính: biến động thay đổi theo thị trường (mô hình GARCH: vừa có biến động mạnh thì vùng giá rộng ra, rồi dần trở về mức bình thường) và phân phối đuôi dày (Student-t: giá ít khi đi xa, nhưng khi đã đi xa thì xa hơn đường cong chuẩn), nghiêng nhẹ theo phổ xác suất. Sau đó app tự hiệu chỉnh độ rộng theo kết quả chấm điểm trên dữ liệu thật. Vùng 80% nghĩa là khoảng 8 trên 10 lần giá sẽ nằm trong đó, không phải giá chắc chắn.</p>
     <div id="fcExt"></div>
   </div>
 
@@ -112,6 +113,9 @@
       <li><b>🧪 Giao dịch thử</b>: bấm vào một dòng rồi chọn “Giao dịch thử” để tập vào lệnh bằng tiền ảo theo giá thật. App tự khớp lệnh, chốt lời, cắt lỗ và trừ phí; xem kết quả ở thẻ Danh mục.</li>
       <li><b>🧮 Tính khối lượng</b>: bấm vào một dòng rồi chọn “Tính khối lượng”. App tính số coin nên vào để nếu chạm cắt lỗ bạn chỉ mất đúng % vốn đã chọn (gồm cả phí), đòn bẩy nên dùng, tiền ký quỹ, giá thanh lý ước tính và các bước đặt lệnh trên Binance.</li>
       <li><b>Giới hạn lỗ mỗi ngày</b> (đặt trong Cài đặt, mặc định 3% vốn hoặc 3 lệnh thua liên tiếp): chạm giới hạn thì app khóa giao dịch thử tới hết ngày và nhắc bạn dừng giao dịch thật. Người thắng lâu dài là người biết dừng khi đang thua.</li>
+      <li><b class="pw up" style="margin:0">~52% chạm TP1</b> (dưới Trạng thái): khả năng giá chạm chốt lời 1 trước khi chạm cắt lỗ, app học từ hàng trăm lệnh quá khứ và đã kiểm tra trên giai đoạn mới. Màu xanh là kỳ vọng dương (tính cả R:R và phí), đỏ là kỳ vọng âm. Bấm vào dòng để xem cần bao nhiêu % mới hòa vốn. Sắp xếp “Kỳ vọng tốt nhất” để đưa lệnh đáng giá nhất lên đầu.</li>
+      <li><b>Vùng tiên đoán giá đã được chấm</b>: app kiểm tra hàng nghìn lần dự báo cũ xem vùng 80% có thật sự chứa giá 8 trên 10 lần không, rồi tự nới rộng hoặc thu hẹp cho đúng. Kết quả hiện ở thẻ Tiên đoán giá và trong Bảng điểm.</li>
+      <li><b>Đi theo BTC</b>: trong chi tiết mỗi coin, ví dụ “BTC tăng hoặc giảm 1% thì coin thường đi 1.4%”. Coin đi sát BTC thì đừng Long khi BTC đang yếu. Thẻ Tiên đoán giá có bảng “nếu BTC giảm mạnh hoặc tăng mạnh trong 7 ngày thì coin ra sao”.</li>
       <li><b>Bảng điểm</b> (ngay dưới phần này): nếu vào mọi tín hiệu trong khoảng 5 tháng qua thì thắng bao nhiêu, lãi hay lỗ sau phí, so với vào lệnh ngẫu nhiên. Xem trước khi tin tín hiệu.</li>
       <li><b>Bấm vào một dòng</b> để xem chi tiết cả hai phía, khối lượng nên vào theo vốn của bạn, tiên đoán 7 và 30 ngày, và mở biểu đồ.</li>
     </ul>
@@ -129,7 +133,7 @@
     <div class="row">
       <input id="bdQ" type="search" placeholder="Lọc mã, ví dụ SOL" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1 1 160px">
       <select id="bdSort" style="flex:1 1 180px" aria-label="Sắp xếp">
-        <option value="strong">Tín hiệu mạnh nhất</option><option value="near">Gần vùng vào nhất</option><option value="rr">R:R tốt nhất</option><option value="vol">Khối lượng lớn nhất</option><option value="move">Biến động 24h mạnh nhất</option><option value="hi">Tiềm năng tăng (cao nhất dự kiến)</option><option value="lo">Rủi ro giảm (thấp nhất dự kiến)</option><option value="cap">Vốn hóa lớn nhất</option>
+        <option value="strong">Tín hiệu mạnh nhất</option><option value="near">Gần vùng vào nhất</option><option value="rr">R:R tốt nhất</option><option value="vol">Khối lượng lớn nhất</option><option value="move">Biến động 24h mạnh nhất</option><option value="hi">Tiềm năng tăng (cao nhất dự kiến)</option><option value="lo">Rủi ro giảm (thấp nhất dự kiến)</option><option value="cap">Vốn hóa lớn nhất</option><option value="ev">Kỳ vọng tốt nhất</option>
       </select>
       <label class="small mute" style="display:flex;align-items:center;gap:6px;flex:1 1 200px">Cao/thấp nhất trong
         <select id="bdH" aria-label="Tầm dự báo giá cao nhất và thấp nhất" style="flex:1"><option value="1">1 tháng</option><option value="2">2 tháng</option><option value="3">3 tháng</option><option value="4">4 tháng</option><option value="5">5 tháng</option><option value="6">6 tháng</option></select></label>

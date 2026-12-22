@@ -18,6 +18,13 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Bảng đòn bẩy 1x đến 50x: ký quỹ cần và giá thanh lý ước tính cho chế độ Isolated theo công thức của Binance (ký quỹ duy trì lấy thận trọng: BTC, ETH 0,5%; coin khác 1%). Gợi ý mức thấp nhất mà giá thanh lý cách giá vào ít nhất 2 lần khoảng cắt lỗ và ký quỹ không quá nửa vốn.
 - Giới hạn lỗ mỗi ngày (mặc định 3% vốn đầu ngày hoặc 3 lệnh thua liên tiếp, tính theo giờ trên máy): chạm giới hạn thì khóa lệnh thử mới tới hết ngày; lệnh thật tính theo nhật ký (R × % rủi ro mỗi lệnh) và chỉ nhắc.
 
+## Tiên đoán giá đã được chấm điểm, xác suất thắng và độ nhạy theo BTC
+
+- Vùng giá 24 giờ, 7 ngày và 30 ngày dùng mô hình biến động GARCH(1,1) (biến động vừa tăng mạnh thì vùng rộng ra, rồi dần trở về mức dài hạn) và phân phối Student-t (đuôi dày), thay cho độ lệch chuẩn cố định của 120 nến.
+- Mỗi ngày, bảng điểm chạy lại công thức trên nến 4H khoảng 5 tháng và nến ngày gần 3 năm của 30 coin lớn, đếm xem vùng 50/80/95% thật sự chứa giá bao nhiêu lần, rồi hiệu chỉnh độ rộng (học trên 60% thời gian đầu, kiểm tra trên 40% sau). Độ nghiêng theo phổ xác suất bị tắt ở tầm nào mà nó không đoán hướng tốt hơn tung đồng xu.
+- Xác suất chạm chốt lời 1 trước cắt lỗ cho từng tín hiệu: hồi quy logistic trên các lệnh đã chạy lại (điểm, mức, phía, R:R, khoảng cắt lỗ, nến xác nhận, vị trí so với vùng vào, xu hướng BTC, biến động hiện tại). Chỉ dùng khi kiểm tra walk-forward cho thấy nó dự đoán tốt hơn tỷ lệ chung; nếu không, app hiện tỷ lệ chung theo LONG/SHORT. Kèm mức hòa vốn và kỳ vọng theo R sau phí.
+- Độ nhạy theo BTC (beta, tương quan) từ nến 4H khoảng 30 ngày, và bảng kịch bản 7 ngày khi BTC giảm mạnh, theo dự kiến hoặc tăng mạnh.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

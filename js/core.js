@@ -669,21 +669,254 @@ function longPlan(a, account, riskPct, atrMult = 0.5) {
   return finishPlan(true, eLo, eHi, bot - A * atrMult, A, a.resAll, account, riskPct);
 }
 
-/* ---------- Tiên đoán giá (phân phối log-chuẩn) ---------- */
+/* ---------- Tiên đoán giá: biến động GARCH(1,1) + phân phối Student-t (đuôi dày) ---------- */
 function Phi(x) { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2);
   const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; }
-// a: phân tích của khung dùng để đo biến động; h: số nến của tầm dự báo; tilt: (P tăng tiếp − P tạo đỉnh) từ phổ xác suất
-function forecast(a, h, tilt, levels = {}) {
-  const c = a.c, n = c.length, p = c[n - 1];
-  const r = []; for (let i = Math.max(1, n - 120); i < n; i++) r.push(Math.log(c[i] / c[i - 1]));
-  const m = r.reduce((s, x) => s + x, 0) / r.length;
-  const sig = Math.sqrt(r.reduce((s, x) => s + (x - m) ** 2, 0) / (r.length - 1));
-  const mu = tilt * 0.12 * sig;              // độ lệch nhỏ theo phổ xác suất, không phóng đại
-  const sd = sig * Math.sqrt(h), mh = mu * h;
-  const q = z => p * Math.exp(mh + z * sd);
-  const touch = L => L ? Math.min(1, 2 * (1 - Phi(Math.abs(Math.log(L / p)) / sd))) : null;
-  return { price: p, median: q(0), r50: [q(-0.6745), q(0.6745)], r80: [q(-1.2816), q(1.2816)], r95: [q(-1.96), q(1.96)],
-    pUp: Phi(mh / sd), sd, touchR: touch(levels.R), touchS: touch(levels.S), R: levels.R, S: levels.S, h };
+// Phân vị của phân phối chuẩn (thuật toán Acklam, sai số khoảng 1e-9)
+function invPhi(p) {
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  if (!(p > 0)) return -Infinity; if (!(p < 1)) return Infinity;
+  const tail = q => (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+  if (p < 0.02425) return tail(Math.sqrt(-2 * Math.log(p)));
+  if (p > 0.97575) return -tail(Math.sqrt(-2 * Math.log(1 - p)));
+  const q = p - 0.5, r = q * q;
+  return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+// ln Γ(x) (Lanczos) và hàm beta không đầy đủ đã chuẩn hóa (liên phân số), dùng cho phân phối Student-t
+function lnGamma(x) {
+  const C = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lnGamma(1 - x);
+  x -= 1; let s = C[0]; const t = x + 7.5;
+  for (let i = 1; i < 9; i++) s += C[i] / (x + i);
+  return 0.9189385332046727 + (x + 0.5) * Math.log(t) - t + Math.log(s);
+}
+function betacf(a, b, x) {
+  const T = 1e-300, qab = a + b, qap = a + 1, qam = a - 1;
+  let c = 1, d = 1 - qab * x / qap; if (Math.abs(d) < T) d = T; d = 1 / d; let h = d;
+  for (let m = 1; m <= 300; m++) {
+    const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < T) d = T; c = 1 + aa / c; if (Math.abs(c) < T) c = T; d = 1 / d; h *= d * c;
+    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; if (Math.abs(d) < T) d = T; c = 1 + aa / c; if (Math.abs(c) < T) c = T; d = 1 / d;
+    const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-13) break;
+  }
+  return h;
+}
+function ibeta(x, a, b) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+}
+// Hàm phân phối của Student-t với nu bậc tự do (nu rất lớn: phân phối chuẩn)
+function tCDF(t, nu) {
+  if (!(nu < 1e3)) return Phi(t);
+  const p = 0.5 * ibeta(nu / (nu + t * t), nu / 2, 0.5);
+  return t > 0 ? 1 - p : p;
+}
+const TQ = new Map();
+function tQ(p, nu) {
+  if (!(nu < 1e3)) return invPhi(p);
+  nu = Math.round(nu * 10) / 10;
+  const key = p.toFixed(6) + '|' + nu; let v = TQ.get(key);
+  if (v != null) return v;
+  let lo = -80, hi = 80;
+  for (let i = 0; i < 80 && hi - lo > 1e-10; i++) { const m = (lo + hi) / 2; if (tCDF(m, nu) < p) lo = m; else hi = m; }
+  v = (lo + hi) / 2; if (TQ.size > 20000) TQ.clear(); TQ.set(key, v); return v;
+}
+// Student-t đã chuẩn hóa phương sai bằng 1 (để dùng chung với độ lệch chuẩn): phân vị và hàm phân phối
+function zq(p, nu) { return nu < 1e3 ? tQ(p, nu) * Math.sqrt((nu - 2) / nu) : invPhi(p); }
+function tCDFu(y, nu) { return nu < 1e3 ? tCDF(y / Math.sqrt((nu - 2) / nu), nu) : Phi(y); }
+// GARCH(1,1) nhắm phương sai dài hạn VL: phương sai nến tới s2 = VL·(1 − a − b) + a·e² + b·s2.
+// Chọn (a, b) trên lưới theo hợp lý cực đại (phạt 2 tham số so với biến động cố định).
+// Độ dày đuôi nu lấy từ độ nhọn của phần dư đã chuẩn hóa, co về 6 khi ít dữ liệu. vr = biến động hiện tại / dài hạn.
+const GA = [0.03, 0.05, 0.08, 0.12, 0.17], GB = [0.7, 0.78, 0.85, 0.9, 0.94], VFIT = new WeakMap();
+function volFit(c, n = 500) {
+  if (!c || c.length < 12) return null;
+  const key = n + ':' + c.length + ':' + c[c.length - 1], memo = VFIT.get(c);
+  if (memo && memo.key === key) return memo.g;
+  const e = [];
+  for (let i = Math.max(1, c.length - n); i < c.length; i++) if (c[i] > 0 && c[i - 1] > 0) e.push(Math.log(c[i] / c[i - 1]));
+  const N = e.length; if (N < 10) return null;
+  const m = e.reduce((s, x) => s + x, 0) / N, e2 = e.map(x => (x - m) ** 2), S2 = e2.reduce((s, x) => s + x, 0), VL = S2 / (N - 1);
+  if (!(VL > 0)) return null;
+  let best = { a: 0, b: 0, ll: -0.5 * (N * Math.log(VL) + S2 / VL), s2: VL };
+  if (N >= 60) for (const a of GA) for (const b of GB) {
+    if (a + b >= 0.995) continue;
+    const w = VL * (1 - a - b); let s2 = VL, ll = -2;
+    for (let i = 0; i < N; i++) { ll -= 0.5 * (Math.log(s2) + e2[i] / s2); s2 = w + a * e2[i] + b * s2; }
+    if (ll > best.ll) best = { a, b, ll, s2 };
+  }
+  const { a, b } = best, w = VL * (1 - a - b); let s2 = VL, m2 = 0, m4 = 0;
+  for (let i = 0; i < N; i++) { const z2 = e2[i] / s2; m2 += z2; m4 += z2 * z2; s2 = w + a * e2[i] + b * s2; }
+  m2 /= N; m4 /= N;
+  const exk = m4 / (m2 * m2) - 3, nuHat = exk > 0.2 ? Math.min(34, 4 + 6 / exk) : 34;
+  const nu1 = Math.max(4.5, Math.min(30, (N * Math.max(4.2, nuHat) + 300 * 6) / (N + 300)));
+  const g = { a, b, VL, s2: best.s2, nu1, N, vr: Math.sqrt(best.s2 / VL) };
+  VFIT.set(c, { key, g });
+  return g;
+}
+// Tổng phương sai của h nến tới: biến động hiện tại dần quay về mức dài hạn với tốc độ a + b
+function volH(g, h) { const p = g.a + g.b; return h * g.VL + (g.s2 - g.VL) * (p < 1 ? (1 - p ** h) / (1 - p) : h); }
+// Đuôi dày mỏng dần khi cộng nhiều nến: độ nhọn dư giảm theo 1/√h (chậm hơn 1/h vì biến động đi theo cụm)
+function nuH(nu1, h) { const k = 6 / Math.max(0.2, nu1 - 4) / Math.sqrt(Math.max(1, h)); return k > 0.1 ? Math.min(64, 4 + 6 / k) : 64; }
+// Hiệu chỉnh từ bảng điểm: cal = {50, 80, 95} là mức vùng của mô hình cần dùng để có đúng 50/80/95% thật.
+// calG(v): xác suất thật của vùng mức v của mô hình (nội suy tuyến tính giữa các điểm đã chấm).
+function calG(cal, v) {
+  if (!cal) return v;
+  const xs = [0, cal[50], cal[80], cal[95], 1], ys = [0, 0.5, 0.8, 0.95, 1];
+  for (let i = 1; i < 5; i++) if (v <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (v - xs[i - 1]) / Math.max(1e-9, xs[i] - xs[i - 1]);
+  return 1;
+}
+// a: khung đo biến động (c: giá đóng cửa, k: nến); h: số nến của tầm dự báo; tilt: P(tăng tiếp) − P(tạo đỉnh) từ phổ xác suất.
+// o.cal: hiệu chỉnh độ rộng từ bảng điểm; o.tiltK = 0 khi bảng điểm cho thấy độ nghiêng không giúp đoán hướng; o.per: số nến mỗi ngày.
+function forecast(a, h, tilt, levels = {}, o = {}) {
+  const c = a.c, n = c.length, p = c[n - 1], k = a.k;
+  const per = o.per || (k && k.length > 1 ? Math.max(1, Math.round(864e5 / Math.max(1, k[k.length - 1].t - k[k.length - 2].t))) : 6);
+  const g = volFit(c, o.n || 500) || { a: 0, b: 0, VL: 1e-4, s2: 1e-4, nu1: 6, N: 0, vr: 1 };
+  const sd = Math.sqrt(volH(g, h)), nu = nuH(g.nu1, h), cal = o.cal || null;
+  const hT = Math.min(h, 7 * per);   // tín hiệu kỹ thuật chỉ ảnh hưởng khoảng 1 tuần đầu
+  const mh = (o.tiltK ?? 1) * tilt * 0.12 * sd / Math.sqrt(h) * hT;   // độ lệch nhỏ theo phổ xác suất, không phóng đại
+  const q = {}, band = {};
+  for (const L of [50, 80, 95]) { q[L] = zq((1 + (cal ? cal[L] : L / 100)) / 2, nu); band[L] = [p * Math.exp(mh - q[L] * sd), p * Math.exp(mh + q[L] * sd)]; }
+  const touch = Lv => Lv ? Math.min(1, 1 - calG(cal, 2 * tCDFu(Math.abs(Math.log(Lv / p)) / sd, nu) - 1)) : null;
+  return { price: p, median: p * Math.exp(mh), r50: band[50], r80: band[80], r95: band[95], q, nu, sd, mh, vr: g.vr, garch: g.a + g.b > 0, cal: !!cal,
+    pUp: tCDFu(mh / sd, nu), touchR: touch(levels.R), touchS: touch(levels.S), R: levels.R, S: levels.S, h, per, sdAt: x => Math.sqrt(volH(g, x)) };
+}
+// Chấm một lần dự báo: v = độ rộng nhỏ nhất của vùng trung tâm (theo mô hình) chứa giá thật P. Vùng 80% trúng khi v ≤ 0.8.
+function fcPit(f, P) { return Math.abs(2 * tCDFu((Math.log(P / f.price) - f.mh) / f.sd, f.nu) - 1); }
+// Tầm 30 ngày chấm bằng nến ngày như app (cửa sổ 400 nến), không dùng độ nghiêng
+function fcDaily(d1, step = 3) {
+  const k = d1.filter(x => x.closed !== false), c = k.map(x => x.c), out = [];
+  for (let i = 120; i + 30 < k.length; i += step) {
+    const f = forecast({ c: c.slice(Math.max(0, i - 399), i + 1) }, 30, 0, {}, { per: 1 });
+    out.push(['d30', k[i].t, fcPit(f, c[i + 30]), f.pUp, c[i + 30] > c[i] ? 1 : 0]);
+  }
+  return out;
+}
+// Gộp các lần chấm: tỷ lệ trúng của vùng 50/80/95%, hiệu chỉnh độ rộng (học trên 60% thời gian đầu, kiểm tra trên 40% sau),
+// và khả năng đoán hướng (Brier của P(tăng) so với đoán 50/50). ov: số lần chấm chồng lấn nhau của mỗi tầm (tầm / bước).
+const FC_H = [['h24', 6], ['d7', 42], ['d30x', 180]], FC_OV = { h24: 3, d7: 21, d30x: 90, d30: 10 };
+function fcCalib(samples, ov = FC_OV) {
+  const by = {}, out = {};
+  for (const s of samples) if (isFinite(s[2])) (by[s[0]] = by[s[0]] || []).push(s);
+  for (const key in by) {
+    const L = by[key].sort((x, y) => x[1] - y[1]), n = L.length; if (n < 30) continue;
+    const t0 = L[0][1], t1 = L[n - 1][1], cut = t0 + (t1 - t0) * 0.6, o = ov[key] || 1;
+    const v = L.map(s => s[2]), neu = L.filter(s => s[1] >= cut).map(s => s[2]), old = L.filter(s => s[1] < cut).map(s => s[2]);
+    const cov = (a, x) => a.length ? a.filter(y => y <= x).length / a.length : null;
+    const fit = a => {
+      const s = a.slice().sort((x, y) => x - y), ne = a.length / o / 2, w = ne / (ne + 30), r = {};
+      for (const lv of [50, 80, 95]) r[lv] = w * s[Math.min(s.length - 1, Math.floor(lv / 100 * s.length))] + (1 - w) * lv / 100;
+      r[50] = Math.min(0.97, Math.max(0.2, r[50])); r[80] = Math.min(0.985, Math.max(r[50] + 0.05, r[80])); r[95] = Math.min(0.998, Math.max(r[80] + 0.03, r[95]));
+      for (const lv of [50, 80, 95]) r[lv] = +r[lv].toFixed(4);
+      return r;
+    };
+    const qOld = old.length >= 20 && neu.length >= 20 ? fit(old) : null, raw = {}, rawNew = {}, oos = {};
+    for (const lv of [50, 80, 95]) { raw[lv] = cov(v, lv / 100); rawNew[lv] = cov(neu, lv / 100); oos[lv] = qOld ? cov(neu, qOld[lv]) : null; }
+    const br = L.reduce((s, x) => s + (x[3] - x[4]) ** 2, 0) / n, sure = L.filter(x => Math.abs(x[3] - 0.5) >= 0.03);
+    const hit = sure.filter(x => (x[3] > 0.5) === (x[4] === 1)).length, skill = 1 - br / 0.25;
+    out[key] = { n, neff: Math.round(n / o), from: t0, to: t1, cut, raw, rawNew, oos, q: fit(v),
+      dir: { skill: +skill.toFixed(5), nSure: sure.length, hit: sure.length ? hit / sure.length : null, up: L.filter(x => x[4]).length / n, ok: n / o >= 30 && sure.length >= 30 && skill > 0 } };
+  }
+  return out;
+}
+
+/* ---------- Đi theo BTC: độ nhạy beta và kịch bản ---------- */
+// Hồi quy lợi suất log của coin theo BTC trên các nến đã đóng cùng thời điểm (mặc định 180 nến 4H, khoảng 30 ngày).
+// Nến đột biến được cắt ở ±4 độ lệch chuẩn để một cây nến không quyết định kết quả.
+function betaOf(kc, kb, n = 180) {
+  if (!kc || !kb || kc.length < 30) return null;
+  const mb = new Map(); for (const x of kb) if (x.closed !== false) mb.set(x.t, x.c);
+  const kk = kc.filter(x => x.closed !== false), xs = [], ys = [];
+  for (let i = Math.max(1, kk.length - n); i < kk.length; i++) {
+    const b0 = mb.get(kk[i - 1].t), b1 = mb.get(kk[i].t);
+    if (b0 > 0 && b1 > 0 && kk[i].c > 0 && kk[i - 1].c > 0) { xs.push(Math.log(b1 / b0)); ys.push(Math.log(kk[i].c / kk[i - 1].c)); }
+  }
+  const N = xs.length; if (N < 60) return null;
+  const clip = a => { const m = a.reduce((s, x) => s + x, 0) / N, s = Math.sqrt(a.reduce((t, x) => t + (x - m) ** 2, 0) / N) || 1e-12; return a.map(x => Math.max(m - 4 * s, Math.min(m + 4 * s, x))); };
+  const X = clip(xs), Y = clip(ys), mx = X.reduce((s, x) => s + x, 0) / N, my = Y.reduce((s, x) => s + x, 0) / N;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < N; i++) { const dx = X[i] - mx, dy = Y[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
+  if (!(sxx > 0 && syy > 0)) return null;
+  return { beta: sxy / sxx, rho: sxy / Math.sqrt(sxx * syy), n: N };
+}
+// Nếu BTC đi x (log) trong tầm của dự báo f (mhB: mức BTC dự kiến) thì coin dự kiến ra sao: trung vị và vùng 80%.
+// Phần biến động không giải thích bằng BTC: độ lệch chuẩn × √(1 − tương quan²).
+function condOnBtc(f, b, x, mhB = 0) {
+  const m = f.mh + b.beta * (x - mhB), s = f.sd * Math.sqrt(Math.max(0.05, 1 - b.rho * b.rho)), z = f.q[80];
+  return { med: f.price * Math.exp(m), lo: f.price * Math.exp(m - z * s), hi: f.price * Math.exp(m + z * s), chg: (Math.exp(m) - 1) * 100 };
+}
+
+/* ---------- Xác suất thắng thật: hồi quy logistic, kiểm tra trên giai đoạn mới (walk-forward) ---------- */
+// Đặc trưng của một lệnh: điểm, chênh Long/Short, mức mạnh, phía Long, R:R, khoảng cắt lỗ, nến xác nhận, trong vùng vào,
+// cùng/ngược chiều xu hướng BTC, biến động hiện tại so với bình thường. Kết quả học: chạm chốt lời 1 trước cắt lỗ.
+const LR_F = ['điểm tín hiệu cao', 'chênh lệch Long/Short lớn', 'mức mạnh', 'phía Long', 'R:R cao (mục tiêu xa)', 'cắt lỗ xa', 'có nến xác nhận', 'giá đang trong vùng vào', 'cùng chiều xu hướng BTC', 'biến động đang cao hơn bình thường'];
+function lrRow(o) {
+  return [o.sc / 100, o.ad / 100, o.lv === 3 ? 1 : 0, o.L ? 1 : 0, Math.min(4, Math.max(0, o.rr || 0)), Math.log(Math.max(0.3, o.slPct || 1)), o.conf ? 1 : 0, o.st === 'in' ? 1 : 0, o.al || 0, Math.log(Math.min(3, Math.max(1 / 3, o.vr || 1)))];
+}
+function solveLin(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    const d = M[c][c]; if (Math.abs(d) < 1e-12) return null;
+    for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / d; if (f) for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+// Hồi quy logistic có phạt ridge (lam) trên đặc trưng đã chuẩn hóa, giải bằng Newton
+function lrFit(X, y, lam = 2) {
+  const n = X.length, k = X[0].length, mu = [], sd = [];
+  for (let j = 0; j < k; j++) { let s = 0, s2 = 0; for (const x of X) { s += x[j]; s2 += x[j] * x[j]; } const m = s / n; mu.push(m); sd.push(Math.sqrt(Math.max(0, s2 / n - m * m)) || 1); }
+  const Z = X.map(x => [1, ...x.map((v, j) => (v - mu[j]) / sd[j])]), K = k + 1, w = Array(K).fill(0);
+  const yb = y.reduce((s, v) => s + v, 0) / n; w[0] = Math.log(Math.max(1e-3, yb) / Math.max(1e-3, 1 - yb));
+  for (let it = 0; it < 30; it++) {
+    const g = Array(K).fill(0), H = Array.from({ length: K }, () => Array(K).fill(0));
+    for (let i = 0; i < n; i++) {
+      const z = Z[i]; let s = 0; for (let j = 0; j < K; j++) s += w[j] * z[j];
+      const p = 1 / (1 + Math.exp(-s)), d = y[i] - p, q = p * (1 - p);
+      for (let j = 0; j < K; j++) { g[j] += d * z[j]; const qz = q * z[j]; for (let l = j; l < K; l++) H[j][l] += qz * z[l]; }
+    }
+    for (let j = 0; j < K; j++) { for (let l = 0; l < j; l++) H[j][l] = H[l][j]; if (j) { g[j] -= lam * w[j]; H[j][j] += lam; } else H[0][0] += 1e-6; }
+    const dw = solveLin(H, g); if (!dw) break;
+    let mx = 0; for (let j = 0; j < K; j++) { w[j] += dw[j]; mx = Math.max(mx, Math.abs(dw[j])); }
+    if (mx < 1e-7) break;
+  }
+  const r5 = v => +v.toFixed(5);
+  return { w: w.map(r5), mu: mu.map(r5), sd: sd.map(r5) };
+}
+function lrPred(m, x) { let s = m.w[0]; for (let j = 0; j < x.length; j++) s += m.w[j + 1] * (x[j] - m.mu[j]) / m.sd[j]; return 1 / (1 + Math.exp(-s)); }
+// Kiểm tra walk-forward: học trên các lệnh trước mốc, dự đoán các lệnh sau mốc (3 đợt: 55–70%, 70–85%, 85–100% thời gian).
+// Chỉ dùng mô hình khi nó dự đoán tốt hơn tỷ lệ chung trên dữ liệu mới và nhóm điểm cao thực sự thắng nhiều hơn nhóm thấp.
+function lrWalk(list) {
+  const T = list.filter(x => x.f && x.f.every(Number.isFinite)).sort((a, b) => a.t - b.t), n = T.length;
+  const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+  const side = L => { const a = T.filter(x => (x.f[3] === 1) === L); return { n: a.length, rate: mean(a.map(x => x.y)) }; };
+  const res = { n, base: mean(T.map(x => x.y)), long: side(true), short: side(false), from: n ? T[0].t : 0, to: n ? T[n - 1].t : 0, ok: false };
+  if (n < 120) return { ...res, why: 'few' };
+  const t0 = T[0].t, t1 = T[n - 1].t, cuts = [0.55, 0.7, 0.85].map(q => t0 + (t1 - t0) * q).concat(Infinity), test = [];
+  for (let j = 0; j < 3; j++) {
+    const tr = T.filter(x => x.t < cuts[j]), te = T.filter(x => x.t >= cuts[j] && x.t < cuts[j + 1]);
+    if (tr.length < 80 || !te.length) continue;
+    const m = lrFit(tr.map(x => x.f), tr.map(x => x.y)), b = mean(tr.map(x => x.y));
+    for (const x of te) test.push({ p: lrPred(m, x.f), b, y: x.y, r: x.r });
+  }
+  const N = test.length;
+  if (N < 40) return { ...res, why: 'fewTest', nTest: N };
+  const brier = mean(test.map(x => (x.p - x.y) ** 2)), brier0 = mean(test.map(x => (x.b - x.y) ** 2)), skill = 1 - brier / brier0;
+  const s = test.slice().sort((a, b) => a.p - b.p);
+  const groups = [0, 1, 2].map(j => s.slice(Math.floor(j * N / 3), Math.floor((j + 1) * N / 3)))
+    .map(a => ({ n: a.length, pred: mean(a.map(x => x.p)), rate: mean(a.map(x => x.y)), avgR: mean(a.map(x => x.r)), pLo: a[0].p, pHi: a[a.length - 1].p }));
+  const m = lrFit(T.map(x => x.f), T.map(x => x.y));
+  return { ...res, nTest: N, testFrom: cuts[0], brier, brier0, skill, groups, m, ok: N >= 60 && skill > 0.005 && groups[2].avgR > groups[0].avgR && groups[2].rate > groups[0].rate };
+}
+// Kỳ vọng mỗi lệnh theo R khi xác suất chạm chốt lời trước cắt lỗ là p (đã trừ phí hai chiều); be: xác suất hòa vốn
+function evR(p, e, sl, tp, fee) {
+  const R = Math.abs(e - sl), win = (Math.abs(tp - e) - fee * (e + tp)) / R, loss = -(R + fee * (e + sl)) / R;
+  return { ev: p * win + (1 - p) * loss, be: -loss / (win - loss), win, loss };
 }
 
 /* ---------- Giá cao nhất / thấp nhất dự kiến (1–6 tháng) ---------- */
@@ -965,7 +1198,7 @@ function replayCoin(id, data, opt = {}) {
   const acct = opt.account || 10000, riskPct = opt.risk || 1, atrM = opt.atrMult || 0.5, btc = opt.btc || null;
   const feeOf = L => L && !opt.futOnly ? FEE.spot : FEE.fut;
   const rnd = rng(seedOf(id + ':rnd'));
-  const trades = [], base = []; let nofill = 0, busy = -1, hi = 0, di = 0, bi = 0;
+  const trades = [], base = [], fcs = []; let nofill = 0, busy = -1, hi = 0, di = 0, bi = 0, ended = false;
   const start = Math.max(60, Math.min(n4 - 1, k4.length - 40));
   for (let i = start; i < k4.length - 1; i += step) {
     const tEnd = k4[i].t + 4 * HOUR;
@@ -975,6 +1208,12 @@ function replayCoin(id, data, opt = {}) {
     let a;
     try { a = analyzeCoin(by, null, w, false); } catch { continue; }
     const t4 = a.tfs['4h'], p0 = k4[i].c, bars = k4.slice(i + 1);
+    // chấm tiên đoán giá đúng công thức của bảng (khung 4H, có độ nghiêng), kết quả là giá đóng cửa sau h nến
+    if (opt.fc !== false) {
+      const tilt = a.spec.up - a.spec.top;
+      for (const [key, h] of FC_H) if (i + h < k4.length) { const f = forecast(t4, h, tilt, {}, { per: 6 }); fcs.push([key, k4[i].t, fcPit(f, k4[i + h].c), f.pUp, k4[i + h].c > p0 ? 1 : 0]); }
+    }
+    if (ended) continue;
     const planOf = L => { const pl = (L ? longPlan : tradePlan)(t4, acct, riskPct, atrM); return { ...pl, tp: pl.targets[0] }; };
     // mốc so sánh: hướng ngẫu nhiên, cùng cách vào và thoát lệnh
     const Lr = rnd() < 0.5, pr = planOf(Lr), rr = evalTrade(bars, p0, pr, Lr, { W, H, fee: feeOf(Lr), tol: pr.atr * 0.15 });
@@ -988,16 +1227,18 @@ function replayCoin(id, data, opt = {}) {
     if (st === 'x' || st === 'past') continue;
     const r = evalTrade(bars, p0, pl, s.L, { W, H, fee: feeOf(s.L), tol });
     if (r.out === 'past') continue;
-    if (r.out === 'open') break;
+    if (r.out === 'open') { ended = true; continue; }
     if (r.out === 'nofill') { nofill++; busy = i + W; continue; }
     let trend = null;
     if (btc && id !== 'BTC') { while (bi < btc.length && btc[bi].t + 86400e3 <= tEnd) bi++; trend = btcTrend(btc.slice(Math.max(0, bi - 200), bi)); }
     const conf = s.L ? a.stateL === 'confirmed' : a.state === 'collapsed';
     const lt = light({ id, level: lv, L: s.L, sc: s.sc, conf, st, dist, rr: pl.rr[0], wide: pl.wide, slPct: pl.slPct, btc: trend, live: false }).c;
-    trades.push({ t: k4[i].t, L: s.L, lv, sc: s.sc, out: r.out, r: r.r, rr: pl.rr[0], wide: pl.wide, btc: trend ? trend.dir : null, lt });
+    const al = trend && trend.dir !== 'flat' ? (s.L === (trend.dir === 'up') ? 1 : -1) : 0, vg = volFit(t4.c, 500);
+    const f = lrRow({ sc: s.sc, ad: Math.abs(a.scoreL - a.score), lv, L: s.L, rr: pl.rr[0], slPct: pl.slPct, conf, st, al, vr: vg ? vg.vr : 1 });
+    trades.push({ t: k4[i].t, L: s.L, lv, sc: s.sc, out: r.out, r: r.r, rr: pl.rr[0], wide: pl.wide, btc: trend ? trend.dir : null, lt, f });
     busy = i + 1 + r.j;
   }
-  return { id, trades, base, nofill, from: k4[Math.min(start, k4.length - 1)].t, to: k4[k4.length - 1].t };
+  return { id, trades, base, nofill, fcs, from: k4[Math.min(start, k4.length - 1)].t, to: k4[k4.length - 1].t };
 }
 function rStats(list) {
   const n = list.length, wins = list.filter(x => x.r > 0).length, sum = list.reduce((s, x) => s + x.r, 0);
@@ -1101,7 +1342,7 @@ function personalWeights(js) {
   return w;
 }
 
-const API = { perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+const API = { invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
