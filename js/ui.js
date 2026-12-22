@@ -1146,7 +1146,7 @@ function macScoreHTML(R, line) {
 function mlScoreHTML(sc) {
   const ml = sc.ml; if (!ml) return '';
   const h = '<h4 style="margin:12px 0 4px">Học máy: 60 cây quyết định so với hồi quy logistic</h4>';
-  if (ml.why) return h + `<p class="small" style="margin:0">Chưa đủ lệnh quá khứ để thử (cần khoảng 120 lệnh, đang có ${ml.n}).</p>`;
+  if (ml.why) return h + `<p class="small" style="margin:0">${ml.why === 'fewTest' ? `Chưa đủ lệnh để kiểm tra trên giai đoạn mới (${nVi(ml.nTest || 0)} lệnh, cần ít nhất 40)` : `Chưa đủ lệnh quá khứ để thử (cần khoảng 120 lệnh, đang có ${ml.n})`}.</p>`;
   const sk = x => (x >= 0 ? '' : '−') + Math.abs(x * 100).toFixed(1).replace('.', ',') + '%';
   const why = ml.skill <= 0.005 ? `chưa dự đoán tốt hơn tỷ lệ chung (${sk(ml.skill)})`
     : !(ml.brier < ml.brierLr * 0.995) ? `chưa tốt hơn rõ hồi quy logistic (học máy ${sk(ml.skill)}, logistic ${sk(ml.skillLr)})`
@@ -1422,7 +1422,7 @@ function dxSide(id, L) {
   }
   if (!S.score || !!S.score.sim !== !D.live) return { ...o, err: 'noscore' };
   const dx = dxSet(); if (!dx || S.score.yv !== 21) return { ...o, err: 'old' };
-  const sideR = L ? dx.long : dx.short, model = !!(dx.ok && dx.m && dx.m.mu.length === Q.DX_K.length), edx = S.score.edx, er = !model && Q.edgeOk(edx, L);
+  const sideR = L ? dx.long : dx.short, model = !!(S.score.lp && dx.ok && dx.m && dx.m.mu.length === Q.DX_K.length), edx = S.score.edx, er = !model && Q.edgeOk(edx, L);
   if (!model && !er && !(sideR && sideR.n >= 30)) return { ...o, err: 'few' };
   const vg = Q.volFit(a.tfs['4h'].c, 500), rg = regOf(id), cv = cvdFor(id), vq = Q.vpRel(vpFor(id), pl, L);
   const x = Q.dxRow({ sc, so, L, rr: pl.rr[0], slPct: pl.slPct, wide: pl.wide, conf: L ? a.stateL === 'confirmed' : a.state === 'collapsed', st: st[0], al: btcAl(id, L), vr: vg ? vg.vr : 1, ra: Q.regAlign(rg, L), cf: Q.cvdFlow(cv, L), cd: Q.cvdDiv(cv, L), vs: vq && vq.sup ? 1 : 0, vo: vq && vq.obs != null ? 1 : 0 });
@@ -1511,7 +1511,8 @@ function dxScoreHTML(sc) {
   if (dx.why) return h + `<p class="small" style="margin:0">Mới có ${nVi(dx.n)} tình huống quá khứ nên nút Chẩn đoán dùng tỷ lệ chung: Long chạm chốt lời 1 trước cắt lỗ ${pct(dx.long.rate)}, Short ${pct(dx.short.rate)}.</p>`;
   const G = dx.groups, lab = ['Nhóm app chấm thấp', 'Nhóm giữa', 'Nhóm app chấm cao'];
   const rows = G.map((g, j) => `<tr><td>${lab[j]} <small class="mute">(${pct(g.pLo)}–${pct(g.pHi)})</small></td><td>${nVi(g.n)}</td><td>${pct(g.pred)}</td><td>${pct(g.rate)}</td><td class="${cls(g.avgR)}">${fmtR(g.avgR)}</td></tr>`).join('');
-  const v = dx.ok ? ['okbox', `Mô hình đang được dùng: ở giai đoạn mới (từ ${fmtDay(dx.testFrom, 1)}), nhóm app chấm cao thực tế chạm chốt lời ${pct(G[2].rate)}, nhóm chấm thấp ${pct(G[0].rate)}.${dx.cal && dx.cal.b < 0.9 ? ' Mô hình hơi tự tin quá mức nên app đã kéo con số về gần tỷ lệ chung cho khớp thực tế.' : ''}`]
+  const v = dx.ok && !sc.lp && sc.yv === 21 ? ['warnbox', `Bài kiểm tra của lần chấm này chưa bỏ khoảng 30 ngày ngay trước mỗi mốc, nên app tạm không dùng mô hình này: nút Chẩn đoán dùng cách tính thận trọng theo R:R tại giá vào. App sẽ tự chấm lại khi mở với giá thật.`]
+    : dx.ok ? ['okbox', `Mô hình đang được dùng: ở giai đoạn mới (từ ${fmtDay(dx.testFrom, 1)}), nhóm app chấm cao thực tế chạm chốt lời ${pct(G[2].rate)}, nhóm chấm thấp ${pct(G[0].rate)}.${dx.cal && dx.cal.b < 0.9 ? ' Mô hình hơi tự tin quá mức nên app đã kéo con số về gần tỷ lệ chung cho khớp thực tế.' : ''}`]
     : ['warnbox', `Mô hình chưa dự đoán tốt hơn tỷ lệ chung ở giai đoạn mới, nên nút Chẩn đoán dùng tỷ lệ chung: Long ${pct(dx.long.rate)}, Short ${pct(dx.short.rate)} chạm chốt lời 1 trước cắt lỗ.`];
   return h + `<p class="small" style="margin:0 0 6px">Mỗi 8 giờ trong quá khứ, app chọn ngẫu nhiên Long hoặc Short và vào theo kế hoạch của app (${nVi(dx.n)} tình huống), rồi học xem tình huống nào hay chạm chốt lời 1 trước cắt lỗ. Học trên giai đoạn cũ, chấm trên ${nVi(dx.nTest)} tình huống mới hơn mà mô hình chưa thấy.</p>
     <div class="${v[0]}">${v[1]}</div>
@@ -2141,7 +2142,7 @@ function sigTrack() {
 let scoreBusy = false, scoreProg = '', scoreErrAt = 0;
 function autoScore() {
   if (!D.live || scoreBusy || document.hidden) return;
-  if (S.score && !S.score.sim && Date.now() - S.score.t < 24 * 3600e3 && S.score.dx && S.score.tg && S.score.yv === 21) return;   // tg: đã chấm theo bộ lọc xu hướng 4 giờ (bản 20); yv 21: thắng = chạm chốt lời 1 trước khi giữ tới lúc chạm (bản 21)
+  if (S.score && !S.score.sim && Date.now() - S.score.t < 24 * 3600e3 && S.score.dx && S.score.tg && S.score.yv === 21 && S.score.lp) return;   // tg: đã chấm theo bộ lọc xu hướng 4 giờ (bản 20); yv 21: thắng = chạm chốt lời 1 trước khi giữ tới lúc chạm (bản 21); lp: kiểm tra mô hình có bỏ 30 ngày trước mỗi mốc (bản 21.1)
   if (Date.now() - scoreErrAt < 3600e3) return;
   runScore(true);
 }
@@ -2177,17 +2178,18 @@ async function runScore(auto) {
     const fc = Q.fcCalib(runs.flatMap(r => r.fcs || []));
     // Bản 21: học trên kết quả khi giữ lệnh tới lúc chạm chốt lời 1 hoặc cắt lỗ (theo dõi tối đa 30 ngày), không còn tính lệnh hết 5 ngày là thua
     const rows = runs.flatMap(r => r.trades.filter(x => x.f && x.yl != null).map(x => ({ t: x.t, f: x.f, y: x.yl, r: x.rl })));
-    const lr = Q.lrWalk(rows);
+    // Bản 21.1: kết quả giữ lệnh cần tới 30 ngày mới biết, nên khi kiểm tra bỏ các lệnh vào trong 30 ngày ngay trước mỗi mốc
+    const lr = Q.lrWalk(rows, { lag: Q.ED_LAG });
     scoreProg = 'Đang thử mô hình học máy…'; renderScoreHead(); await new Promise(r => setTimeout(r, 30));
-    let ml = null; try { ml = Q.mlWalk(rows); } catch {}
+    let ml = null; try { ml = Q.mlWalk(rows, { lag: Q.ED_LAG }); } catch {}
     scoreProg = 'Đang học mô hình chẩn đoán…'; renderScoreHead(); await new Promise(r => setTimeout(r, 30));
-    let dx = null; try { dx = Q.lrWalk(runs.flatMap(r => r.base.filter(x => x.f && x.yl != null).map(x => ({ t: x.t, f: x.f, y: x.yl, r: x.rl }))), { li: 4 }); } catch {}
+    let dx = null; try { dx = Q.lrWalk(runs.flatMap(r => r.base.filter(x => x.f && x.yl != null).map(x => ({ t: x.t, f: x.f, y: x.yl, r: x.rl }))), { li: 4, lag: Q.ED_LAG }); } catch {}
     // Tỷ lệ thắng theo R:R tại giá khớp thật, cách tính thận trọng (khi mô hình chi tiết chưa đạt): ed cho lệnh có tín hiệu, edx cho lệnh
     // vào ngẫu nhiên (phía chưa có tín hiệu). now = nến 4 giờ mới nhất, để biết 60 ngày gần nhất
     let ed = null, edx = null; const tl = runs.map(r => r.to).filter(Number.isFinite), now = tl.length ? Math.max(...tl) : Date.now();
     try { ed = Q.edgeWalk(runs.flatMap(r => r.trades.map(x => ({ t: x.t, L: x.L, rr: x.rf, y: x.yl, r: x.rl }))), { now }); } catch {}
     try { edx = Q.edgeWalk(runs.flatMap(r => r.base.filter(x => x.f).map(x => ({ t: x.t, L: x.L, rr: x.rf, y: x.yl, r: x.rl }))), { now }); } catch {}
-    S.score = { t: Date.now(), sim: !live, ids: runs.map(r => r.id), res: Q.scorecard(runs), fc, lr, ml, dx, ed, edx, tg: 1, yv: 21 };
+    S.score = { t: Date.now(), sim: !live, ids: runs.map(r => r.id), res: Q.scorecard(runs), fc, lr, ml, dx, ed, edx, tg: 1, yv: 21, lp: 1 };
     save();
   } catch { scoreErrAt = Date.now(); if (!auto) toast('Chưa chấm điểm được (lỗi mạng hoặc Binance giới hạn). Thử lại sau ít phút.'); }
   scoreBusy = false; renderScore(); dxRefresh();
@@ -2247,13 +2249,13 @@ function edScoreHTML(sc) {
 function lrScoreHTML(sc) {
   const lr = sc.lr; if (!lr) return '';
   const h = '<h4 style="margin:12px 0 4px">Xác suất thắng của từng lệnh</h4>';
-  if (lr.why) return h + `<p class="small" style="margin:0">Mới có ${lr.n} lệnh quá khứ (cần khoảng 120 trở lên) nên app chưa học được mô hình xác suất. Tỷ lệ chung: LONG chạm chốt lời 1 trước cắt lỗ ${pct(lr.long.rate)} (${lr.long.n} lệnh), SHORT ${pct(lr.short.rate)} (${lr.short.n} lệnh).</p>`;
+  if (lr.why) return h + `<p class="small" style="margin:0">${lr.why === 'fewTest' ? `Chưa đủ lệnh để kiểm tra mô hình trên giai đoạn mới (${nVi(lr.nTest || 0)} lệnh, cần ít nhất 40)` : `Mới có ${lr.n} lệnh quá khứ (cần khoảng 120 trở lên)`} nên app chưa học được mô hình xác suất. Tỷ lệ chung: LONG chạm chốt lời 1 trước cắt lỗ ${pct(lr.long.rate)} (${lr.long.n} lệnh), SHORT ${pct(lr.short.rate)} (${lr.short.n} lệnh).</p>`;
   const G = lr.groups, lab = ['Nhóm app chấm thấp', 'Nhóm giữa', 'Nhóm app chấm cao'];
   const rows = G.map((g, j) => `<tr><td>${lab[j]} <small class="mute">(${pct(g.pLo)}–${pct(g.pHi)})</small></td><td>${g.n}</td><td>${pct(g.pred)}</td><td>${pct(g.rate)}</td><td class="${cls(g.avgR)}">${fmtR(g.avgR)}</td></tr>`).join('');
-  const v = lr.ok && !sc.lp && sc.yv === 21 ? ['warnbox', `Bài kiểm tra của lần chấm này chưa bỏ khoảng 30 ngày ngay trước mỗi mốc, nên mô hình có thể đã thấy trước một phần kết quả. App tạm không dùng mô hình này: bảng Tín hiệu tính tỷ lệ thắng theo R:R tại giá vào của từng mã (xem mục dưới).`]
+  const v = lr.ok && !sc.lp && sc.yv === 21 ? ['warnbox', `Bài kiểm tra của lần chấm này chưa bỏ khoảng 30 ngày ngay trước mỗi mốc, nên mô hình có thể đã thấy trước một phần kết quả. App tạm không dùng mô hình này: bảng Tín hiệu tính tỷ lệ thắng theo R:R tại giá vào của từng mã (xem mục dưới). App sẽ tự chấm lại khi mở với giá thật.`]
     : lr.ok ? ['okbox', `Mô hình đang được dùng: ở giai đoạn mới (từ ${fmtDay(lr.testFrom, 1)}), nhóm app chấm cao thực tế chạm chốt lời ${pct(G[2].rate)}, nhóm chấm thấp ${pct(G[0].rate)}. Sai số dự đoán thấp hơn ${Math.max(1, Math.round(lr.skill * 100))}% so với chỉ dùng tỷ lệ chung.`]
     : ['warnbox', `Mô hình chưa dự đoán tốt hơn tỷ lệ chung ở giai đoạn mới (tỷ lệ chung: LONG ${pct(lr.long.rate)}, SHORT ${pct(lr.short.rate)} chạm chốt lời 1 trước cắt lỗ), nên ${sc.yv === 21 ? 'bảng Tín hiệu tính tỷ lệ thắng theo R:R tại giá vào của từng mã (xem mục dưới)' : 'app chỉ hiện tỷ lệ chung'}.`];
-  return h + `<p class="small" style="margin:0 0 6px">App học từ ${nVi(lr.n)} lệnh quá khứ ở trên xem kiểu lệnh nào hay chạm chốt lời 1 trước cắt lỗ (hồi quy logistic).${sc.yv === 21 ? ' Thắng tính khi giữ lệnh tới lúc chạm chốt lời 1 hoặc cắt lỗ (theo dõi tối đa 30 ngày; lệnh vào trong 30 ngày gần nhất chưa đủ thời gian nên chưa tính).' : ''} Học trên lệnh cũ rồi chấm trên ${nVi(lr.nTest)} lệnh mới hơn mà mô hình chưa thấy.</p>
+  return h + `<p class="small" style="margin:0 0 6px">App học từ ${nVi(lr.n)} lệnh quá khứ ở trên xem kiểu lệnh nào hay chạm chốt lời 1 trước cắt lỗ (hồi quy logistic).${sc.yv === 21 ? ' Thắng tính khi giữ lệnh tới lúc chạm chốt lời 1 hoặc cắt lỗ (theo dõi tối đa 30 ngày; lệnh vào trong 30 ngày gần nhất chưa đủ thời gian nên chưa tính).' : ''} Học trên lệnh cũ${sc.lp ? ' (bỏ các lệnh vào trong 30 ngày ngay trước mỗi mốc, vì cần tới 30 ngày mới biết kết quả của chúng)' : ''} rồi chấm trên ${nVi(lr.nTest)} lệnh mới hơn mà mô hình chưa thấy.</p>
     <div class="${v[0]}">${v[1]}</div>
     <div class="scroll"><table class="sctab"><thead><tr><th>Lệnh giai đoạn mới</th><th>Số lệnh</th><th>App dự đoán</th><th>Thực tế chạm chốt lời</th><th>TB mỗi lệnh</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${lr.m ? topFactors(lr.m) : ''}`;

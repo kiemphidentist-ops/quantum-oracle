@@ -908,15 +908,17 @@ function lrFit(X, y, lam = 2) {
 function lrPred(m, x) { let s = m.w[0]; for (let j = 0; j < x.length; j++) s += m.w[j + 1] * (x[j] - m.mu[j]) / m.sd[j]; return 1 / (1 + Math.exp(-s)); }
 // Kiểm tra walk-forward: học trên các lệnh trước mốc, dự đoán các lệnh sau mốc (3 đợt: 55–70%, 70–85%, 85–100% thời gian).
 // Chỉ dùng mô hình khi nó dự đoán tốt hơn tỷ lệ chung trên dữ liệu mới và nhóm điểm cao thực sự thắng nhiều hơn nhóm thấp.
+// o.lag (bản 21.1): bỏ các lệnh vào trong khoảng này ngay trước mỗi mốc. Kết quả giữ lệnh tới 30 ngày của chúng có thể rơi vào
+// giai đoạn kiểm tra; nếu vẫn học từ chúng thì mô hình đã thấy trước một phần kết quả và trông giỏi hơn thực tế.
 function lrWalk(list, o = {}) {
-  const T = list.filter(x => x.f && x.f.every(Number.isFinite)).sort((a, b) => a.t - b.t), n = T.length, li = o.li ?? 3;
+  const T = list.filter(x => x.f && x.f.every(Number.isFinite)).sort((a, b) => a.t - b.t), n = T.length, li = o.li ?? 3, lag = o.lag || 0;
   const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
   const side = L => { const a = T.filter(x => (x.f[li] === 1) === L); return { n: a.length, rate: mean(a.map(x => x.y)) }; };
   const res = { n, base: mean(T.map(x => x.y)), long: side(true), short: side(false), from: n ? T[0].t : 0, to: n ? T[n - 1].t : 0, ok: false };
   if (n < 120) return { ...res, why: 'few' };
   const t0 = T[0].t, t1 = T[n - 1].t, cuts = [0.55, 0.7, 0.85].map(q => t0 + (t1 - t0) * q).concat(Infinity), test = [];
   for (let j = 0; j < 3; j++) {
-    const tr = T.filter(x => x.t < cuts[j]), te = T.filter(x => x.t >= cuts[j] && x.t < cuts[j + 1]);
+    const tr = T.filter(x => x.t < cuts[j] - lag), te = T.filter(x => x.t >= cuts[j] && x.t < cuts[j + 1]);
     if (tr.length < 80 || !te.length) continue;
     const m = lrFit(tr.map(x => x.f), tr.map(x => x.y)), b = mean(tr.map(x => x.y));
     for (const x of te) test.push({ p: lrPred(m, x.f), b, y: x.y, r: x.r });
@@ -2064,11 +2066,11 @@ function gbmPred(m, x) { let s = m.f0; for (const t of m.trees) s += m.lr * gbmT
 function mlWalk(list, o = {}) {
   const T = list.filter(x => x.f && x.f.every(Number.isFinite)).sort((a, b) => a.t - b.t), n = T.length;
   const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
-  const res = { n, k: n ? T[0].f.length : 0, ok: false };
+  const res = { n, k: n ? T[0].f.length : 0, ok: false }, lag = o.lag || 0;   // lag: như lrWalk
   if (n < 120) return { ...res, why: 'few' };
   const t0 = T[0].t, t1 = T[n - 1].t, cuts = [0.55, 0.7, 0.85].map(q => t0 + (t1 - t0) * q).concat(Infinity), test = [];
   for (let j = 0; j < 3; j++) {
-    const tr = T.filter(x => x.t < cuts[j]), te = T.filter(x => x.t >= cuts[j] && x.t < cuts[j + 1]);
+    const tr = T.filter(x => x.t < cuts[j] - lag), te = T.filter(x => x.t >= cuts[j] && x.t < cuts[j + 1]);
     if (tr.length < 80 || !te.length) continue;
     const X = tr.map(x => x.f), Y = tr.map(x => x.y), g = gbmFit(X, Y, o); if (!g) continue;
     const m = lrFit(X, Y), b = mean(Y);
