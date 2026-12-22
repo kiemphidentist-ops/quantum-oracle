@@ -76,6 +76,7 @@
   <div class="row" style="margin-top:4px"><h1 class="bdh">Bảng tín hiệu Long / Short</h1></div>
   <p class="small mute" style="margin:4px 0 6px" id="bdSum">Đang tải…</p>
   <p class="btcbar small" id="btcBar" hidden></p>
+  <div class="btcbar small" id="dayBar" hidden></div>
 
   <details class="card help" id="help">
     <summary>Cách đọc bảng (dành cho người mới)</summary>
@@ -109,6 +110,8 @@
       <li><b class="futtag" style="margin:0">Futures</b>: mã chỉ giao dịch trên Binance Futures (hợp đồng tương lai), không mua được trên Spot. <b class="futtag idx" style="margin:0">Chỉ số</b>: BTCDOM (tỷ lệ thống trị của Bitcoin) và ALL (rổ coin), không phải coin.</li>
       <li><b class="warn">⚠ xa 20%</b> dưới giá Cắt lỗ: giá đang biến động rất mạnh nên điểm cắt lỗ ở xa (hơn 15% so với giá vào; app không bao giờ đặt xa quá 20%). Mã như vậy không được xếp “mạnh”, người mới nên bỏ qua.</li>
       <li><b>🧪 Giao dịch thử</b>: bấm vào một dòng rồi chọn “Giao dịch thử” để tập vào lệnh bằng tiền ảo theo giá thật. App tự khớp lệnh, chốt lời, cắt lỗ và trừ phí; xem kết quả ở thẻ Danh mục.</li>
+      <li><b>🧮 Tính khối lượng</b>: bấm vào một dòng rồi chọn “Tính khối lượng”. App tính số coin nên vào để nếu chạm cắt lỗ bạn chỉ mất đúng % vốn đã chọn (gồm cả phí), đòn bẩy nên dùng, tiền ký quỹ, giá thanh lý ước tính và các bước đặt lệnh trên Binance.</li>
+      <li><b>Giới hạn lỗ mỗi ngày</b> (đặt trong Cài đặt, mặc định 3% vốn hoặc 3 lệnh thua liên tiếp): chạm giới hạn thì app khóa giao dịch thử tới hết ngày và nhắc bạn dừng giao dịch thật. Người thắng lâu dài là người biết dừng khi đang thua.</li>
       <li><b>Bảng điểm</b> (ngay dưới phần này): nếu vào mọi tín hiệu trong khoảng 5 tháng qua thì thắng bao nhiêu, lãi hay lỗ sau phí, so với vào lệnh ngẫu nhiên. Xem trước khi tin tín hiệu.</li>
       <li><b>Bấm vào một dòng</b> để xem chi tiết cả hai phía, khối lượng nên vào theo vốn của bạn, tiên đoán 7 và 30 ngày, và mở biểu đồ.</li>
     </ul>
@@ -163,7 +166,8 @@
   <div class="card" style="margin-top:12px">
     <div class="row"><h3 style="margin:0" id="plTitle">Kế hoạch gợi ý (short, khung 4H)</h3><span class="sp"></span>
       <label style="width:120px">Vốn ($)<input id="plAcc" type="number" inputmode="decimal" min="0"></label>
-      <label style="width:90px">Rủi ro %<input id="plRisk" type="number" inputmode="decimal" step="0.1" min="0.1"></label></div>
+      <label style="width:90px">Rủi ro %<input id="plRisk" type="number" inputmode="decimal" step="0.1" min="0.1"></label>
+      <button class="sm" id="plCalc" style="align-self:end">🧮 Tính khối lượng</button></div>
     <div class="plan" id="plan" style="margin-top:10px"></div>
     <div class="chartbox" style="height:min(50vh,340px)"><canvas id="pkChart"></canvas></div>
   </div>
@@ -182,7 +186,7 @@
     <div class="row"><h2 style="margin:0">🧪 Giao dịch thử bằng tiền ảo</h2><span class="sp"></span><button class="pri sm" id="ppAdd">+ Lệnh thử</button></div>
     <div id="ppBox" style="margin-top:10px"></div>
   </div>
-  <div class="row" style="margin-top:22px"><h2 style="margin:0">Danh mục thật của bạn</h2><span class="sp"></span><button class="pri" id="addTrade">+ Giao dịch</button></div>
+  <div class="row" style="margin-top:22px"><h2 style="margin:0">Danh mục thật của bạn</h2><span class="sp"></span><button class="sm" id="calcOpen">🧮 Tính khối lượng</button><button class="pri sm" id="addTrade">+ Giao dịch</button></div>
   <div class="grid g2" style="margin-top:12px">
     <div class="card"><h3>Tổng quan</h3><div id="pfSum"></div></div>
     <div class="card"><h3>Tỷ trọng</h3><div id="pfPie" class="pie"></div></div>
@@ -251,6 +255,8 @@
       <p class="small mute" style="margin:0">Quét tất cả mã tốn khoảng 3–5 MB dữ liệu mỗi lần. Trên điện thoại dùng 4G, nên chọn 150 mã và 60 phút.</p>
       <label>Tần suất làm mới (giây)<input type="number" id="cfEvery" min="30"></label>
       <div class="fg"><label>Vốn tài khoản ($)<input type="number" id="cfAcc"></label><label>Rủi ro mỗi lệnh (%)<input type="number" id="cfRisk" step="0.1"></label></div>
+      <div class="fg"><label>Lỗ tối đa mỗi ngày (%)<input type="number" id="cfDayLoss" step="0.5" min="0" inputmode="decimal"></label><label>Nghỉ khi thua liền (lệnh)<input type="number" id="cfDayStreak" step="1" min="0" inputmode="numeric"></label></div>
+      <p class="small mute" style="margin:0">Chạm một trong hai mức: app khóa giao dịch thử tới hết ngày và nhắc bạn dừng giao dịch thật (lệnh thật tính theo nhật ký). Nhập 0 để tắt.</p>
       <label>Biên ATR cộng trên đỉnh cho stop-loss<input type="number" id="cfAtr" step="0.1"></label>
       <label class="row" style="color:var(--ink)"><input type="checkbox" id="cfUseBT" style="width:auto;min-height:0"> Dùng trọng số hiệu chỉnh từ backtest</label>
       <label class="row" style="color:var(--ink)"><input type="checkbox" id="cfUseJ" style="width:auto;min-height:0"> Dùng trọng số cá nhân từ nhật ký</label>
@@ -305,6 +311,17 @@
   <label>Loại tài khoản<select id="ppAcct"><option value="fut">Futures (phí 0,05% mỗi chiều)</option><option value="spot">Spot (phí 0,1% mỗi chiều, chỉ Long)</option></select></label>
   <div id="ppPrev" class="capbox"></div>
   <div class="row"><button type="button" class="ghost" id="ppCancel">Hủy</button><button class="pri" id="ppOk" value="ok">Mở lệnh thử</button></div>
+</form></dialog>
+
+<dialog id="dCalc"><form method="dialog" id="fCalc">
+  <div class="row"><h2 style="margin:0">🧮 Tính khối lượng và đòn bẩy</h2><span class="sp"></span><button type="button" class="ghost sm" id="ccX" style="flex:none" aria-label="Đóng">✕</button></div>
+  <p class="small mute" style="margin:0" id="ccNote"></p>
+  <div class="fg"><label>Coin<input id="ccCoin" list="allSyms" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã, ví dụ BTC"></label><label>Hướng<select id="ccSide"><option value="long">Long</option><option value="short">Short</option></select></label></div>
+  <div class="fg"><label>Vốn tài khoản ($)<input id="ccAcc" type="number" step="any" min="0" inputmode="decimal"></label><label>Rủi ro mỗi lệnh (%)<input id="ccRisk" type="number" step="0.1" min="0.1" inputmode="decimal"></label></div>
+  <div class="fg"><label>Giá vào ($)<input id="ccEntry" type="number" step="any" inputmode="decimal"></label><label>Cắt lỗ ($)<input id="ccSL" type="number" step="any" inputmode="decimal"></label></div>
+  <div class="fg"><label>Chốt lời ($)<input id="ccTP" type="number" step="any" inputmode="decimal" placeholder="Không bắt buộc"></label><label>Loại tài khoản<select id="ccAcct"><option value="fut">Futures</option><option value="spot">Spot (chỉ Long)</option></select></label></div>
+  <div id="ccOut" class="capbox"></div>
+  <div class="row"><button type="button" class="ghost" id="ccClose">Đóng</button><button type="button" id="ccJ">Ghi nhật ký</button><button type="button" class="pri" id="ccPaper">🧪 Giao dịch thử</button></div>
 </form></dialog>
 
 <dialog id="dJ"><form method="dialog" id="fJ">

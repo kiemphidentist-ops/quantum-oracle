@@ -766,8 +766,13 @@ const HOUR = 3600e3;
 // Coin có hợp đồng vĩnh cửu USDT để Short không (null = chưa biết, ví dụ khi chạy giả lập)
 function hasPerp(id) {
   if (!futInfo.coins) return null;
+  return !!perpOf(id);
+}
+// Tên hợp đồng vĩnh cửu USDT của coin trên Binance Futures (ví dụ PEPE → 1000PEPE: mỗi đơn vị là 1000 PEPE), null nếu không có
+function perpOf(id) {
+  if (!futInfo.coins) return null;
   const alias = { LUNA: 'LUNA2', RAY: 'RAYSOL', DODO: 'DODOX' }[id];
-  return [id, '1000' + id, '10000' + id, '1000000' + id, '1M' + id, alias].some(x => x && futInfo.coins.has(x + 'USDT'));
+  return [id, '1000' + id, '10000' + id, '1000000' + id, '1M' + id, alias].find(x => x && futInfo.coins.has(x + 'USDT')) || null;
 }
 // o = { id, side: 'long'|'short', market, entry, sl, tp: [tp1, tp2?], qty, fee, at, exp }
 function paperNew(o) {
@@ -850,6 +855,68 @@ function paperStats(list, start) {
   return { n: done.length, wins, rate: done.length ? wins / done.length : 0, pnl: eq - start, bal: eq,
     avgR: rs.length ? rs.reduce((s, x) => s + x, 0) / rs.length : 0, pf: gl ? gw / gl : gw ? Infinity : 0, mdd,
     best: done.length ? Math.max(...done.map(p => p.pnl)) : 0, worst: done.length ? Math.min(...done.map(p => p.pnl)) : 0, curve };
+}
+
+/* ---------- Máy tính khối lượng, đòn bẩy và giới hạn lỗ mỗi ngày ---------- */
+const LEVS = [1, 2, 3, 5, 10, 20, 50];
+// Tỷ lệ ký quỹ duy trì ở bậc nhỏ nhất của Binance Futures, lấy thận trọng: BTC, ETH 0,5%; coin khác 1%
+const mmrOf = id => id === 'BTC' || id === 'ETH' ? 0.005 : 0.01;
+// Giá thanh lý ước tính của một vị thế ký quỹ Isolated (ký quỹ = giá trị lệnh / đòn bẩy), theo công thức của Binance, bỏ qua phí.
+// Long 1 lần: không bị thanh lý (trả về 0).
+function liqPrice(e, lev, L, mmr = 0.01) { return L ? Math.max(0, e * (1 - 1 / lev) / (1 - mmr)) : e * (1 + 1 / lev) / (1 + mmr); }
+// Khối lượng sao cho nếu chạm cắt lỗ thì số tiền lỗ, gồm phí vào và ra lệnh, đúng bằng % rủi ro của vốn.
+// o = { acc, riskPct, entry, sl, tp?, side: 'long'|'short', acct: 'fut'|'spot', mmr? }
+function sizeCalc(o) {
+  const L = o.side !== 'short', e = +o.entry, sl = +o.sl, tp = +o.tp || 0, acc = +o.acc, risk = +o.riskPct;
+  const fee = FEE[o.acct] ?? FEE.fut, mmr = o.mmr ?? 0.01, errs = [];
+  if (!(acc > 0)) errs.push('acc');
+  if (!(risk > 0)) errs.push('risk');
+  if (!(e > 0)) errs.push('entry');
+  if (!(sl > 0)) errs.push('sl');
+  else if (e > 0 && (L ? sl >= e : sl <= e)) errs.push('slSide');
+  if (tp && e > 0 && (L ? tp <= e : tp >= e)) errs.push('tpSide');
+  if (!L && o.acct === 'spot') errs.push('spotShort');
+  if (errs.length) return { errs };
+  const riskUsd = acc * risk / 100, per = Math.abs(e - sl) + fee * (e + sl);
+  let qty = riskUsd / per, capped = false;
+  if (o.acct === 'spot' && qty * e * (1 + fee) > acc) { qty = acc / (e * (1 + fee)); capped = true; }
+  const notional = qty * e, loss = qty * per, slPct = Math.abs(e - sl) / e;
+  const gain = tp ? qty * (Math.abs(tp - e) - fee * (e + tp)) : 0;
+  // Mỗi mức đòn bẩy: ký quỹ cần, giá thanh lý. 'liq' = bị thanh lý trước khi chạm cắt lỗ, 'cash' = không đủ vốn ký quỹ,
+  // 'tight' = giá thanh lý cách giá vào chưa tới 2 lần khoảng cắt lỗ (nhảy giá mạnh có thể bị thanh lý), 'ok' = an toàn.
+  const rows = o.acct === 'spot' ? [] : LEVS.map(lev => {
+    const liq = liqPrice(e, lev, L, mmr), margin = notional / lev, dist = liq > 0 ? Math.abs(liq - e) / e : 1;
+    return { lev, margin, liq, dist, st: (L ? liq >= sl : liq <= sl) ? 'liq' : margin > acc ? 'cash' : dist < 2 * slPct ? 'tight' : 'ok' };
+  });
+  // Đòn bẩy cao nhất mà giá thanh lý vẫn cách giá vào ít nhất 2 lần khoảng cắt lỗ
+  const safe = Math.max(1, Math.min(125, Math.floor(1 / (mmr + 2 * slPct * (L ? 1 - mmr : 1 + mmr)))));
+  // Gợi ý: mức thấp nhất vừa an toàn vừa chỉ cần ký quỹ tối đa nửa vốn
+  const rec = rows.find(r => r.st === 'ok' && r.margin <= acc / 2) || rows.find(r => r.st === 'ok') || null;
+  return { errs, L, e, sl, tp, acc, risk, fee, mmr, riskUsd, qty, notional, loss, gain, rr: tp ? gain / loss : 0, slPct, need: notional / acc, capped, rows, rec, safe };
+}
+// Đầu ngày theo giờ trên máy người dùng
+function dayStart(t = Date.now()) { const d = new Date(t); d.setHours(0, 0, 0, 0); return +d; }
+// Giao dịch thử trong ngày: số dư lúc đầu ngày, lãi/lỗ đã chốt hôm nay, số lệnh đã đóng, chuỗi thua liên tiếp gần nhất hôm nay
+function paperDay(list, start, now = Date.now()) {
+  const t0 = dayStart(now), done = list.filter(p => p.st === 'closed' && p.closedAt <= now).sort((a, b) => a.closedAt - b.closedAt);
+  let bal0 = start, pnl = 0, n = 0, streak = 0;
+  for (const p of done) {
+    if (p.closedAt < t0) { bal0 += p.pnl; continue; }
+    pnl += p.pnl; n++; streak = p.pnl < 0 ? streak + 1 : 0;
+  }
+  return { bal0, pnl, n, streak };
+}
+// Lệnh thật ghi trong nhật ký ở một ngày (YYYY-MM-DD). Nhật ký không có khối lượng nên quy đổi: R × % rủi ro mỗi lệnh ≈ % vốn.
+function journalDay(entries, date, riskPct) {
+  const res = journalStats(entries.filter(e => e.date === date)).res.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  let r = 0, streak = 0;
+  for (const e of res) { if (e.r != null) r += e.r; streak = (e.r != null ? e.r < 0 : e.pnlPct < 0) ? streak + 1 : 0; }
+  return { r, n: res.length, streak, pct: r * riskPct };
+}
+// lim = { loss: % vốn đầu ngày, streak: số lệnh thua liên tiếp }; 0 = tắt
+function dayCheck(lostPct, streak, lim) {
+  const byLoss = lim.loss > 0 && lostPct >= lim.loss - 1e-9, byStreak = lim.streak > 0 && streak >= lim.streak;
+  return { byLoss, byStreak, hit: byLoss || byStreak, leftPct: lim.loss > 0 ? Math.max(0, lim.loss - lostPct) : Infinity };
 }
 
 /* ---------- Bảng điểm tín hiệu ---------- */
@@ -1034,7 +1101,7 @@ function personalWeights(js) {
   return w;
 }
 
-const API = { fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+const API = { perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;

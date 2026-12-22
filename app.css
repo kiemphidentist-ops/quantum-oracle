@@ -247,3 +247,17 @@ img.shot{max-width:100%;border-radius:10px;border:1px solid var(--line);margin-t
 #ppPrev .k{color:var(--mute)}
 #ppPrev .warn{color:var(--warn)}
 @media(max-width:520px){#ppCard .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* v11: máy tính khối lượng, giới hạn lỗ mỗi ngày */
+.btcbar.hit{border-color:#ff5d6c88;background:#1f0c10}
+#dayBar{display:grid;gap:3px}#dayBar[hidden]{display:none}
+#ppDay{display:grid;gap:3px;margin-bottom:8px}
+.ccbig b{font-size:17px}
+.cctab{margin:4px 0;font-size:13px}
+.cctab th,.cctab td{padding:6px 5px;text-align:left;vertical-align:top}
+.cctab td small{font-size:11.5px}
+.cctab tr.rec td{background:#0b1a12}
+.cctab tr.rec td:first-child{font-weight:700;color:var(--up)}
+#ccOut .okbox,#ccOut .warnbox{font-size:13.5px;padding:8px 10px}
+#dCalc .row button{white-space:nowrap;font-size:14px;padding-inline:8px}#dCalc #ccClose{flex:none;padding-inline:14px}
+button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:380px){#dCalc .row button{font-size:13px;padding-inline:6px}#dCalc #ccClose{padding-inline:10px}}
