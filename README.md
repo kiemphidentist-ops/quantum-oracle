@@ -25,6 +25,14 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Xác suất chạm chốt lời 1 trước cắt lỗ cho từng tín hiệu: hồi quy logistic trên các lệnh đã chạy lại (điểm, mức, phía, R:R, khoảng cắt lỗ, nến xác nhận, vị trí so với vùng vào, xu hướng BTC, biến động hiện tại). Chỉ dùng khi kiểm tra walk-forward cho thấy nó dự đoán tốt hơn tỷ lệ chung; nếu không, app hiện tỷ lệ chung theo LONG/SHORT. Kèm mức hòa vốn và kỳ vọng theo R sau phí.
 - Độ nhạy theo BTC (beta, tương quan) từ nến 4H khoảng 30 ngày, và bảng kịch bản 7 ngày khi BTC giảm mạnh, theo dự kiến hoặc tăng mạnh.
 
+## Chế độ thị trường, dòng tiền chủ động, lệnh đang mở chạy cùng nhau
+
+- Chế độ thị trường của từng coin trên khung 4H: xu hướng tăng, xu hướng giảm, đi ngang, nén chặt, biến động mạnh (từ hiệu suất xu hướng Kaufman 30 nến, độ dốc EMA50 theo ATR, độ rộng Bollinger so với 120 nến và biến động GARCH). Biểu tượng cạnh tên mã, cảnh báo khi tín hiệu đi ngược xu hướng của chính coin, bảng điểm chia kết quả LONG/SHORT theo từng chế độ.
+- Dòng tiền mua/bán chủ động từ cột taker buy của nến Binance: % mua chủ động 20 nến, đường CVD dưới biểu đồ, phân kỳ CVD ở đỉnh/đáy mới. Ba đặc trưng mới (cùng chiều xu hướng của coin, dòng tiền ủng hộ lệnh, phân kỳ CVD) được đưa vào mô hình xác suất thắng; bảng điểm cho biết chúng có giúp ích sau phí hay không.
+- Các lệnh đang mở (giao dịch thử và nhật ký): tương quan lợi suất 4H khoảng 30 ngày theo hướng lệnh, nhóm lệnh chạy cùng nhau, cặp triệt tiêu nhau, số lệnh độc lập tương đương; cảnh báo ngay trong hộp Giao dịch thử và máy tính khối lượng.
+- Nhật ký có ô chốt lời; lệnh đang mở hiện vị trí giá giữa cắt lỗ và chốt lời, app báo khi giá còn dưới 25% quãng đường tới cắt lỗ hoặc chốt lời và khi đã chạm.
+- Telegram: nút “Tự tìm chat id” (đọc getUpdates của bot sau khi người dùng bấm Start), hướng dẫn từng bước trong thẻ Cảnh báo, lỗi được giải thích rõ (token sai, chưa bấm Start).
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

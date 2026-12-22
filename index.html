@@ -54,6 +54,7 @@
     <div class="chartbox"><canvas id="chart" aria-label="Biểu đồ nến"></canvas></div>
     <div class="legline"><span><i style="background:#ffd166"></i>EMA20</span><span><i style="background:#4f8dff"></i>EMA50</span><span><i style="background:#c9a0ff"></i>EMA200</span><span><i style="background:#ff4d5e66;height:8px"></i>Kháng cự</span><span><i style="background:#1fcf7a55;height:8px"></i>Hỗ trợ</span></div>
     <div id="chInfo" class="kpis"></div>
+    <div id="chFlow" class="small chflow"></div>
   </div>
 
   <div class="card" style="margin-top:12px">
@@ -116,6 +117,9 @@
       <li><b class="pw up" style="margin:0">~52% chạm TP1</b> (dưới Trạng thái): khả năng giá chạm chốt lời 1 trước khi chạm cắt lỗ, app học từ hàng trăm lệnh quá khứ và đã kiểm tra trên giai đoạn mới. Màu xanh là kỳ vọng dương (tính cả R:R và phí), đỏ là kỳ vọng âm. Bấm vào dòng để xem cần bao nhiêu % mới hòa vốn. Sắp xếp “Kỳ vọng tốt nhất” để đưa lệnh đáng giá nhất lên đầu.</li>
       <li><b>Vùng tiên đoán giá đã được chấm</b>: app kiểm tra hàng nghìn lần dự báo cũ xem vùng 80% có thật sự chứa giá 8 trên 10 lần không, rồi tự nới rộng hoặc thu hẹp cho đúng. Kết quả hiện ở thẻ Tiên đoán giá và trong Bảng điểm.</li>
       <li><b>Đi theo BTC</b>: trong chi tiết mỗi coin, ví dụ “BTC tăng hoặc giảm 1% thì coin thường đi 1.4%”. Coin đi sát BTC thì đừng Long khi BTC đang yếu. Thẻ Tiên đoán giá có bảng “nếu BTC giảm mạnh hoặc tăng mạnh trong 7 ngày thì coin ra sao”.</li>
+      <li><b class="rgi up" style="margin:0">↗</b> <b class="rgi down" style="margin:0">↘</b> <b class="rgi squeeze" style="margin:0">◆</b> <b class="rgi wild" style="margin:0">⚡</b> cạnh tên mã: <b>chế độ thị trường</b> của coin trên khung 4H: xu hướng tăng, xu hướng giảm, nén chặt (sắp bung mạnh, chưa rõ hướng), biến động mạnh (dễ bị quét cắt lỗ). Không có biểu tượng là đang đi ngang. Lệnh đi ngược xu hướng của chính coin được cảnh báo trong chi tiết, kèm kết quả quá khứ của kiểu lệnh đó.</li>
+      <li><b>Dòng tiền chủ động</b> (trong chi tiết và dưới biểu đồ): bao nhiêu % khối lượng là lệnh mua chủ động (người mua chấp nhận giá bán đang treo). <b>CVD</b> là mua chủ động trừ bán chủ động cộng dồn. <b>Phân kỳ CVD</b>: giá lên đỉnh mới mà CVD không lên theo thường là đỉnh yếu, và ngược lại ở đáy.</li>
+      <li><b>Các lệnh đang mở chạy cùng nhau</b> (thẻ Danh mục): nếu bạn mở nhiều lệnh cùng hướng trên các coin chạy giống nhau (ví dụ Long cả BTC, ETH, SOL), thực chất là một lệnh lớn. App đếm số lệnh độc lập thực tế và cảnh báo trước khi bạn mở thêm lệnh cùng nhóm.</li>
       <li><b>Bảng điểm</b> (ngay dưới phần này): nếu vào mọi tín hiệu trong khoảng 5 tháng qua thì thắng bao nhiêu, lãi hay lỗ sau phí, so với vào lệnh ngẫu nhiên. Xem trước khi tin tín hiệu.</li>
       <li><b>Bấm vào một dòng</b> để xem chi tiết cả hai phía, khối lượng nên vào theo vốn của bạn, tiên đoán 7 và 30 ngày, và mở biểu đồ.</li>
     </ul>
@@ -190,6 +194,7 @@
     <div class="row"><h2 style="margin:0">🧪 Giao dịch thử bằng tiền ảo</h2><span class="sp"></span><button class="pri sm" id="ppAdd">+ Lệnh thử</button></div>
     <div id="ppBox" style="margin-top:10px"></div>
   </div>
+  <div class="card" id="exCard" style="margin-top:12px" hidden><h3>Các lệnh đang mở có chạy cùng nhau không?</h3><div id="exBox"></div></div>
   <div class="row" style="margin-top:22px"><h2 style="margin:0">Danh mục thật của bạn</h2><span class="sp"></span><button class="sm" id="calcOpen">🧮 Tính khối lượng</button><button class="pri sm" id="addTrade">+ Giao dịch</button></div>
   <div class="grid g2" style="margin-top:12px">
     <div class="card"><h3>Tổng quan</h3><div id="pfSum"></div></div>
@@ -215,6 +220,7 @@
       <div class="fg"><label>Danh mục lỗ mức 1 (%)<input type="number" id="alLoss1"></label><label>Danh mục lỗ mức 2 (%)<input type="number" id="alLoss2"></label></div>
       <label class="row" style="color:var(--ink)"><input type="checkbox" id="alSig" style="width:auto;min-height:0"> Gửi gợi ý lệnh Short/Long kèm giá vào, SL, mục tiêu và tiên đoán 24h</label>
       <label>Ngưỡng điểm để gửi gợi ý lệnh<input type="number" id="alSigScore" min="30" max="100"></label>
+      <label class="row" style="color:var(--ink)"><input type="checkbox" id="alJ" style="width:auto;min-height:0"> Báo khi giá tới gần hoặc chạm cắt lỗ, chốt lời của lệnh đang mở trong nhật ký</label>
       <p class="small mute" style="margin:0">Áp dụng cho cả danh sách theo dõi và các mã quét toàn sàn. Mỗi gợi ý của một mã chỉ gửi lại sau 8 giờ.</p>
       <h3 style="margin:6px 0 0">Cảnh báo giá tùy chỉnh</h3>
       <div class="fg"><label>Coin<input id="paCoin" list="allSyms" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã, ví dụ BTC"></label><label>Điều kiện<select id="paDir"><option value="above">Giá vượt lên</option><option value="below">Giá xuống dưới</option></select></label></div>
@@ -225,9 +231,19 @@
       <h3 style="margin:0">Kênh thông báo</h3>
       <div class="row"><button id="notifBtn">Bật thông báo trình duyệt</button><span id="notifSt" class="small mute"></span></div>
       <p class="small mute" style="margin:0">Trên iPhone, thông báo chỉ chạy khi app đã được “Thêm vào Màn hình chính”.</p>
-      <label>Telegram bot token<input id="tgToken" type="password" autocomplete="off" placeholder="123456:ABC…"></label>
-      <label>Telegram chat id<input id="tgChat" autocomplete="off"></label>
-      <div class="row"><button id="tgTest">Gửi thử Telegram</button><span class="small mute">Token chỉ lưu trên máy bạn.</span></div>
+      <label>Telegram bot token<input id="tgToken" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:AAH…"></label>
+      <label>Telegram chat id<input id="tgChat" autocomplete="off" spellcheck="false" placeholder="Ví dụ 123456789"></label>
+      <div class="row"><button id="tgFind">Tự tìm chat id</button><button id="tgTest">Gửi thử Telegram</button><span class="small mute">Token chỉ lưu trên máy bạn.</span></div>
+      <details class="tghelp"><summary>Cách cài thông báo Telegram (khoảng 3 phút)</summary>
+        <ol class="small">
+          <li>Mở Telegram, tìm <b>@BotFather</b> (có dấu tích xanh), bấm <b>Start</b> rồi gửi <b>/newbot</b>. Đặt tên tùy ý, sau đó đặt username kết thúc bằng <b>bot</b>, ví dụ <i>oracle_cua_toi_bot</i>.</li>
+          <li>BotFather trả về một <b>token</b> dạng <i>123456789:AAH…</i>. Chép nguyên dòng đó vào ô <b>Telegram bot token</b> ở trên.</li>
+          <li>Bấm đường link bot mới trong tin của BotFather (t.me/…) rồi bấm <b>Start</b>. Bot không thể nhắn cho bạn trước khi bạn bấm Start.</li>
+          <li>Quay lại đây, bấm <b>Tự tìm chat id</b>: app tự điền chat id của bạn.</li>
+          <li>Bấm <b>Gửi thử Telegram</b>. Nhận được tin “kết nối Telegram thành công” là xong.</li>
+        </ol>
+        <p class="small mute" style="margin:0">App chỉ gửi tin khi đang mở trên trình duyệt (điện thoại hoặc máy tính); đóng app thì không có tin. Không đưa token cho ai: ai có token đều điều khiển được bot của bạn.</p>
+      </details>
       <h3 style="margin:8px 0 0">Nhật ký cảnh báo</h3>
       <div id="alLog" class="list"></div>
     </div>
@@ -331,8 +347,10 @@
 <dialog id="dJ"><form method="dialog" id="fJ">
   <h2 style="margin:0">Ghi lệnh vào nhật ký</h2>
   <div class="fg"><label>Coin<input id="jCoin" list="allSyms" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã, ví dụ BTC"></label><label>Hướng<select id="jDir"><option value="short">Short</option><option value="long">Long</option></select></label></div>
-  <div class="fg"><label>Giá vào<input id="jEntry" type="number" step="any" inputmode="decimal" required></label><label>Stop-loss<input id="jSL" type="number" step="any" inputmode="decimal"></label></div>
-  <div class="fg"><label>Giá thoát (để trống nếu đang mở)<input id="jExit" type="number" step="any" inputmode="decimal"></label><label>Ngày vào<input id="jDate" type="date"></label></div>
+  <div class="fg"><label>Giá vào<input id="jEntry" type="number" step="any" inputmode="decimal" required></label><label>Ngày vào<input id="jDate" type="date"></label></div>
+  <div class="fg"><label>Cắt lỗ (stop-loss)<input id="jSL" type="number" step="any" inputmode="decimal"></label><label>Chốt lời<input id="jTP" type="number" step="any" inputmode="decimal" placeholder="Không bắt buộc"></label></div>
+  <label>Giá thoát (để trống nếu lệnh đang mở)<input id="jExit" type="number" step="any" inputmode="decimal"></label>
+  <p class="small mute" style="margin:0">Lệnh đang mở có cắt lỗ hoặc chốt lời: app báo khi giá tới gần hoặc chạm (bật/tắt ở thẻ Cảnh báo).</p>
   <label>Tín hiệu đã dùng</label><div class="checks" id="jSigs"></div>
   <label>Lý do vào lệnh<textarea id="jWhy"></textarea></label>
   <label>Lý do thoát lệnh<textarea id="jOut"></textarea></label>

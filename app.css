@@ -269,3 +269,21 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .btcsc td:nth-child(2){white-space:normal}
 #fcBtc .sctab td,#fcBtc .sctab th{font-size:13.5px}
 .sctab th{white-space:normal!important;vertical-align:bottom}
+/* v13: chế độ thị trường, dòng tiền chủ động (CVD), lệnh đang mở chạy cùng nhau, thanh cắt lỗ/chốt lời nhật ký */
+.rgi{font-style:normal;font-weight:700;margin-left:4px;font-size:.9em;line-height:1}
+.rgi.up,.rgc.up{color:var(--up)}.rgi.down,.rgc.down{color:var(--dn)}.rgi.squeeze,.rgc.squeeze{color:#c9a0ff}.rgi.wild,.rgc.wild{color:var(--warn)}.rgc.range{color:var(--ink)}
+.chflow{display:grid;gap:6px;margin-top:10px}
+.chflow .legline{margin-top:2px}
+.cvdsvg{width:100%;height:56px;display:block;margin-top:4px;background:rgba(255,255,255,.025);border-radius:8px}
+.jbar{position:relative;height:8px;border-radius:4px;margin:10px 6px 2px;background:linear-gradient(90deg,var(--dn),#3a4552 50%,var(--up))}
+.jbar i{position:absolute;top:-3px;width:2px;height:14px;background:var(--ink);transform:translateX(-1px)}
+.jbar i.now{width:12px;height:12px;top:-2px;border-radius:50%;background:#ffd166;border:2px solid var(--panel);transform:translateX(-6px)}
+.jbl{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.extab td,.extab th{text-align:center;white-space:nowrap}
+.rgtab td:first-child{white-space:nowrap}
+.rgtab td{white-space:nowrap}
+/* thẻ có lưới bên trong không bị kéo giãn khi cột bên cạnh dài hơn (thẻ Cảnh báo, Cài đặt trên máy tính) */
+.card.grid{align-content:start}
+.tghelp summary{cursor:pointer;color:var(--acc);font-size:14px}
+.tghelp ol{margin:6px 0 6px;padding-left:20px}
+.tghelp li{margin:4px 0}
