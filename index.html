@@ -78,10 +78,15 @@
 <!-- GỢI Ý LỆNH -->
 <section class="view" id="v-ideas">
   <div class="row" style="margin-top:4px"><h1 class="bdh">Bảng tín hiệu Long / Short</h1></div>
-  <p class="small mute" style="margin:4px 0 6px" id="bdSum">Đang tải…</p>
+  <div class="sumbar">
+    <p class="small" id="bdSum">Đang tải…</p>
+    <div class="sumbtn"><button type="button" id="gdBtn" class="sm" aria-expanded="false" aria-controls="gdBox">📖 Bản tin &amp; Hướng dẫn</button><button id="dxOpen" class="sm pri" type="button">🔍 Kiểm tra mã</button></div>
+  </div>
+  <div class="btcbar small" id="dayBar" hidden></div>
+  <div class="gdbox" id="gdBox" hidden>
+  <p class="small mute" id="bdSum2"></p>
   <p class="livebar small" id="liveBar" hidden></p>
   <p class="btcbar small" id="btcBar" hidden></p>
-  <div class="btcbar small" id="dayBar" hidden></div>
   <div class="btcbar small macbar" id="macBar" hidden></div>
   <details class="card dgbox" id="dgBox" hidden>
     <summary><b>☀️ Bản tin hôm nay</b><span id="dgHead" class="small mute"></span></summary>
@@ -108,15 +113,18 @@
     </div>
     <ul class="terms">
       <li><b class="pill long l3">LONG mạnh</b> <b class="pill long l2">LONG</b> <b class="pill long l1">Nghiêng Long</b> <b class="pill wait l0">CHỜ</b>: mức độ chắc chắn giảm dần. Người mới chỉ nên xem xét <b>LONG mạnh</b> hoặc <b>SHORT mạnh</b>, còn <b>CHỜ</b> nghĩa là chưa có hướng, đứng ngoài. App chỉ gắn nhãn khi tín hiệu <b>cùng chiều xu hướng 4 giờ</b> của coin (Long khi giá và đường trung bình 50 nến đều nằm trên đường 200 nến, Short thì ngược lại). Tín hiệu ngược hoặc chưa rõ xu hướng hiện <b>CHỜ</b> kèm dòng nhỏ “Long ngược xu hướng” hay “Short chưa rõ xu hướng”, vì đo 9 tháng trên 60 coin Binance, các lệnh như vậy thua nhiều hơn thắng sau phí. Từ bản 21.4, Short cũng hiện <b>CHỜ</b> kèm dòng “Short khi giá đã rơi xa” khi giá đã thấp hơn đường trung bình 20 nến (EMA20) khung 4 giờ từ 3 lần ATR (mức dao động trung bình của một nến) trở lên: đo 4 tháng trên 513 coin Binance, Short vào lúc giá đã rơi xa như vậy chỉ thắng khoảng 62% với chốt lời 1.5%/cắt lỗ 4% và lỗ sau phí.</li>
-      <li><b>67 điểm</b> (dưới nhãn LONG/SHORT; trên máy tính là cột “Tín hiệu · điểm”): độ mạnh của tín hiệu trên thang 0 đến 100, là điểm chứ <b>không phải % thắng</b>. Từ 60 trở lên là mạnh, 45 đến 59 là vừa, dưới 45 là yếu. Số % thắng nằm ở dòng “Tỷ lệ thắng” dưới Trạng thái.</li>
+      <li><b>Thẻ coin gọn</b> (điện thoại, từ bản 21.5): nhãn to <b class="up">▲ Tín hiệu LONG</b>, <b class="dn">▼ Tín hiệu SHORT</b> (thêm chữ “mạnh” khi tín hiệu mạnh) hoặc <b>⚪ CHỜ, chưa nên vào</b>. Mũi tên ▲▼ thay cho chấm tròn để không lẫn với màu đèn. Mặt trước chỉ có giá, vùng vào, chốt lời, cắt lỗ, tỷ lệ thắng và <b>biên độ dự kiến 1 giờ, 4 giờ, 24 giờ</b>; mã đèn đỏ có thêm một dòng lý do. Bấm vào thẻ để xem điểm số, lãi/lỗ, vốn hóa, 24h tới, bảng 1 giờ đến 6 tháng. Tắt thẻ gọn trong ⚙️ Bộ lọc nếu muốn xem đủ các ô như trước.</li>
+      <li><b>🟢 Đèn xanh · 🟡 Đèn vàng · 🔴 Đèn đỏ</b> (hàng nút dưới LONG/SHORT): bấm để chỉ xem mã có màu đèn đó, bấm lại để bỏ lọc. Dùng chung được với LONG, SHORT, Trong vùng vào; số bên cạnh là số mã đang có màu đó. <b>⚙️ Bộ lọc</b> chứa chế độ người mới, vốn hóa lên đầu, thẻ gọn, sắp xếp, “Cao/thấp nhất trong” và trạng thái quét; số nhỏ trên nút là số bộ lọc đang bật. <b>🔄</b> quét lại toàn sàn. Nút <b>?</b> nhỏ giải thích nhanh chữ chuyên môn.</li>
+      <li><b>ℹ️ Lưu ý</b>: dòng vàng mảnh ở cuối màn hình. Bấm vào để đọc đủ, bấm ✕ để thu gọn thành nút ℹ️ Lưu ý, bấm nút đó để hiện lại.</li>
+      <li><b>67 điểm</b> (trong chi tiết mỗi mã; trên máy tính là cột “Tín hiệu · điểm”): độ mạnh của tín hiệu trên thang 0 đến 100, là điểm chứ <b>không phải % thắng</b>. Từ 60 trở lên là mạnh, 45 đến 59 là vừa, dưới 45 là yếu. Số % thắng nằm ở dòng “Tỷ lệ thắng” dưới Trạng thái.</li>
       <li><b>Trạng thái</b>: “Trong vùng vào” là giá hiện tại đang nằm trong vùng vào. Với phần lớn tín hiệu, vùng vào bắt đầu ngay từ giá hiện tại, nên “Trong vùng vào” chỉ có nghĩa là giá chưa chạy xa khỏi kế hoạch, <b>không phải</b> lệnh báo vào ngay. “Chờ giá −0.8%” là còn cách vùng vào 0.8%, có thể đặt lệnh chờ ở đó.</li>
-      <li><b>R:R</b>: lãi ở Chốt lời 1 chia cho lỗ tối đa nếu chạm Cắt lỗ. Từ 1.5 trở lên mới đáng cân nhắc.</li>
-      <li><b>24h tới</b>: giá dự kiến sau 24 giờ và % so với giá hiện tại. Đây là xác suất, không phải chắc chắn.</li>
-      <li><b>Cao nhất / Thấp nhất N tháng</b>: mức giá cao nhất và thấp nhất mà giá có khoảng 5 trên 10 khả năng chạm tới trong N tháng tới (chọn từ 1 đến 6 tháng ở ô “Cao/thấp nhất trong”). Bấm vào một dòng để xem đủ 1–6 tháng.</li>
+      <li><b>Lãi/Lỗ</b> (còn gọi là R:R, ví dụ 1.5x): lãi ở Chốt lời 1 chia cho lỗ tối đa nếu chạm Cắt lỗ. Từ 1.5x trở lên mới đáng cân nhắc.</li>
+      <li><b>24h tới</b> (trong chi tiết mỗi mã; trên máy tính là một cột): giá dự kiến sau 24 giờ và % so với giá hiện tại. Đây là xác suất, không phải chắc chắn.</li>
+      <li><b>Cao nhất / Thấp nhất</b> (1 giờ, 4 giờ, hôm nay 24 giờ, 1 đến 6 tháng): giá có khoảng 5 trên 10 khả năng lên chạm mức Cao nhất, và khoảng 5 trên 10 khả năng xuống chạm mức Thấp nhất, trong thời gian đó. Từ bản 21.5 các mức được hiệu chỉnh và kiểm chứng trên nến Binance thật: 1 giờ và 4 giờ được chạm 44–53% số lần, 24 giờ 42–57% tùy thị trường đang tăng hay giảm, 1–6 tháng trung bình 45–65% (từng nửa năm lệch nhiều hơn khi cả thị trường cùng lên hoặc xuống). Công thức cũ chỉ chạm 31–40% ở mức Cao nhất và 53–74% ở mức Thấp nhất. Chọn khung ở “Cao/thấp nhất trong” trong ⚙️ Bộ lọc; bấm vào một dòng để xem đủ bảng.</li>
       <li><b>Chấm màu trước tên mã</b>: <b>🟢 Có thể cân nhắc</b> (tín hiệu đủ mạnh, R:R tốt, giá ở gần vùng vào, cùng chiều xu hướng BTC, vốn hóa đủ lớn, tỷ lệ thắng cao hơn mức cần để có lãi, tính riêng cho mã đó), <b>🟡 Chờ thêm</b> (còn thiếu điều kiện), <b>🔴 Nên tránh</b> (cắt lỗ quá xa, thanh khoản thấp hoặc sắp mở khóa lớn). Bấm vào dòng để xem lý do. Đèn xanh vẫn chỉ là xác suất, không phải chắc thắng.</li>
       <li><b>Chế độ người mới</b>: chỉ hiện coin vốn hóa trên 1 tỷ $, giao dịch trên 10 triệu $/ngày, bỏ mã biến động quá mạnh, đèn xanh xếp lên đầu. Người mới nên bắt đầu ở đây và chỉ vào lệnh nhỏ.</li>
       <li><b>Vốn hóa</b> = lượng coin đang lưu hành × giá. Vốn hóa càng lớn, giá càng khó bị làm giá. <b>#12</b> là hạng vốn hóa trên toàn thị trường. <b class="ulk" style="margin:0">Mở khóa 24/12</b>: sắp có token của đội ngũ hoặc nhà đầu tư được phép bán ra (từ 0.5% lượng lưu hành trong 14 ngày tới), giá thường bị áp lực bán quanh ngày đó.</li>
-      <li><b>Xu hướng BTC</b> (dòng trên bảng): phần lớn coin chạy theo Bitcoin. Long khi BTC đang giảm, hoặc Short khi BTC đang tăng, là đi ngược dòng nên không được đèn xanh.</li>
+      <li><b>Xu hướng BTC</b> (trong 📖 Bản tin &amp; Hướng dẫn; dòng tóm tắt ghi Tăng, Giảm hoặc Đi ngang): phần lớn coin chạy theo Bitcoin. Long khi BTC đang giảm, hoặc Short khi BTC đang tăng, là đi ngược dòng nên không được đèn xanh.</li>
       <li><b class="futtag" style="margin:0">Futures</b>: mã chỉ giao dịch trên Binance Futures (hợp đồng tương lai), không mua được trên Spot. <b class="futtag idx" style="margin:0">Chỉ số</b>: BTCDOM (tỷ lệ thống trị của Bitcoin) và ALL (rổ coin), không phải coin.</li>
       <li><b class="warn">⚠ xa 20%</b> dưới giá Cắt lỗ: giá đang biến động rất mạnh nên điểm cắt lỗ ở xa (hơn 15% so với giá vào; app không bao giờ đặt xa quá 20%). Mã như vậy không được xếp “mạnh”, người mới nên bỏ qua.</li>
       <li><b>🧪 Giao dịch thử</b>: bấm vào một dòng rồi chọn “Giao dịch thử” để tập vào lệnh bằng tiền ảo theo giá thật. App tự khớp lệnh, chốt lời, cắt lỗ và trừ phí; xem kết quả ở thẻ Danh mục.</li>
@@ -128,17 +136,17 @@
       <li><b class="rgi up" style="margin:0">↗</b> <b class="rgi down" style="margin:0">↘</b> <b class="rgi squeeze" style="margin:0">◆</b> <b class="rgi wild" style="margin:0">⚡</b> cạnh tên mã: <b>chế độ thị trường</b> của coin trên khung 4H: xu hướng tăng, xu hướng giảm, nén chặt (sắp bung mạnh, chưa rõ hướng), biến động mạnh (dễ bị quét cắt lỗ). Không có biểu tượng là đang đi ngang. Lệnh đi ngược xu hướng của chính coin được cảnh báo trong chi tiết, kèm kết quả quá khứ của kiểu lệnh đó.</li>
       <li><b>Dòng tiền chủ động</b> (trong chi tiết và dưới biểu đồ): bao nhiêu % khối lượng là lệnh mua chủ động (người mua chấp nhận giá bán đang treo). <b>CVD</b> là mua chủ động trừ bán chủ động cộng dồn. <b>Phân kỳ CVD</b>: giá lên đỉnh mới mà CVD không lên theo thường là đỉnh yếu, và ngược lại ở đáy.</li>
       <li><b>Các lệnh đang mở chạy cùng nhau</b> (thẻ Danh mục): nếu bạn mở nhiều lệnh cùng hướng trên các coin chạy giống nhau (ví dụ Long cả BTC, ETH, SOL), thực chất là một lệnh lớn. App đếm số lệnh độc lập thực tế và cảnh báo trước khi bạn mở thêm lệnh cùng nhóm.</li>
-      <li><b>Giá từng giây</b> (dòng có chấm xanh nhấp nháy trên bảng): khi app đang mở, giá, % 24 giờ, trạng thái và % “24h tới” của các dòng đang hiện trên màn hình cập nhật mỗi giây từ Binance (ô giá chớp xanh là vừa tăng, đỏ là vừa giảm). Điểm Long/Short và vùng vào chỉ tính lại khi nến 4H đóng (xem đồng hồ đếm ngược), để tín hiệu không nhảy liên tục. Mã trong danh sách theo dõi đang có tín hiệu LONG/SHORT: app báo ngay khi giá vừa vào vùng vào.</li>
+      <li><b>Giá từng giây</b> (dòng có chấm xanh trong 📖 Bản tin &amp; Hướng dẫn): khi app đang mở, giá, % 24 giờ, trạng thái và % “24h tới” của các dòng đang hiện trên màn hình cập nhật mỗi giây từ Binance (ô giá chớp xanh là vừa tăng, đỏ là vừa giảm). Điểm Long/Short và vùng vào chỉ tính lại khi nến 4H đóng (xem đồng hồ đếm ngược), để tín hiệu không nhảy liên tục. Mã trong danh sách theo dõi đang có tín hiệu LONG/SHORT: app báo ngay khi giá vừa vào vùng vào.</li>
       <li><b>Hồ sơ khối lượng</b> (cột ngang bên phải biểu đồ, và trong chi tiết): mức giá nào được mua bán nhiều nhất trong 20 ngày. <b>POC</b> là mức giá giao dịch nhiều nhất. Vùng giao dịch dày hay làm giá dừng lại: nằm sau điểm vào thì che chắn cho cắt lỗ, nằm trước chốt lời thì giá dễ chững lại ở đó.</li>
       <li><b>Cắt lỗ trượt theo ATR</b>: sau khi chạm chốt lời 1, dời cắt lỗ theo giá tốt nhất trừ (Long) hoặc cộng (Short) 2 đến 3 lần ATR (mức dao động trung bình của một nến), chỉ dời theo hướng có lợi. Bảng điểm so sánh 5 cách thoát lệnh; nhật ký gợi ý mức dời cắt lỗ cho lệnh thật đang có lãi.</li>
-      <li><b>☀️ Bản tin hôm nay</b> (trên cùng bảng): tóm tắt thị trường, 3 lệnh LONG và 3 lệnh SHORT đáng chú ý nhất, mở khóa token sắp tới và các lệnh của bạn. Có thể nhận qua Telegram mỗi sáng (bật ở thẻ Cảnh báo).</li>
+      <li><b>☀️ Bản tin hôm nay</b> (trong 📖 Bản tin &amp; Hướng dẫn): tóm tắt thị trường, 3 lệnh LONG và 3 lệnh SHORT đáng chú ý nhất, mở khóa token sắp tới và các lệnh của bạn. Có thể nhận qua Telegram mỗi sáng (bật ở thẻ Cảnh báo).</li>
       <li><b class="flg del" style="margin:0">⛔ Hủy niêm yết 22/12</b> <b class="flg mon" style="margin:0">⚠ Bị theo dõi</b> cạnh tên mã: Binance đã thông báo sẽ hủy niêm yết mã này, hoặc đang gắn nhãn theo dõi (Monitoring, có thể bị hủy sau các đợt rà soát). App lấy thẳng từ binance.com: mã sắp hủy niêm yết luôn đèn đỏ, mã bị theo dõi không bao giờ đèn xanh. Nếu bạn đang theo dõi hoặc có lệnh với mã đó, app báo ngay.</li>
-      <li><b>📅 Tin vĩ mô Mỹ</b> (dòng trên bảng, hiện trước tin 2 ngày): giờ Fed công bố lãi suất (FOMC), lạm phát (CPI) và báo cáo việc làm (NFP), theo giờ trên máy bạn. Quanh giờ tin giá crypto hay giật mạnh cả hai chiều. Bảng điểm cho biết lệnh mở sát giờ tin có kém hơn ngày thường không; nếu kém hơn, app không bật đèn xanh trong 24 giờ trước tin.</li>
+      <li><b>📅 Tin vĩ mô Mỹ</b> (trong 📖 Bản tin &amp; Hướng dẫn, hiện trước tin 2 ngày; nút 📖 có chấm vàng khi sắp có tin): giờ Fed công bố lãi suất (FOMC), lạm phát (CPI) và báo cáo việc làm (NFP), theo giờ trên máy bạn. Quanh giờ tin giá crypto hay giật mạnh cả hai chiều. Bảng điểm cho biết lệnh mở sát giờ tin có kém hơn ngày thường không; nếu kém hơn, app không bật đèn xanh trong 24 giờ trước tin.</li>
       <li><b>Thanh lý</b> (dòng giá từng giây và chi tiết mỗi coin): số tiền vị thế Long hoặc Short bị Binance Futures đóng bắt buộc vì hết ký quỹ, trong 1 giờ và 24 giờ qua (app ghi khi đang mở). <b>Vùng thanh lý ước tính</b> (cột màu cam bên trái biểu đồ) là nơi nhiều người dùng đòn bẩy sẽ bị thanh lý nếu giá chạm tới; giá hay bị hút về đó rồi đảo chiều. Đây là ước tính từ hợp đồng mở, không phải số liệu chính xác.</li>
       <li><b>Học máy</b>: app thử thêm một mô hình gồm 60 cây quyết định để tính xác suất chạm chốt lời, và chỉ dùng khi bảng điểm cho thấy nó dự đoán tốt hơn cách cũ trên dữ liệu mới mà nó chưa từng thấy. Xem kết quả ở cuối Bảng điểm.</li>
       <li><b>Bảng hỏi 5 câu trước khi vào lệnh</b>: hiện trong Máy tính khối lượng, hộp Giao dịch thử, chi tiết mã (bấm để mở) và hộp ghi nhật ký. App tự chấm 5 câu: thuận xu hướng không, 24 giờ tới có tin lớn hay sự kiện xấu không, cắt lỗ có hợp lý và lãi có đáng không, khối lượng có đúng mức rủi ro an toàn không, hôm nay còn trong giới hạn lỗ không. ✓ là đạt, ⚠ là cần lưu ý, ✗ là không đạt (không nên vào lệnh). App lưu kết quả cùng lệnh thử và lệnh trong nhật ký, rồi so lệnh đạt cả 5 câu với lệnh còn lại.</li>
       <li><b>Funding và hợp đồng mở trong Bảng điểm</b>: app tải lịch sử funding (phí phe Long và Short trả nhau trên Futures) và hợp đồng mở 30 ngày của Binance, rồi so lệnh vào lúc funding quá cao, lúc hợp đồng mở tăng hay giảm mạnh với lúc bình thường. Đèn chỉ chuyển vàng vì funding khi bảng điểm cho thấy lệnh vào lúc funding quá cao thật sự kém hơn.</li>
-      <li><b>🩺 Chẩn đoán khả năng thắng</b>: bấm nút ở đầu chi tiết mỗi mã, cạnh ô lọc mã hoặc trong thẻ Đỉnh · Đáy. App cho biết khả năng thắng (giá chạm chốt lời 1 trước cắt lỗ khi giữ lệnh tới lúc chạm) của cả Long và Short, mức cần đạt để có lãi sau phí và kỳ vọng mỗi lệnh. Phía đang có tín hiệu LONG/SHORT dùng đúng con số của bảng Tín hiệu; phía còn lại dùng cùng cách tính thận trọng, học từ lệnh vào ngẫu nhiên trong quá khứ. Khi chưa đủ dữ liệu app sẽ nói rõ.</li>
+      <li><b>🔍 Kiểm tra mã</b> (khả năng thắng): bấm nút ở đầu chi tiết mỗi mã, cạnh nút 📖 hoặc trong thẻ Vùng Đỉnh/Đáy. App cho biết khả năng thắng (giá chạm chốt lời 1 trước cắt lỗ khi giữ lệnh tới lúc chạm) của cả Long và Short, mức cần đạt để có lãi sau phí và kỳ vọng mỗi lệnh. Phía đang có tín hiệu LONG/SHORT dùng đúng con số của bảng Tín hiệu; phía còn lại dùng cùng cách tính thận trọng, học từ lệnh vào ngẫu nhiên trong quá khứ. Khi chưa đủ dữ liệu app sẽ nói rõ.</li>
       <li><b>Bảng điểm</b> (ngay dưới phần này): nếu vào mọi tín hiệu trong khoảng 5 tháng qua thì thắng bao nhiêu, lãi hay lỗ sau phí, so với vào lệnh ngẫu nhiên. Xem trước khi tin tín hiệu.</li>
       <li><b>Bấm vào một dòng</b> để xem chi tiết cả hai phía, khối lượng nên vào theo vốn của bạn, tiên đoán 7 và 30 ngày, và mở biểu đồ.</li>
     </ul>
@@ -148,23 +156,35 @@
     <summary><b>Bảng điểm: tín hiệu của app đúng bao nhiêu?</b><span id="scHead" class="small mute">Chưa chấm.</span></summary>
     <div id="scOut" style="margin-top:10px"></div>
   </details>
+  <button type="button" id="gdClose" class="sm ghost gdx">Thu gọn ▲</button>
+  </div>
 
   <div class="bdtools">
-    <div class="chips" id="bdF"><button data-f="all" class="on">Tất cả</button><button data-f="long">LONG</button><button data-f="short">SHORT</button><button data-f="in">Trong vùng vào</button><button data-f="watch">Đang theo dõi</button><button data-f="green">🟢 Đèn xanh</button></div>
-    <div class="row small"><label class="chk"><input type="checkbox" id="bdNewbie"> <span><b>Chế độ người mới</b>: chỉ coin vốn hóa trên 1 tỷ $, thanh khoản tốt, đèn xanh lên đầu</span></label>
-      <label class="chk"><input type="checkbox" id="bdCapFirst" checked> <span>Vốn hóa trên 1 tỷ $ lên đầu</span></label></div>
-    <div class="row">
-      <input id="bdQ" type="search" placeholder="Lọc mã, ví dụ SOL" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1 1 160px">
-      <button id="dxOpen" class="sm pri" type="button" style="flex:0 0 auto">🩺 Chẩn đoán</button>
-      <select id="bdSort" style="flex:1 1 180px" aria-label="Sắp xếp">
-        <option value="strong">Tín hiệu mạnh nhất</option><option value="near">Gần vùng vào nhất</option><option value="rr">R:R tốt nhất</option><option value="vol">Khối lượng lớn nhất</option><option value="move">Biến động 24h mạnh nhất</option><option value="hi">Tiềm năng tăng (cao nhất dự kiến)</option><option value="lo">Rủi ro giảm (thấp nhất dự kiến)</option><option value="cap">Vốn hóa lớn nhất</option><option value="ev">Kỳ vọng tốt nhất</option>
-      </select>
-      <label class="small mute" style="display:flex;align-items:center;gap:6px;flex:1 1 200px">Cao/thấp nhất trong
-        <select id="bdH" aria-label="Tầm dự báo giá cao nhất và thấp nhất" style="flex:1"><option value="1">1 tháng</option><option value="2">2 tháng</option><option value="3">3 tháng</option><option value="4">4 tháng</option><option value="5">5 tháng</option><option value="6">6 tháng</option></select></label>
+    <div class="chips" id="bdF"><button data-f="all" class="on">Tất cả</button><button data-f="long">LONG</button><button data-f="short">SHORT</button><button data-f="in">Trong vùng vào</button><button data-f="watch">Đang theo dõi</button></div>
+    <div class="chips lts" id="bdLt" aria-label="Lọc theo màu đèn"></div>
+    <div class="row tlrow">
+      <input id="bdQ" type="search" placeholder="Lọc mã, ví dụ SOL" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button id="bdTlBtn" class="sm" type="button" aria-expanded="false" aria-controls="bdTl">⚙️ Bộ lọc</button>
+      <button id="scanBtn" class="sm ico" type="button" title="Quét lại toàn sàn ngay" aria-label="Quét lại toàn sàn ngay"><i>🔄</i></button>
     </div>
-    <div class="small mute"><span id="scanSt">Chưa quét toàn sàn.</span> <button id="scanBtn" class="sm ghost">Quét lại ngay</button><div class="scanbar" id="scanBar" hidden><i></i></div></div>
+    <div class="tlpanel" id="bdTl" hidden>
+      <div class="tlopts small">
+        <label class="chk"><input type="checkbox" id="bdNewbie"> <span><b>Chế độ người mới</b> <button type="button" class="tip" data-tip="nb" aria-label="Giải thích">?</button></span></label>
+        <label class="chk"><input type="checkbox" id="bdCapFirst" checked> <span>Vốn hóa trên 1 tỷ $ lên đầu</span></label>
+        <label class="chk"><input type="checkbox" id="bdCmp" checked> <span>Thẻ coin gọn trên điện thoại <button type="button" class="tip" data-tip="cmp" aria-label="Giải thích">?</button></span></label>
+      </div>
+      <div class="row">
+        <select id="bdSort" style="flex:1 1 180px" aria-label="Sắp xếp">
+        <option value="strong">Tín hiệu mạnh nhất</option><option value="near">Gần vùng vào nhất</option><option value="rr">Lãi/Lỗ tốt nhất</option><option value="vol">Khối lượng lớn nhất</option><option value="move">Biến động 24h mạnh nhất</option><option value="hi">Tiềm năng tăng (cao nhất dự kiến)</option><option value="lo">Rủi ro giảm (thấp nhất dự kiến)</option><option value="cap">Vốn hóa lớn nhất</option><option value="ev">Kỳ vọng tốt nhất</option>
+      </select>
+        <label class="small mute" style="display:flex;align-items:center;gap:6px;flex:1 1 200px">Cao/thấp nhất trong
+          <select id="bdH" aria-label="Tầm dự báo giá cao nhất và thấp nhất" style="flex:1"><option value="h1">1 giờ</option><option value="h4">4 giờ</option><option value="h24">24 giờ (hôm nay)</option><option value="1">1 tháng</option><option value="2">2 tháng</option><option value="3">3 tháng</option><option value="4">4 tháng</option><option value="5">5 tháng</option><option value="6">6 tháng</option></select></label>
+      </div>
+      <div class="small mute"><span id="scanSt">Chưa quét toàn sàn.</span></div>
+    </div>
+    <div class="scanbar" id="scanBar" hidden><i></i></div>
   </div>
-  <div class="bh" aria-hidden="true"><span>Mã</span><span>Giá · 24h</span><span>Vốn hóa</span><span>Tín hiệu · điểm</span><span>Vùng vào</span><span>Cắt lỗ</span><span>Chốt lời 1 · 2</span><span>R:R</span><span>Trạng thái</span><span>24h tới</span><span id="bhHi">Cao nhất 1 tháng</span><span id="bhLo">Thấp nhất 1 tháng</span></div>
+  <div class="bh" aria-hidden="true"><span>Mã</span><span>Giá · 24h</span><span>Vốn hóa</span><span>Tín hiệu · điểm</span><span>Vùng vào</span><span>Cắt lỗ</span><span>Chốt lời 1 · 2</span><span>Lãi/Lỗ</span><span>Trạng thái</span><span>24h tới</span><span id="bhHi">Cao nhất 1 tháng</span><span id="bhLo">Thấp nhất 1 tháng</span></div>
   <div class="board" id="board"></div>
   <div class="row" style="justify-content:center;margin-top:12px"><button id="bdMore" hidden>Xem thêm</button></div>
 </section>
@@ -196,7 +216,7 @@
     <div class="row"><h3 style="margin:0" id="plTitle">Kế hoạch gợi ý (short, khung 4H)</h3><span class="sp"></span>
       <label style="width:120px">Vốn ($)<input id="plAcc" type="number" inputmode="decimal" min="0"></label>
       <label style="width:90px">Rủi ro %<input id="plRisk" type="number" inputmode="decimal" step="0.1" min="0.1"></label>
-      <button class="sm" id="plCalc" style="align-self:end">🧮 Tính khối lượng</button><button class="sm" id="plDx" style="align-self:end">🩺 Chẩn đoán</button></div>
+      <button class="sm" id="plCalc" style="align-self:end">🧮 Tính khối lượng</button><button class="sm" id="plDx" style="align-self:end">🔍 Kiểm tra mã</button></div>
     <div class="plan" id="plan" style="margin-top:10px"></div>
     <div class="chartbox" style="height:min(50vh,340px)"><canvas id="pkChart"></canvas></div>
   </div>
@@ -323,11 +343,12 @@
 </section>
 </main>
 
-<div class="disc">Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro.</div>
+<div class="disc" id="disc" role="note"><span class="dtx">Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro.</span><button type="button" id="discX" class="dx" aria-label="Thu gọn lưu ý">✕</button></div>
+<button type="button" id="discBtn" class="discbtn" hidden>ℹ️ Lưu ý</button>
 <nav class="tabs" id="tabs">
   <a href="#ideas" data-v="ideas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4v13M4 14l3 3 3-3"/><path d="M17 20V7M14 10l3-3 3 3"/></svg>Tín hiệu</a>
   <a href="#market" data-v="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M9 19V5M14 19v-7M19 19V8"/></svg>Thị trường</a>
-  <a href="#peak" data-v="peak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 18l6-8 4 5 3-4 5 7"/><circle cx="16" cy="11" r="1.6" fill="currentColor"/></svg>Đỉnh · Đáy</a>
+  <a href="#peak" data-v="peak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 18l6-8 4 5 3-4 5 7"/><circle cx="16" cy="11" r="1.6" fill="currentColor"/></svg>Vùng <span class="nw">Đỉnh/Đáy</span></a>
   <a href="#folio" data-v="folio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 4v8l6 5"/></svg>Danh mục</a>
   <a href="#alerts" data-v="alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/></svg>Cảnh báo</a>
   <a href="#journal" data-v="journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h11a1 1 0 011 1v16a1 1 0 01-1 1H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Nhật ký</a>
@@ -391,7 +412,7 @@
 </form></dialog>
 
 <dialog id="dDx"><div style="padding:16px;display:grid;gap:10px">
-  <div class="row"><h2 style="margin:0">🩺 Chẩn đoán khả năng thắng</h2><span class="sp"></span><button type="button" class="ghost sm" id="dxX" style="flex:none" aria-label="Đóng">✕</button></div>
+  <div class="row"><h2 style="margin:0">🔍 Kiểm tra mã: khả năng thắng</h2><span class="sp"></span><button type="button" class="ghost sm" id="dxX" style="flex:none" aria-label="Đóng">✕</button></div>
   <div class="row"><input id="dxCoin" list="allSyms" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã, ví dụ BTC" aria-label="Mã coin" style="flex:1 1 140px"><button type="button" class="pri" id="dxGo" style="flex:0 0 auto">Chẩn đoán</button></div>
   <div id="dxOut" class="dxout"></div>
   <div class="row"><button type="button" class="ghost" id="dxClose">Đóng</button></div>

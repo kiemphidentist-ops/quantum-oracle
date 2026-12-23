@@ -1037,6 +1037,72 @@ function extremes(a, months, tilt = 0) {
   return { months, hi: Math.exp(up), lo: Math.exp(-dn), sig, per };
 }
 
+/* ---------- Bảng Cao nhất / Thấp nhất bản 21.5: 1 giờ, 4 giờ, 24 giờ và 1–6 tháng ---------- */
+// Hiệu chỉnh và kiểm chứng ngày 23/12/2026 trên nến Binance thật: nến ngày của 530 coin (2024–2026) và nến giờ của 165 coin.
+// Mỗi mức là giá mà giá có khả năng p chạm tới trong thời gian đó (p = 8/10, 5/10, 2/10; bảng hiện mức 5/10).
+const HL_P = [0.8, 0.5, 0.2];
+// Khung giờ: σ mỗi giờ = √(w·P24² + (1 − w)·(S4/2)²). P24 = biến động theo biên độ cao/thấp (Parkinson) của 24 nến 1 giờ đã đóng,
+// S4 = độ lệch chuẩn 258 lợi suất nến 4 giờ đã đóng (43 ngày). Cao nhất = e^(k·σ·√H) − 1, Thấp nhất = 1 − e^(−k·σ·√H).
+// k học trên khoảng 0.9 triệu mốc giờ; 24 giờ lấy tỷ lệ phía giảm/phía tăng từ 2.7 năm nến ngày để không nghiêng theo giai đoạn giảm gần đây.
+const HL_K = {
+  h1: { H: 1, w: 0.8, up: [0.152, 0.484, 1.068], dn: [0.181, 0.526, 1.095] },
+  h4: { H: 4, w: 0.8, up: [0.172, 0.499, 1.078], dn: [0.210, 0.570, 1.186] },
+  h24: { H: 24, w: 0.5, up: [0.192, 0.532, 1.157], dn: [0.226, 0.587, 1.210] }
+};
+// Khung tháng: giá đi ngẫu nhiên không tăng kỳ vọng (độ trôi log −σ²/2), không hệ số học thêm. σ ngày = độ lệch 180 nến ngày;
+// thiếu nến ngày thì HL_F43 × S4 × √6. Biến động rất cao thường giảm dần: σ trên HL_S0 (5.4%/ngày) được kéo về HL_S0·√(σ/HL_S0).
+const HL_S0 = 0.054, HL_F43 = 1.1;
+// Kết quả kiểm chứng ngoài mẫu (tỷ lệ chạm thực tế của mức 5/10), để hiển thị cơ sở trong app
+const HL_CHECK = { h1: [44, 53], h4: [44, 53], h24: [42, 57], m: [45, 65], mHalf: [29, 87], oldUp: [31, 40], oldDn: [53, 74] };
+// Độ biến động cho bảng: by = nến theo khung ('1h', '4h', '1d'); nến cuối chưa đóng (closed === false) không tính
+function hlVol(by) {
+  const nC = k => !k || !k.length ? 0 : k[k.length - 1].closed === false ? k.length - 1 : k.length;
+  const sdr = (k, n, N) => {
+    const r = [];
+    for (let i = Math.max(1, n - N); i < n; i++) { const x = Math.log(k[i].c / k[i - 1].c); if (isFinite(x)) r.push(x); }
+    if (r.length < 20) return NaN;
+    const m = r.reduce((s, x) => s + x, 0) / r.length;
+    return Math.sqrt(r.reduce((s, x) => s + (x - m) ** 2, 0) / (r.length - 1));
+  };
+  const k1 = by['1h'], k4 = by['4h'], kd = by['1d'], n1 = nC(k1), n4 = nC(k4), nd = nC(kd);
+  const s4 = n4 >= 21 ? sdr(k4, n4, 258) : NaN;
+  let pk = NaN;
+  if (n1 >= 24) {
+    let q = 0, n = 0;
+    for (let i = n1 - 24; i < n1; i++) { const x = k1[i]; if (x.h > 0 && x.l > 0 && x.h >= x.l) { const v = Math.log(x.h / x.l); q += v * v; n++; } }
+    if (n >= 20) pk = Math.sqrt(q / n / (4 * Math.LN2));
+  }
+  const bl = w => pk > 0 && s4 > 0 ? Math.sqrt(w * pk * pk + (1 - w) * (s4 / 2) ** 2) : NaN;
+  let sdRaw = NaN, src = '';
+  if (nd >= 181) { sdRaw = sdr(kd, nd, 180); src = 'd'; }
+  if (!(sdRaw > 0) && s4 > 0) { sdRaw = HL_F43 * s4 * Math.sqrt(6); src = n4 >= 259 ? 'h4' : 'h4n'; }
+  const sd = sdRaw > HL_S0 ? HL_S0 * Math.sqrt(sdRaw / HL_S0) : sdRaw;
+  return { pk, s4, s1: bl(HL_K.h1.w), s24: bl(HL_K.h24.w), sd: sd > 0 ? sd : NaN, sdRaw, src, n1, n4, nd };
+}
+// Hệ số x để mức chạm (log) = x·a với a = σ√ngày; dn: phía giảm. Giá đi ngẫu nhiên có độ trôi log −σ²/2.
+function hlX(a, p, dn) {
+  let lo = 0, hi = 15;
+  for (let i = 0; i < 50; i++) {
+    const x = (lo + hi) / 2;
+    const P = dn ? 1 - Phi(x - a / 2) + Math.exp(x * a) * Phi(-x - a / 2) : 1 - Phi(x + a / 2) + Math.exp(-x * a) * Phi(-x + a / 2);
+    if (P > p) lo = x; else hi = x;
+  }
+  return (lo + hi) / 2;
+}
+// Mức cao nhất (up, tỷ lệ tăng) và thấp nhất (dn, tỷ lệ giảm) theo HL_P cho key 'h1' | 'h4' | 'h24' | số tháng (30 ngày)
+function hlLevels(v, key) {
+  if (!v) return null;
+  const K = HL_K[key];
+  if (K) {
+    const s = key === 'h24' ? v.s24 : v.s1; if (!(s > 0)) return null;
+    const a = s * Math.sqrt(K.H);
+    return { key, H: K.H, a, up: K.up.map(k => Math.exp(k * a) - 1), dn: K.dn.map(k => 1 - Math.exp(-k * a)), src: 'h' };
+  }
+  const m = +key; if (!(m >= 1 && m <= 12) || !(v.sd > 0)) return null;
+  const a = v.sd * Math.sqrt(30 * m);
+  return { key: m, H: 720 * m, a, up: HL_P.map(p => Math.exp(hlX(a, p, 0) * a) - 1), dn: HL_P.map(p => 1 - Math.exp(-hlX(a, p, 1) * a)), src: v.src };
+}
+
 /* ---------- Backtest ---------- */
 // Quét từng nến lịch sử, chỉ dùng dữ liệu quá khứ. Thắng = giá giảm ≥ 1.5 ATR trước khi tăng 1 ATR, trong H nến.
 function backtest(k, H = 12, step = 1) {
@@ -2329,7 +2395,7 @@ function calP(cal, p) {
   return 1 / (1 + Math.exp(-(cal.a + cal.b * Math.log(q / (1 - q)))));
 }
 
-const API = { trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+const API = { trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
