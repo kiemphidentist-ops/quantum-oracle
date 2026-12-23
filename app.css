@@ -457,7 +457,7 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .t4out{margin-top:8px}
 .t4out table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
 .t4out th{font-weight:500;color:var(--mute);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
-.t4out td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.t4out td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
 .t4out .t4r{text-align:right}
 .t4out .t4cap{margin:0 0 6px;line-height:1.45}
 .t4out .t4note{margin:6px 0 0}
