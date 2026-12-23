@@ -116,6 +116,7 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Bảng cũ hơn 11 phút có dòng “⚠ Dữ liệu cũ”; khi nến 4 giờ mới đã mở mà chưa làm mới xong, bảng ghi rõ vẫn là của nến trước. Khi dùng giá giả lập, bảng tắt và ghi lý do, không hiện số giả.
 - Trên máy tính, bảng mở sẵn; trên điện thoại, bảng thu gọn thành một dòng có đủ 5 mã và %, bấm để mở. App nhớ lựa chọn mở hay thu gọn.
 - Đây là số liệu thị trường, không phải gợi ý vào lệnh. Không đổi công thức tín hiệu.
+- Bản 21.8 (23/12/2026): ngay dưới bảng có dòng ghi chú kết quả kiểm thử trên dữ liệu 20/8–21/12/2026 (514 hợp đồng, chốt lời 1,5%, cắt lỗ 4%, giữ tối đa 48 giờ): Short các mã trong bảng thắng 72,8%, thấp hơn Short mã ngẫu nhiên cùng giờ (73,2%) và dưới mức cần để hòa vốn (74,5%); lỗ ròng trung bình 0,10% mỗi lệnh sau phí. Đặt Limit cao hơn giá hay trên đỉnh nến 4h còn kém hơn, nên không dùng bảng này làm tín hiệu Short riêng. Khi dùng giá giả lập, dòng này không hiện.
 
 ## Nguồn dữ liệu
 

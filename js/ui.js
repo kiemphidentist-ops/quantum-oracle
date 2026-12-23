@@ -1779,6 +1779,7 @@ const ROADMAP = [
   ['Đã có', 'Bảng Cao nhất/Thấp nhất có thêm 1 giờ, 4 giờ, hôm nay (24 giờ) cùng 1–6 tháng, hiệu chỉnh và kiểm chứng trên nến Binance thật (1 giờ, 4 giờ chạm 44–53% số lần; 24 giờ 42–57%; 1–6 tháng trung bình 45–65%, công thức cũ 31–74%); giao diện gọn cho điện thoại: dòng tóm tắt, nút 📖 Bản tin & Hướng dẫn, nút lọc 🟢🟡🔴, ⚙️ Bộ lọc, 🔄, thẻ coin gọn với nhãn lớn và biên độ 1 giờ/4 giờ/24 giờ, nút ? giải thích, dòng Lưu ý thu gọn, 🔍 Kiểm tra mã, Lãi/Lỗ thay R:R (bản 21.5)'],
   ['Đã có', 'Bảng Cao nhất/Thấp nhất trong chi tiết mỗi mã có thêm mức gần (khoảng 8/10 khả năng chạm) và mức xa (khoảng 2/10) cho mọi khung từ 1 giờ đến 6 tháng; kiểm chứng trên nến Binance thật: mức gần được chạm 73–84% số lần (1–6 tháng trung bình 77–91%), mức xa 15–27% (1–6 tháng 18–31%); thẻ coin trên bảng giữ nguyên (bản 21.6)'],
   ['Đã có', 'Bảng 📈 Top 5 nến 4h tăng mạnh nhất ngay trên bảng Tín hiệu: 5 hợp đồng Futures USDT vĩnh cửu có giá hiện tại cao hơn giá mở của nến 4h đang chạy nhiều nhất, kèm giá hiện tại, giá mở nến, giờ mở và đóng nến, giờ cập nhật; tự làm mới 5 phút một lần khi app đang mở, chỉ chạy với giá thật (bản 21.7)'],
+  ['Đã có', 'Dòng ghi chú ngay dưới bảng 📈 Top 5 nến 4h: kiểm thử 20/8–21/12/2026 trên 514 hợp đồng cho thấy Short các mã trong bảng thắng 72,8%, thấp hơn Short mã ngẫu nhiên cùng giờ (73,2%) và dưới mức cần để hòa vốn (74,5%), lỗ ròng trung bình 0,10% mỗi lệnh sau phí; đặt Limit cao hơn giá hay trên đỉnh nến 4h còn kém hơn (bản 21.8)'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
@@ -2779,7 +2780,7 @@ $('dgOut').addEventListener('click', async e => {
     toast(r && r.ok ? 'Đã gửi bản tin qua Telegram.' : 'Chưa gửi được: ' + (r?.why || 'lỗi không rõ'));
   }
 });
-/* ---------- Top 5 nến 4h tăng mạnh nhất (bản 21.7) ---------- */
+/* ---------- Top 5 nến 4h tăng mạnh nhất (bản 21.7; ghi chú kiểm thử dưới bảng từ bản 21.8) ---------- */
 // Tự làm mới 5 phút một lần khi app đang mở; chỉ chạy với giá thật (Binance Futures), tắt khi dùng giá giả lập.
 const T4 = { busy: false, last: null, err: null, errT: 0, tryT: 0, prog: null, cache: null };
 try { const L = JSON.parse(localStorage.getItem('qo.t4last.v1') || 'null'); if (L && Array.isArray(L.top) && L.top.length) T4.last = L; } catch {}
@@ -2808,6 +2809,7 @@ function renderT4() {
   if (T4.err && !T4.busy) warn.push(`Lần làm mới lúc ${t4hm(T4.errT)} chưa được: ${esc(T4.err)}. App sẽ thử lại sau 5 phút.`);
   out.innerHTML = `<p class="small mute t4cap">Nến 4h đang chạy: mở ${t4hm(L.open)}, đóng ${t4hm(L.open + Q.T4_MS)} (giờ trên máy bạn). “Tăng từ đầu nến” là giá hiện tại so với giá mở của nến này. Xếp trên ${L.n} hợp đồng Futures USDT vĩnh cửu của Binance${L.total > L.n ? ` (${L.total - L.n} mã chưa tải được, không tính)` : ''}. Cập nhật lúc ${t4hm(L.t)}, tự làm mới 5 phút một lần khi app đang mở.</p>${warn.length ? `<p class="small warn t4cap">${warn.join(' ')}</p>` : ''}${prog ? `<p class="small mute t4cap">${esc(prog)}</p>` : ''}
   <table><thead><tr><th>#</th><th>Mã</th><th class="t4r">Tăng từ đầu nến</th><th class="t4r">Giá hiện tại</th><th class="t4r">Giá mở nến</th></tr></thead><tbody>${L.top.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.id)}</b></td><td class="t4r ${r.pct >= 0 ? 'up' : 'dn'}"><b>${fmtPct(r.pct)}</b></td><td class="t4r">${fmtP(r.price)}</td><td class="t4r">${fmtP(r.open)}</td></tr>`).join('')}</tbody></table>
+  <p class="small t4test">⚠ Kiểm thử trên dữ liệu 20/8–21/12/2026 (514 hợp đồng, chốt lời 1,5%, cắt lỗ 4%, giữ tối đa 48 giờ): Short các mã trong bảng này thắng 72,8%, thấp hơn Short mã ngẫu nhiên cùng giờ (73,2%) và dưới mức cần để hòa vốn (74,5%); lỗ ròng trung bình 0,10% mỗi lệnh sau phí. Đặt Limit cao hơn giá hay trên đỉnh nến 4h còn kém hơn. Đừng dùng bảng này làm tín hiệu Short riêng.</p>
   <p class="small mute t4note">Đây là số liệu thị trường, không phải gợi ý vào lệnh. Mã vừa tăng mạnh thường dao động rất mạnh theo cả hai chiều.</p>`;
 }
 async function t4Run() {
