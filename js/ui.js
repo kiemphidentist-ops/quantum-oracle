@@ -560,7 +560,7 @@ function signalOf(id) {
   const side = diff > 0 ? 'long' : diff < 0 ? 'short' : (f.pUp >= 0.5 ? 'long' : 'short');
   const L = side === 'long', sc = L ? a.scoreL : a.score, conf = L ? a.stateL === 'confirmed' : a.state === 'collapsed', ad = Math.abs(diff);
   let level = ad >= 15 && sc >= 60 ? 3 : ad >= 15 && sc >= 45 ? 2 : ad >= 8 && sc >= 25 ? 1 : 0;
-  const raw = level, gate = raw ? Q.trendGate(a, L) : null; if (gate) level = 0;   // bản 20: ngược hoặc chưa rõ xu hướng 4 giờ thì ghi CHỜ
+  const raw = level, gate = raw ? Q.trendGate(a, L) : null; if (gate) level = 0;   // bản 20: ngược hoặc chưa rõ xu hướng 4 giờ thì ghi CHỜ; bản 21.4: Short khi giá đã rơi quá xa dưới EMA20 4 giờ cũng vậy
   const p = price(id), pl = plan4h(a, side);
   if (!isFinite(p) || !isFinite(pl.sl) || !isFinite(pl.entry)) return null;
   const tamed = pl.wide && level === 3; if (tamed) level = 2; // biến động quá mạnh: không gắn nhãn "mạnh"
@@ -568,8 +568,9 @@ function signalOf(id) {
   return { id, a, side, L, sc, conf, level, raw, gate, tamed, plan: pl, price: p, st, dist, f, F };
 }
 // Bản 20: tín hiệu ngược hoặc chưa rõ xu hướng 4 giờ ghi CHỜ, kèm dòng nhỏ nói rõ lý do
-const gateWhy = g => `Điểm ${g.L ? 'Long' : 'Short'} ${g.sc}/100 nhưng ${g.gate === 'against' ? `giá đang ở xu hướng ${g.L ? 'giảm' : 'tăng'}` : 'xu hướng chưa rõ'} trên khung 4 giờ (so với đường trung bình 50 và 200 nến). Đo 9 tháng trên 60 coin Binance: lệnh như vậy thua nhiều hơn thắng sau phí, nên app ghi CHỜ.`;
-const gateTag = g => `<small class="lean gate" title="${esc(gateWhy(g))}">${g.L ? 'Long' : 'Short'} ${g.gate === 'against' ? 'ngược xu hướng' : 'chưa rõ xu hướng'}</small>`;
+const gateWhy = g => g.gate === 'stretch' ? `Điểm Short ${g.sc}/100 nhưng giá đã thấp hơn đường trung bình 20 nến (EMA20) khung 4 giờ từ ${Q.EXT_SHORT} lần mức dao động trung bình của một nến (ATR) trở lên, tức là đã rơi quá xa và dễ hồi lên. Đo 4 tháng trên 513 coin Binance: Short vào lúc như vậy chỉ thắng khoảng 62% với chốt lời 1.5% và cắt lỗ 4%, lỗ trung bình 0.7% mỗi lệnh sau phí, nên app ghi CHỜ.`
+  : `Điểm ${g.L ? 'Long' : 'Short'} ${g.sc}/100 nhưng ${g.gate === 'against' ? `giá đang ở xu hướng ${g.L ? 'giảm' : 'tăng'}` : 'xu hướng chưa rõ'} trên khung 4 giờ (so với đường trung bình 50 và 200 nến). Đo 9 tháng trên 60 coin Binance: lệnh như vậy thua nhiều hơn thắng sau phí, nên app ghi CHỜ.`;
+const gateTag = g => `<small class="lean gate" title="${esc(gateWhy(g))}">${g.L ? 'Long' : 'Short'} ${g.gate === 'against' ? 'ngược xu hướng' : g.gate === 'stretch' ? 'khi giá đã rơi xa' : 'chưa rõ xu hướng'}</small>`;
 function sigLabel(g) {
   if (!g.level) return 'CHỜ';
   if (g.level === 1) return 'Nghiêng ' + (g.L ? 'Long' : 'Short');
@@ -588,7 +589,7 @@ function explain(g) {
   return explain0(g, p, ev, dir) + wn + fn;
 }
 function explain0(g, p, ev, dir) {
-  if (!g.level && g.gate) return `${esc(g.id)}: ${gateWhy(g)} Nên đứng ngoài, chờ giá ${g.L ? 'lên lại trên' : 'xuống lại dưới'} các đường trung bình rồi xem lại. Vùng giá bên dưới chỉ để tham khảo.`;
+  if (!g.level && g.gate) return `${esc(g.id)}: ${gateWhy(g)} ${g.gate === 'stretch' ? 'Nên đứng ngoài, chờ giá hồi về gần đường EMA20 rồi xem lại.' : `Nên đứng ngoài, chờ giá ${g.L ? 'lên lại trên' : 'xuống lại dưới'} các đường trung bình rồi xem lại.`} Vùng giá bên dưới chỉ để tham khảo.`;
   if (!g.level) return `${esc(g.id)} chưa có hướng rõ ràng (điểm Long ${g.a.scoreL}, Short ${g.a.score}). Nên đứng ngoài. Vùng giá bên dưới chỉ để tham khảo nếu sau này tín hiệu ${dir} mạnh lên.`;
   if (g.level === 1) return `${esc(g.id)} mới chỉ nghiêng nhẹ về ${dir} (${g.sc}/100). Chưa đủ bằng chứng, nên chờ điểm lên trên 45 hoặc có nến xác nhận.${ev.length ? ' Bằng chứng đang có: ' + ev.join(', ') + '.' : ''}`;
   return `${esc(g.id)}: tín hiệu <b>${dir}</b> ${g.sc}/100${g.conf ? ', đã có nến xác nhận' : ''}. Kế hoạch: ${g.L ? 'mua' : 'mở short'} trong vùng <b>${fmtZ(p.eLo, p.eHi)}</b>, cắt lỗ nếu giá ${g.L ? 'xuống dưới' : 'lên trên'} <b class="dn">${fmtP(p.sl)}</b>, chốt lời dần ở <b class="up">${p.targets.slice(0, 2).map(fmtP).join(' rồi ')}</b>. Với vốn ${fmtU(+S.settings.account)} và rủi ro ${S.settings.risk}%, khối lượng khoảng ${fmtQ(p.qty)} ${esc(g.id)} (≈ ${fmtU(p.notional)}), lỗ tối đa ${fmtU(p.riskUsd)}.${ev.length ? ' Bằng chứng chính: ' + ev.join(', ') + '.' : ''}`;
@@ -1056,6 +1057,7 @@ function riskWarns(id, L) {
   const ev = newsSoon(); if (ev) w.push(`Sắp có tin ${ev.map(e => e.short).join(', ')} của Mỹ (${ev.map(e => fmtWhen(e.t)).join('; ')}): giá dễ giật mạnh, nên giảm khối lượng hoặc chờ sau tin.`);
   const em = Q.trend4h(D.analysis[id]?.tfs['4h']);
   if (em !== (L ? 1 : -1)) w.push(em === 0 ? `Xu hướng 4 giờ của ${id} chưa rõ: lệnh ${L ? 'Long' : 'Short'} lúc này thường thua sau phí (đo 9 tháng trên 60 coin), app không gắn nhãn tín hiệu.` : `${id} đang ở xu hướng ${L ? 'giảm' : 'tăng'} trên khung 4 giờ: lệnh ${L ? 'Long' : 'Short'} ngược xu hướng thường thua sau phí (đo 9 tháng trên 60 coin), app không gắn nhãn tín hiệu.`);
+  else if (!L && Q.trendGate(D.analysis[id], false) === 'stretch') w.push(`Giá ${id} đã thấp hơn đường EMA20 khung 4 giờ ${(-D.analysis[id].tfs['4h'].ext).toFixed(1)} lần ATR: lệnh Short khi giá đã rơi xa như vậy thường thua sau phí (đo 4 tháng trên 513 coin), app không gắn nhãn tín hiệu.`);
   return w;
 }
 
@@ -1686,6 +1688,7 @@ const ROADMAP = [
   ['Đã có', 'Giá coin rất nhỏ (SHIB, PEPE, BONK…) không còn bị bẻ đôi hay đè sang cột bên cạnh trên máy tính; giá dưới 0.000001 viết đủ số 0 thay vì kiểu 4.5e-7'],
   ['Đã có', 'Chỉ gắn Nghiêng/LONG/SHORT khi cùng chiều xu hướng 4 giờ của coin (đo 9 tháng trên 60 coin: lệnh ngược xu hướng thua sau phí); ngược xu hướng thì ghi CHỜ kèm lý do. Đèn xanh không bật khi tỷ lệ thắng thấp hơn mức cần để có lãi'],
   ['Đã có', 'Giải thích chữ chuyên môn ngay tại chỗ cho người mới: RSI, ATR, năng lượng, độ rộng Bollinger, funding, hợp đồng mở, tỷ lệ Long/Short, các trạng thái đỉnh (Yên tĩnh, Đang chồng chập, Đã sụp đổ); % xác suất ghi rõ “khả năng” để không nhầm với % giá tăng giảm (bản 21.3)'],
+  ['Đã có', 'Short khi giá đã thấp hơn đường EMA20 khung 4 giờ từ 3 lần ATR trở lên ghi CHỜ kèm dòng “Short khi giá đã rơi xa” (đo 4 tháng trên 513 coin Binance: Short vào lúc đó thắng khoảng 62% với chốt lời 1.5%/cắt lỗ 4% và lỗ 0.7% mỗi lệnh sau phí) (bản 21.4)'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
@@ -2158,7 +2161,7 @@ function sigTrack() {
 let scoreBusy = false, scoreProg = '', scoreErrAt = 0;
 function autoScore() {
   if (!D.live || scoreBusy || document.hidden) return;
-  if (S.score && !S.score.sim && Date.now() - S.score.t < 24 * 3600e3 && S.score.dx && S.score.tg && S.score.yv === 21 && S.score.lp) return;   // tg: đã chấm theo bộ lọc xu hướng 4 giờ (bản 20); yv 21: thắng = chạm chốt lời 1 trước khi giữ tới lúc chạm (bản 21); lp: kiểm tra mô hình có bỏ 30 ngày trước mỗi mốc (bản 21.1)
+  if (S.score && !S.score.sim && Date.now() - S.score.t < 24 * 3600e3 && S.score.dx && S.score.tg === 2 && S.score.yv === 21 && S.score.lp) return;   // tg: đã chấm theo bộ lọc xu hướng 4 giờ (bản 20); yv 21: thắng = chạm chốt lời 1 trước khi giữ tới lúc chạm (bản 21); lp: kiểm tra mô hình có bỏ 30 ngày trước mỗi mốc (bản 21.1)
   if (Date.now() - scoreErrAt < 3600e3) return;
   runScore(true);
 }
@@ -2205,7 +2208,7 @@ async function runScore(auto) {
     let ed = null, edx = null; const tl = runs.map(r => r.to).filter(Number.isFinite), now = tl.length ? Math.max(...tl) : Date.now();
     try { ed = Q.edgeWalk(runs.flatMap(r => r.trades.map(x => ({ t: x.t, L: x.L, rr: x.rf, y: x.yl, r: x.rl }))), { now }); } catch {}
     try { edx = Q.edgeWalk(runs.flatMap(r => r.base.filter(x => x.f).map(x => ({ t: x.t, L: x.L, rr: x.rf, y: x.yl, r: x.rl }))), { now }); } catch {}
-    S.score = { t: Date.now(), sim: !live, ids: runs.map(r => r.id), res: Q.scorecard(runs), fc, lr, ml, dx, ed, edx, tg: 1, yv: 21, lp: 1 };
+    S.score = { t: Date.now(), sim: !live, ids: runs.map(r => r.id), res: Q.scorecard(runs), fc, lr, ml, dx, ed, edx, tg: 2, yv: 21, lp: 1 };
     save();
   } catch { scoreErrAt = Date.now(); if (!auto) toast('Chưa chấm điểm được (lỗi mạng hoặc Binance giới hạn). Thử lại sau ít phút.'); }
   scoreBusy = false; renderScore(); dxRefresh();
@@ -2293,12 +2296,12 @@ function renderScore() {
     if (G.n >= 20) cmp.push(G.avgR > A.avgR + 0.05 ? `Chỉ vào lệnh đèn xanh cho kết quả tốt hơn (${fmtR(G.avgR)} mỗi lệnh).` : G.avgR < A.avgR - 0.05 ? `Lọc đèn xanh chưa giúp kết quả tốt hơn trong giai đoạn này (${fmtR(G.avgR)} mỗi lệnh).` : `Lệnh đèn xanh cho kết quả tương tự (${fmtR(G.avgR)} mỗi lệnh).`);
     if (R.aligned.n >= 20 && R.against.n >= 20) cmp.push(R.aligned.avgR > R.against.avgR ? `Lệnh cùng chiều xu hướng BTC tốt hơn lệnh ngược chiều (${fmtR(R.aligned.avgR)} so với ${fmtR(R.against.avgR)}).` : `Lệnh ngược chiều xu hướng BTC lại tốt hơn trong giai đoạn này (${fmtR(R.against.avgR)} so với ${fmtR(R.aligned.avgR)}).`);
     if (R.long.n >= 20 && R.short.n >= 20) cmp.push(`LONG ${fmtR(R.long.avgR)}, SHORT ${fmtR(R.short.avgR)} mỗi lệnh.`);
-    if (R.gated && R.gated.n >= 20) cmp.push(`Tín hiệu ngược hoặc chưa rõ xu hướng 4 giờ (app ghi CHỜ) cho ${fmtR(R.gated.avgR)} mỗi lệnh, ${R.gated.avgR < A.avgR ? 'kém hơn' : 'không kém'} các tín hiệu còn giữ.`);
+    if (R.gated && R.gated.n >= 20) cmp.push(`Tín hiệu app ghi CHỜ (ngược hoặc chưa rõ xu hướng 4 giờ, hoặc Short khi giá đã rơi quá xa) cho ${fmtR(R.gated.avgR)} mỗi lệnh, ${R.gated.avgR < A.avgR ? 'kém hơn' : 'không kém'} các tín hiệu còn giữ.`);
     body = `${sc.sim ? '<div class="simbar" style="margin:0 0 8px;border-radius:10px">Đây là kết quả trên <b>dữ liệu giả lập</b>, không nói gì về thị trường thật. Mở app với giá thật để chấm điểm thật.</div>' : ''}
       <p class="small" style="margin:0 0 8px">App chạy lại đúng công thức tín hiệu trên nến 4H và 1H từ <b>${fmtDay(R.from, 1)}</b> tới <b>${fmtDay(R.to, 1)}</b> của <b>${R.coins} coin</b> ${sc.sim ? '' : 'vốn hóa lớn nhất'}, giả sử bạn vào <b>mọi</b> tín hiệu LONG/SHORT (chỉ tín hiệu cùng chiều xu hướng 4 giờ, như bảng Tín hiệu) đúng kế hoạch: vào trong vùng vào (hoặc lệnh chờ ở mép vùng, chờ tối đa 1 ngày), thoát hết ở chốt lời 1 hoặc cắt lỗ, giữ tối đa 5 ngày, đã trừ phí Binance.${sc.yv === 21 ? ' Riêng tỷ lệ thắng trên bảng Tín hiệu tính khi giữ lệnh tới lúc chạm chốt lời 1 hoặc cắt lỗ, tại giá vào dự kiến (xem mục “Tỷ lệ thắng theo R:R” bên dưới).' : ''}</p>
       <div class="${v[0]}">${v[1]}${cmp.length ? ' ' + cmp.join(' ') : ''}</div>
       <div class="scroll"><table class="sctab"><thead><tr><th>Nhóm lệnh</th><th>Số lệnh</th><th>Thắng</th><th>TB mỗi lệnh</th></tr></thead><tbody>
-        ${line('Tất cả tín hiệu LONG/SHORT', A)}${line('🟢 Chỉ lệnh đèn xanh', G)}${line('Đèn vàng hoặc đỏ', R.notGreen)}${line('LONG', R.long)}${line('SHORT', R.short)}${line('Mức mạnh', R.strong)}${line('Mức thường', R.normal)}${line('Cùng chiều xu hướng BTC', R.aligned)}${line('Ngược chiều xu hướng BTC', R.against)}${line('R:R từ 1.5 trở lên', R.rr15)}${R.gated ? line('Đã chặn: ngược hoặc chưa rõ xu hướng 4 giờ (không tính ở trên)', R.gated) : ''}
+        ${line('Tất cả tín hiệu LONG/SHORT', A)}${line('🟢 Chỉ lệnh đèn xanh', G)}${line('Đèn vàng hoặc đỏ', R.notGreen)}${line('LONG', R.long)}${line('SHORT', R.short)}${line('Mức mạnh', R.strong)}${line('Mức thường', R.normal)}${line('Cùng chiều xu hướng BTC', R.aligned)}${line('Ngược chiều xu hướng BTC', R.against)}${line('R:R từ 1.5 trở lên', R.rr15)}${R.gated ? line('Đã chặn: ngược hoặc chưa rõ xu hướng 4 giờ, Short khi giá đã rơi xa (không tính ở trên)', R.gated) : ''}
         ${line('Vào ngẫu nhiên (để so sánh)', Bs, 1)}${line('Ngẫu nhiên, chỉ Long', R.baseLong, 1)}${line('Ngẫu nhiên, chỉ Short', R.baseShort, 1)}
       </tbody></table></div>
       <p class="small mute"><b>R là gì?</b> 1R là số tiền bạn chấp nhận mất nếu chạm cắt lỗ. ${fmtR(0.1)} mỗi lệnh nghĩa là: nếu mỗi lệnh bạn rủi ro 10 $, trung bình mỗi lệnh lãi 1 $ sau phí. Tỷ lệ thắng dưới 50% vẫn có thể có lãi nếu mỗi lần thắng được nhiều hơn mỗi lần thua.</p>

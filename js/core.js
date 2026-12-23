@@ -328,7 +328,7 @@ function light(o) {
   if (fl.delF) miss.push(`hợp đồng Futures của mã này ngừng giao dịch ngày ${dd(fl.delF)}`);
   if (o.fund && o.level >= 1) miss.push(`funding đang quá cao cho phe ${o.L ? 'Long' : 'Short'} (${(o.fund.r8 * 100).toFixed(3)}% mỗi 8 giờ), bảng điểm cho thấy lệnh vào lúc funding quá cao kém hơn`);
   if (o.news && o.level >= 1) miss.push(`sắp có tin ${o.news.short} của Mỹ (${hm(o.news.t)}), bảng điểm cho thấy lệnh mở sát giờ tin kém hơn ngày thường`);
-  if (o.level < 2) miss.push(o.gate ? `tín hiệu ${o.L ? 'Long' : 'Short'} ${o.gate === 'against' ? 'ngược' : 'chưa cùng'} xu hướng 4 giờ của coin, lệnh như vậy thường thua sau phí` : o.level ? `tín hiệu mới chỉ nghiêng ${o.L ? 'Long' : 'Short'} (${o.sc}/100)` : 'chưa có hướng rõ ràng');
+  if (o.level < 2) miss.push(o.gate === 'stretch' ? 'tín hiệu Short đến khi giá đã rơi quá xa dưới đường EMA20 khung 4 giờ, lệnh như vậy thường thua sau phí' : o.gate ? `tín hiệu ${o.L ? 'Long' : 'Short'} ${o.gate === 'against' ? 'ngược' : 'chưa cùng'} xu hướng 4 giờ của coin, lệnh như vậy thường thua sau phí` : o.level ? `tín hiệu mới chỉ nghiêng ${o.L ? 'Long' : 'Short'} (${o.sc}/100)` : 'chưa có hướng rõ ràng');
   else good.push(`tín hiệu ${dir} ${o.sc}/100${o.conf ? ', đã có nến xác nhận' : ''}`);
   // o.win = tỷ lệ thắng của bảng (p, be); thấp hơn mức cần để có lãi thì không bật đèn xanh.
   // Bản 21: con số mới là tỷ lệ chung (chưa tính riêng R:R của mã) thì cũng không bật đèn xanh
@@ -1305,7 +1305,15 @@ function trend4h(t4) {
 }
 // Bản 20: chỉ gắn nhãn Nghiêng/LONG/SHORT khi cùng chiều xu hướng 4 giờ. Đo 9,5 tháng trên 60 coin Binance (3–12/2026):
 // tín hiệu ngược xu hướng thua sau phí ở cả hai nửa giai đoạn, tín hiệu khi xu hướng chưa rõ cũng thua. null = giữ, 'against' | 'mixed' = chặn
-function trendGate(a, L) { const em = trend4h(a && a.tfs && a.tfs['4h']); return em === (L ? 1 : -1) ? null : em === 0 ? 'mixed' : 'against'; }
+// Bản 21.4: Short khi giá đã thấp hơn EMA20 khung 4 giờ từ EXT_SHORT lần ATR trở lên (tính cả nến 4 giờ đang chạy) cũng chặn, lý do 'stretch'.
+// Đo 20/8–16/12/2026 trên 513 coin (chạy lại bảng từng giờ, chốt lời 1,5%, cắt lỗ 4%, phí 0,10%): nhóm này thắng 61,6%, ròng −0,70%/lệnh,
+// kém hơn các lệnh Short còn lại ở cả 4 giai đoạn và cả 2 nửa danh sách coin.
+const EXT_SHORT = 3;
+function trendGate(a, L) {
+  const t4 = a && a.tfs && a.tfs['4h'], em = trend4h(t4);
+  if (em !== (L ? 1 : -1)) return em === 0 ? 'mixed' : 'against';
+  return !L && t4 && isFinite(t4.ext) && t4.ext <= -EXT_SHORT ? 'stretch' : null;
+}
 function sigLevel(a) {
   const diff = a.scoreL - a.score, L = diff > 0, sc = L ? a.scoreL : a.score, ad = Math.abs(diff);
   const raw = ad >= 15 && sc >= 60 ? 3 : ad >= 15 && sc >= 45 ? 2 : ad >= 8 && sc >= 25 ? 1 : 0, gate = raw ? trendGate(a, L) : null;
@@ -1428,7 +1436,7 @@ function scorecard(runs) {
     frHot: rStats(all.filter(x => x.fc === 'hot')), frNorm: rStats(all.filter(x => x.fc === 'norm')), frCold: rStats(all.filter(x => x.fc === 'cold')), frN: all.filter(x => x.fc).length,
     oiUp: rStats(all.filter(x => x.oq === 'up')), oiFlat: rStats(all.filter(x => x.oq === 'flat')), oiDown: rStats(all.filter(x => x.oq === 'down')), oiN: all.filter(x => x.oq).length,
     all: rStats(all), green: rStats(all.filter(x => x.lt === 'g')), notGreen: rStats(all.filter(x => x.lt !== 'g')),
-    gated: rStats(G), gatedAgainst: rStats(G.filter(x => x.g === 'against')), gatedMixed: rStats(G.filter(x => x.g === 'mixed')),
+    gated: rStats(G), gatedAgainst: rStats(G.filter(x => x.g === 'against')), gatedMixed: rStats(G.filter(x => x.g === 'mixed')), gatedStretch: rStats(G.filter(x => x.g === 'stretch')),
     long: rStats(all.filter(x => x.L)), short: rStats(all.filter(x => !x.L)),
     strong: rStats(all.filter(x => x.lv === 3)), normal: rStats(all.filter(x => x.lv === 2)),
     aligned: rStats(all.filter(x => al(x) === true)), against: rStats(all.filter(x => al(x) === false)), rr15: rStats(all.filter(x => x.rr >= 1.5)),
@@ -2321,7 +2329,7 @@ function calP(cal, p) {
   return 1 / (1 + Math.exp(-(cal.a + cal.b * Math.log(q / (1 - q)))));
 }
 
-const API = { trend4h, trendGate, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+const API = { trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
