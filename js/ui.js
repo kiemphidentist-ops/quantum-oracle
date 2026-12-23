@@ -212,7 +212,7 @@ function renderMarket() {
   const dom = up >= top && up >= flat ? ['Nghiêng về tăng tiếp', 'up'] : top >= flat ? ['Nghiêng về tạo đỉnh', 'dn'] : ['Nghiêng về đi ngang', ''];
   $('mkHead').innerHTML = `<span class="${dom[1]}">${dom[0]}</span>`;
   const btc = A.BTC?.main;
-  $('mkSub').textContent = `Trung bình ${list.length} coin: tăng ${pct(up)} · đỉnh ${pct(top)} · ngang ${pct(flat)}. Năng lượng BTC: ${btc ? Q.energyLabel(btc.energyPct).toLowerCase() : '—'}.`;
+  $('mkSub').textContent = `Khả năng trung bình của ${list.length} coin đang theo dõi: tăng tiếp ${pct(up)} · tạo đỉnh ${pct(top)} · đi ngang ${pct(flat)}. Năng lượng BTC (mức biến động so với gần đây): ${btc ? Q.energyLabel(btc.energyPct).toLowerCase() : '—'}.`;
   const n = s => list.filter(c => A[c.id].state === s).length;
   $('mkKpis').innerHTML = [['Yên tĩnh', n('calm'), ''], ['Đang chồng chập', n('super'), 'warn'], ['Đã sụp đổ', n('collapsed'), 'dn']].map(([l, v, c]) => `<div class="kpi"><b class="${c}">${v}</b><span>${l}</span></div>`).join('');
   // danh mục tóm tắt
@@ -230,8 +230,8 @@ function renderMarket() {
       <div class="top"><span class="sym">${c.id}</span><span class="mute small">${esc(c.name === c.id ? '' : c.name)}</span><span class="px">${fmtP(price(c.id))}</span></div>
       <div class="chg"><span>24h <b class="${cls(m.ch24)}">${fmtPct(m.ch24)}</b></span><span>7d <b class="${cls(m.ch7)}">${fmtPct(m.ch7)}</b></span><span>30d <b class="${cls(m.ch30)}">${fmtPct(m.ch30)}</b></span></div>
       <div class="spec"><i class="u" style="width:${sp.up * 100}%"></i><i class="t" style="width:${sp.top * 100}%"></i><i class="f" style="width:${sp.flat * 100}%"></i></div>
-      <div class="leg"><span>Tăng <b class="up">${pct(sp.up)}</b></span><span>Đỉnh <b class="dn">${pct(sp.top)}</b></span><span>Ngang <b>${pct(sp.flat)}</b></span><span>Tin cậy <b>${sp.conf}</b></span></div>
-      <div class="leg"><span class="badge ${a.state}">Đỉnh ${a.score}</span><span class="badge ${a.stateL}">Đáy ${a.scoreL}</span><span class="verdict ${a.verdict}">${VERDICT[a.verdict]}</span></div><div class="leg"><span>${Q.energyLabel(a.main.energyPct)} (${pct(a.main.energyPct)})</span></div>
+      <div class="leg"><span>Khả năng tăng tiếp <b class="up">${pct(sp.up)}</b></span><span>tạo đỉnh <b class="dn">${pct(sp.top)}</b></span><span>đi ngang <b>${pct(sp.flat)}</b></span><span>Độ tin cậy <b>${sp.conf}</b></span></div>
+      <div class="leg"><span class="badge ${a.state}">Điểm đỉnh ${a.score}</span><span class="badge ${a.stateL}">Điểm đáy ${a.scoreL}</span><span class="verdict ${a.verdict}">${VERDICT[a.verdict]}</span></div><div class="leg"><span>${Q.energyLabel(a.main.energyPct)} (biến động lúc này cao hơn ${pct(a.main.energyPct)} số nến gần đây)</span></div>
     </div>`;
   }).join('');
   renderChart();
@@ -299,8 +299,8 @@ function renderForecast() {
     <div class="row"><b>${lab} tới</b><span class="sp"></span><span>Giá dự kiến <b>${fmtP(f.median)}</b> <b class="${cls(chg(f))}">${fmtPct(chg(f))}</b></span></div>
     <div class="fcbar">${fbar(f)}</div>
     <div class="fcax">${fax(f)}</div>
-    <div class="ud"><span class="up">Tăng ${pct(f.pUp)}</span><div class="udbar"><i style="width:${f.pUp * 100}%"></i></div><span class="dn">Giảm ${pct(1 - f.pUp)}</span></div>
-    <div class="leg"><span>Vùng 50%: <b>${fmtP(f.r50[0])} – ${fmtP(f.r50[1])}</b></span>${f.R ? `<span>Khả năng chạm kháng cự ${fmtP(f.R)}: <b class="dn">${pct(f.touchR)}</b></span>` : ''}${f.S ? `<span>Khả năng chạm hỗ trợ ${fmtP(f.S)}: <b class="up">${pct(f.touchS)}</b></span>` : ''}</div>
+    <div class="ud"><span class="up">Khả năng tăng ${pct(f.pUp)}</span><div class="udbar"><i style="width:${f.pUp * 100}%"></i></div><span class="dn">giảm ${pct(1 - f.pUp)}</span></div>
+    <div class="leg"><span>Vùng 50% khả năng: <b>${fmtP(f.r50[0])} – ${fmtP(f.r50[1])}</b></span>${f.R ? `<span>Khả năng chạm kháng cự ${fmtP(f.R)}: <b class="dn">${pct(f.touchR)}</b></span>` : ''}${f.S ? `<span>Khả năng chạm hỗ trợ ${fmtP(f.S)}: <b class="up">${pct(f.touchS)}</b></span>` : ''}</div>
     ${fcAccLine(key)}
   </div>`).join('');
   $('fcBtc').innerHTML = btcScen(selCoin, F);
@@ -339,11 +339,11 @@ function renderChart() {
   const a = D.analysis[selCoin]; if (!a) return;
   const t = a.tfs[chartTF];
   $('chTitle').textContent = selCoin + ' · ' + chartTF.toUpperCase();
-  $('chBadge').className = 'badge ' + a.state; $('chBadge').textContent = STATE[a.state] + ' · ' + a.score;
+  $('chBadge').className = 'badge ' + a.state; $('chBadge').textContent = STATE[a.state] + ' · điểm đỉnh ' + a.score;
   drawChart($('chart'), t, chartN, null, lqOf(selCoin));
   const i = t.c.length - 1, near = t.resAll[0], s1 = t.sup[0];
-  $('chInfo').innerHTML = `<div class="kpi"><b>${t.R[i].toFixed(0)}</b><span>RSI 14</span></div><div class="kpi"><b>${fmtP(t.A[i])}</b><span>ATR 14 (${(t.A[i] / t.c[i] * 100).toFixed(1)}%)</span></div><div class="kpi"><b>${pct(t.energyPct)}</b><span>${Q.energyLabel(t.energyPct)}</span></div>
-  <div class="kpi"><b class="dn">${near ? fmtP(near.price) : '—'}</b><span>Kháng cự gần${near ? ' · ' + near.strength + 'đ' : ''}</span></div><div class="kpi"><b class="up">${s1 ? fmtP(s1.price) : '—'}</b><span>Hỗ trợ gần${s1 ? ' · ' + s1.strength + 'đ' : ''}</span></div><div class="kpi"><b>${(t.BW[i] * 100).toFixed(1)}%</b><span>Độ rộng Bollinger</span></div>`;
+  $('chInfo').innerHTML = `<div class="kpi"><b>${t.R[i].toFixed(0)}</b><span>RSI 14</span></div><div class="kpi"><b>${fmtP(t.A[i])}</b><span>ATR 14 (${(t.A[i] / t.c[i] * 100).toFixed(1)}%)</span></div><div class="kpi"><b>${pct(t.energyPct)}</b><span>Năng lượng: ${Q.energyLabel(t.energyPct).replace(' năng lượng', '')}</span></div>
+  <div class="kpi"><b class="dn">${near ? fmtP(near.price) : '—'}</b><span>Kháng cự gần${near ? ' · độ mạnh ' + near.strength : ''}</span></div><div class="kpi"><b class="up">${s1 ? fmtP(s1.price) : '—'}</b><span>Hỗ trợ gần${s1 ? ' · độ mạnh ' + s1.strength : ''}</span></div><div class="kpi"><b>${(t.BW[i] * 100).toFixed(1)}%</b><span>Độ rộng Bollinger</span></div>`;
   $('chFlow').innerHTML = flowHTML(selCoin, chartTF);
   renderForecast();
 }
@@ -416,7 +416,7 @@ function renderPeak() {
   const ang = Math.PI * (1 - sc / 100), col = L ? (sc >= 70 ? '#1fcf7a' : sc >= 50 ? '#7ee2a8' : '#4f8dff') : (sc >= 70 ? '#ff4d5e' : sc >= 50 ? '#ffb020' : '#4f8dff');
   $('gauge').innerHTML = `<path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#1a2533" stroke-width="14" stroke-linecap="round"/>
     <path d="M20 100 A80 80 0 0 1 ${100 + 80 * Math.cos(ang)} ${100 - 80 * Math.sin(ang)}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round"/>`;
-  $('pkTF').innerHTML = ['1h', '4h', '1d'].map(tf => `<div class="kpi"><b class="${scs[tf] >= 50 ? (L ? 'up' : 'warn') : ''}">${scs[tf] ?? '—'}</b><span>${tf.toUpperCase()}${L ? (a.tfs[tf]?.confirmedL ? ' · xác nhận' : '') : (a.tfs[tf]?.collapsed ? ' · sụp đổ' : '')}</span></div>`).join('');
+  $('pkTF').innerHTML = ['1h', '4h', '1d'].map(tf => `<div class="kpi"><b class="${scs[tf] >= 50 ? (L ? 'up' : 'warn') : ''}">${scs[tf] ?? '—'}</b><span>${tf.toUpperCase()}${L ? (a.tfs[tf]?.confirmedL ? ' · đáy đã xác nhận' : '') : (a.tfs[tf]?.collapsed ? ' · đỉnh đã xác nhận' : '')}</span></div>`).join('');
   $('pkNote').textContent = (reso ? `Cộng hưởng đa khung: +${reso} điểm. ` : 'Chưa có cộng hưởng đa khung. ') +
     (L ? (st === 'confirmed' ? 'Nến đã đóng cửa vượt lên trên đỉnh của nến tạo đáy, đáy được xác nhận.' : st === 'forming' ? 'Cảnh báo sớm: nhiều bằng chứng tạo đáy nhưng chưa có nến đóng cửa xác nhận.' : 'Chưa đủ bằng chứng tạo đáy.')
        : (st === 'collapsed' ? 'Nến đã đóng cửa xác nhận dưới mức quan trọng sau dấu hiệu đỉnh.' : st === 'super' ? 'Cảnh báo sớm: nhiều bằng chứng đỉnh nhưng chưa có nến đóng cửa xác nhận.' : 'Chưa đủ bằng chứng tạo đỉnh.')) +
@@ -430,7 +430,7 @@ function renderPeak() {
   if (!d) $('pkDer').innerHTML = '<p class="small mute" style="grid-column:1/-1;margin:0">Mã này chưa có dữ liệu Futures (hoặc chưa tải), bỏ qua các tín hiệu funding, OI, Long/Short.</p>';
   if (d) {
     const f = d.funding.at(-1) * 100, oiG = d.oi.length > 24 ? (d.oi.at(-1) / d.oi.at(-25) - 1) * 100 : NaN, ls = d.ls.at(-1);
-    $('pkDer').innerHTML = `<div class="kpi"><b class="${f > 0.03 ? 'warn' : f < -0.005 ? 'up' : ''}">${f.toFixed(4)}%</b><span>Funding / 8h${d.sim ? ' (giả lập)' : ''}</span></div><div class="kpi"><b class="${oiG > 6 ? 'warn' : ''}">${fmtPct(oiG)}</b><span>OI 24h</span></div><div class="kpi"><b class="${ls > 1.8 ? 'warn' : ''}">${ls.toFixed(2)}</b><span>Long/Short</span></div>`;
+    $('pkDer').innerHTML = `<div class="kpi"><b class="${f > 0.03 ? 'warn' : f < -0.005 ? 'up' : ''}">${f.toFixed(4)}%</b><span>Funding / 8h${d.sim ? ' (giả lập)' : ''}</span></div><div class="kpi"><b class="${oiG > 6 ? 'warn' : ''}">${fmtPct(oiG)}</b><span>Hợp đồng mở (OI) 24h</span></div><div class="kpi"><b class="${ls > 1.8 ? 'warn' : ''}">${ls.toFixed(2)}</b><span>Tỷ lệ Long/Short</span></div>`;
   }
   const sg = signalOf(selCoin);
   $('pkCap').innerHTML = (sg ? lightBox(sg) : '') + capBox(selCoin);
@@ -444,8 +444,8 @@ function renderPlan() {
   const p = plan4h(a, pkSide);
   const rr = p.rr.map(x => x.toFixed(1)).join(' / ');
   $('plTitle').textContent = `Kế hoạch gợi ý (${L ? 'long' : 'short'}, khung 4H)`;
-  $('plan').innerHTML = `<div><b class="warn">${fmtZ(p.eLo, p.eHi)}</b><span>Vùng vào ${L ? 'long' : 'short'}</span></div><div><b class="dn">${fmtP(p.sl)}</b><span>Stop-loss (${p.capped ? 'giới hạn 20% từ giá vào' : (L ? 'đáy − ' : 'đỉnh + ') + S.settings.atrMult + ' ATR'})</span></div>
-    <div><b class="up">${p.targets.map(fmtP).join(' · ')}</b><span>Mục tiêu theo vùng ${L ? 'kháng cự' : 'hỗ trợ'}</span></div><div><b>${rr}</b><span>Tỷ lệ R:R từng mục tiêu</span></div>
+  $('plan').innerHTML = `<div><b class="warn">${fmtZ(p.eLo, p.eHi)}</b><span>Vùng vào ${L ? 'long' : 'short'}</span></div><div><b class="dn">${fmtP(p.sl)}</b><span>Cắt lỗ (${p.capped ? 'giới hạn 20% từ giá vào' : (L ? 'đáy − ' : 'đỉnh + ') + S.settings.atrMult + ' ATR'})</span></div>
+    <div><b class="up">${p.targets.map(fmtP).join(' · ')}</b><span>Mục tiêu theo vùng ${L ? 'kháng cự' : 'hỗ trợ'}</span></div><div><b>${rr}</b><span>R:R từng mục tiêu (lãi gấp mấy lần lỗ, nên từ 1.5)</span></div>
     <div><b>${fmtQ(p.qty)} ${selCoin}</b><span>Khối lượng (≈ ${fmtU(p.notional)})</span></div><div><b>${fmtU(p.riskUsd)}</b><span>Rủi ro tối đa (${S.settings.risk}% vốn)</span></div>`;
   drawChart($('pkChart'), t, 100, p, lqOf(selCoin));
   if (p.wide) $('plan').insertAdjacentHTML('afterbegin', `<div style="grid-column:1/-1" class="warnbox">${wideMsg(p)}</div>`);
@@ -1685,6 +1685,7 @@ const ROADMAP = [
   ['Đã có', 'Bảng Tín hiệu ghi rõ “Tỷ lệ thắng ~N% (cần trên M% mới có lãi)” cho lệnh theo hướng tín hiệu và “điểm” sau số điểm; thẻ trên điện thoại không còn chữ đè lên giá'],
   ['Đã có', 'Giá coin rất nhỏ (SHIB, PEPE, BONK…) không còn bị bẻ đôi hay đè sang cột bên cạnh trên máy tính; giá dưới 0.000001 viết đủ số 0 thay vì kiểu 4.5e-7'],
   ['Đã có', 'Chỉ gắn Nghiêng/LONG/SHORT khi cùng chiều xu hướng 4 giờ của coin (đo 9 tháng trên 60 coin: lệnh ngược xu hướng thua sau phí); ngược xu hướng thì ghi CHỜ kèm lý do. Đèn xanh không bật khi tỷ lệ thắng thấp hơn mức cần để có lãi'],
+  ['Đã có', 'Giải thích chữ chuyên môn ngay tại chỗ cho người mới: RSI, ATR, năng lượng, độ rộng Bollinger, funding, hợp đồng mở, tỷ lệ Long/Short, các trạng thái đỉnh (Yên tĩnh, Đang chồng chập, Đã sụp đổ); % xác suất ghi rõ “khả năng” để không nhầm với % giá tăng giảm (bản 21.3)'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
@@ -1715,7 +1716,7 @@ async function runBT() {
   }
   S.btWeights = Q.calibrate(agg);
   S.btInfo = { ...agg, tf: btTF.toUpperCase(), coins: CL().length + ' coin', when: new Date().toLocaleString('vi-VN'), sim };
-  save(); analyze(); btn.disabled = false; btn.textContent = 'Chạy backtest'; render();
+  save(); analyze(); btn.disabled = false; btn.textContent = 'Chạy kiểm tra'; render();
   toast('Đã hiệu chỉnh trọng số theo backtest.');
 }
 
@@ -1741,7 +1742,7 @@ function renderFolio() {
   if (P.hhi > 0.4 && held.length > 1) warns.push(`Chỉ số tập trung HHI ${P.hhi.toFixed(2)} (trên 0.40 là tập trung quá mức).`);
   const ids = held.map(r => r.coin), C = ids.length > 1 ? Q.correlation(dd, ids) : null;
   if (C) { const hi = []; for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (C[ids[i]][ids[j]] > 0.85) hi.push(ids[i] + '–' + ids[j]); if (hi.length) warns.push('Các cặp tương quan rất cao (trên 0.85), đa dạng hóa kém: ' + hi.join(', ') + '.'); }
-  $('pfRisk').innerHTML = `<div class="kpis"><div class="kpi"><b class="dn">${(eq.mdd * 100).toFixed(1)}%</b><span>Max drawdown 120 ngày</span></div><div class="kpi"><b>${P.hhi ? P.hhi.toFixed(2) : '—'}</b><span>Chỉ số tập trung HHI</span></div><div class="kpi"><b>${held.length}</b><span>Số coin</span></div></div>
+  $('pfRisk').innerHTML = `<div class="kpis"><div class="kpi"><b class="dn">${(eq.mdd * 100).toFixed(1)}%</b><span>Sụt giảm tối đa 120 ngày (max drawdown)</span></div><div class="kpi"><b>${P.hhi ? P.hhi.toFixed(2) : '—'}</b><span>Mức dồn vốn HHI (0 đến 1, trên 0.40 là dồn quá nhiều vào ít coin)</span></div><div class="kpi"><b>${held.length}</b><span>Số coin</span></div></div>
     ${spark(eq.curve)}
     <div style="margin-top:10px">${warns.length ? warns.map(w => `<div class="warnbox" style="margin-top:6px">${esc(w)}</div>`).join('') : held.length ? '<div class="okbox">Mức tập trung danh mục chấp nhận được.</div>' : ''}</div>`;
   $('pfCorr').innerHTML = C ? `<table class="heat"><thead><tr><th></th>${ids.map(i => `<th>${i}</th>`).join('')}</tr></thead><tbody>${ids.map(a => `<tr><td><b>${a}</b></td>${ids.map(b => { const v = C[a][b]; return `<td style="background:rgba(${v > 0 ? '255,77,94' : '31,207,122'},${Math.abs(v) * 0.55})">${isFinite(v) ? v.toFixed(2) : '—'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>` : '<p class="mute small">Cần ít nhất 2 coin đang nắm giữ.</p>';
@@ -1834,7 +1835,7 @@ function renderPaper() {
   const simNote = D.updated && !D.live ? '<div class="warnbox" style="margin-bottom:8px">App đang dùng giá giả lập nên giao dịch thử tạm dừng (lệnh cũ giữ nguyên, không cập nhật). Mở app bằng trình duyệt với giá thật để tiếp tục.</div>' : '';
   el.innerHTML = `${simNote}${day ? `<div class="btcbar small${day.hit ? ' hit' : ''}" id="ppDay">${day.html}</div>` : ''}${tip}
     <div class="kpis"><div class="kpi"><b>${fmtU(eq)}</b><span>Số dư ảo (gồm lệnh đang mở)</span></div><div class="kpi"><b class="${cls(st.pnl)}">${st.pnl >= 0 ? '+' : '−'}${fmtU(Math.abs(st.pnl))}</b><span>Lãi/lỗ đã chốt (${fmtPct(st.pnl / start * 100)})</span></div><div class="kpi"><b>${st.n ? pct(st.rate) : '—'}</b><span>Tỷ lệ thắng (${st.wins}/${st.n} lệnh)</span></div>
-      <div class="kpi"><b class="${cls(st.avgR)}">${st.n ? fmtR(st.avgR) : '—'}</b><span>R trung bình mỗi lệnh</span></div><div class="kpi"><b class="${st.mdd > 0.1 ? 'dn' : ''}">${st.n ? (st.mdd * 100).toFixed(1) + '%' : '—'}</b><span>Sụt giảm tối đa</span></div><div class="kpi"><b>${live.length}</b><span>Đang mở, rủi ro ${fmtU(risk)} (${(risk / Math.max(1, eq) * 100).toFixed(1)}%)</span></div></div>
+      <div class="kpi"><b class="${cls(st.avgR)}">${st.n ? fmtR(st.avgR) : '—'}</b><span>Trung bình mỗi lệnh, tính theo R (1R = tiền rủi ro 1 lệnh)</span></div><div class="kpi"><b class="${st.mdd > 0.1 ? 'dn' : ''}">${st.n ? (st.mdd * 100).toFixed(1) + '%' : '—'}</b><span>Sụt giảm tối đa</span></div><div class="kpi"><b>${live.length}</b><span>Đang mở, rủi ro ${fmtU(risk)} (${(risk / Math.max(1, eq) * 100).toFixed(1)}%)</span></div></div>
     ${st.n >= 2 ? spark(st.curve, 'Số dư ảo sau mỗi lệnh đã đóng') : ''}
     ${ckLine(S.paper.list.filter(p => p.st === 'closed').map(p => ({ ck: p.ck, r: p.risk0 ? p.pnl / p.risk0 : null, win: p.pnl > 0 })), 'lệnh thử đã đóng')}
     ${risk / Math.max(1, eq) > 0.05 ? '<div class="warnbox" style="margin-top:8px">Tổng rủi ro các lệnh đang mở trên 5% số dư: nếu tất cả cùng chạm cắt lỗ sẽ mất nhiều. Nên mở ít lệnh hơn hoặc giảm % rủi ro.</div>' : ''}
