@@ -377,6 +377,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .chips button{min-height:36px;padding:4px 12px}
 .chips.lts button{font-size:13.5px;padding:4px 10px}
 .chips.lts button b{margin-left:2px;color:var(--ink)}
+.chips.lts.tight .lw{display:none}
+@media(max-width:420px){.chips.lts{gap:5px}.chips.lts button{font-size:13px;padding:4px 8px}}
 .chips .tip{align-self:center}
 .tlrow{flex-wrap:nowrap;gap:6px}
 .tlrow #bdQ{flex:1 1 120px;min-width:0}
@@ -435,5 +437,5 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 }
 @media(min-width:1280px){.dkpi{display:none}}
 .livebar[hidden],.tlpanel[hidden],.gdbox[hidden],.discbtn[hidden],.disc[hidden]{display:none}
-@media(max-width:359px){.board.cmp .br .c-rg{font-size:11px;gap:3px}.board.cmp .br .rgc{padding:2px 2px}.board.cmp .br .rgc b{display:block}.rgc{gap:0 3px}.rgc i{min-width:0}.chips.lts button{font-size:13px;padding:4px 9px}.chips.lts .lw{display:none}}
+@media(max-width:359px){.board.cmp .br .c-rg{font-size:11px;gap:3px}.board.cmp .br .rgc{padding:2px 2px}.board.cmp .br .rgc b{display:block}.rgc{gap:0 3px}.rgc i{min-width:0}.chips.lts{gap:4px}.chips.lts button{font-size:12.5px;padding:4px 6px}.chips.lts .lw{display:none}}
 .nw{white-space:nowrap}

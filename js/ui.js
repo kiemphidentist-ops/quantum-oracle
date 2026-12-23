@@ -603,6 +603,8 @@ function rgRow(id) {
   if (!cs.length) return '<span class="c-rg"></span>';
   return `<span class="c-rg"><span class="k">Biên độ dự kiến${tipB('rg')}</span>${cs.map(([k, e]) => `<span class="rgc${k === S.bdH ? ' on' : ''}"><i>${hlName(k)}</i> <b class="up">+${pctS(e.upPct)}%</b> <b class="dn">−${pctS(e.dnPct)}%</b></span>`).join('')}</span>`;
 }
+// Hàng nút đèn: màn hình hẹp không đủ một dòng thì bỏ chữ “Đèn” (số mã lớn làm nút rộng ra)
+function fitLt() { const r = $('bdLt'); if (!r) return; r.classList.remove('tight'); if (r.clientWidth && r.scrollWidth > r.clientWidth + 1) r.classList.add('tight'); }
 // Dòng tóm tắt siêu gọn trên đầu bảng
 function sumLine(all) {
   const n = side => all.filter(g => g.level >= 2 && (side === 'long') === g.L).length;
@@ -1685,6 +1687,7 @@ function renderIdeas() {
   const LTC = new Map(), ltOf = g => { let c = LTC.get(g.id); if (!c) LTC.set(g.id, c = lightOf(g).c); return c; };
   const ltN = { g: 0, y: 0, r: 0 }; for (const g of list) ltN[ltOf(g)]++;
   $('bdLt').innerHTML = [['g', '🟢', 'xanh'], ['y', '🟡', 'vàng'], ['r', '🔴', 'đỏ']].map(([k, ic, t]) => `<button type="button" data-lt="${k}" class="${bdLt === k ? 'on' : ''}" aria-pressed="${bdLt === k}">${ic} <span class="lw">Đèn </span>${t} <b>${ltN[k]}</b></button>`).join('') + tipB('lt');
+  fitLt();
   if (bdLt) list = list.filter(g => ltOf(g) === bdLt);
   const qv = id => D.tick[id]?.qv || 0, act = g => g.level ? 0 : 1;
   const by = {
@@ -2716,7 +2719,7 @@ $('gdClose').onclick = () => setGd(false, true);
 discSet(S.discMin);
 // Chiều cao thanh thẻ dưới cùng (nhãn “Vùng Đỉnh/Đáy” có thể xuống 2 dòng): dòng Lưu ý đặt ngay trên đó
 const navH = () => { const n = $('tabs'); if (n && n.offsetHeight) document.documentElement.style.setProperty('--navh', n.offsetHeight + 'px'); };
-navH(); addEventListener('resize', navH); if (typeof ResizeObserver !== 'undefined') new ResizeObserver(navH).observe($('tabs'));
+navH(); addEventListener('resize', navH); addEventListener('resize', fitLt); if (typeof ResizeObserver !== 'undefined') new ResizeObserver(navH).observe($('tabs'));
 $('discX').onclick = e => { e.stopPropagation(); S.discMin = true; save(); discSet(true); };
 $('discBtn').onclick = () => { S.discMin = false; save(); discSet(false); };
 $('disc').addEventListener('click', () => $('disc').classList.toggle('full'));
