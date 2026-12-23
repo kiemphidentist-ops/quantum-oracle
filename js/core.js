@@ -291,7 +291,7 @@ async function upOpens(g, syms, c, o = {}) {
 function upList(prices, c, syms, min = UP_MIN, now = Date.now()) {
   const out = {}, skip = s => c && c.x && c.x[s] > now;
   for (const tf of UP_TF) {
-    const x = c && c[tf], rows = []; let n = 0, best = null;
+    const x = c && c[tf], rows = [], down = []; let n = 0, best = null, worst = null;   // bản 21.11: thêm danh sách giảm từ 5%
     if (x && x.o) for (const s of syms) {
       if (skip(s)) continue;
       const v = x.o[s], op = tf === '3d' ? (Array.isArray(v) ? v[1] : 0) : v, p = prices[s];
@@ -300,10 +300,13 @@ function upList(prices, c, syms, min = UP_MIN, now = Date.now()) {
       const r = { sym: s, id: s.slice(0, -4), open: op, price: p, pct: (p / op - 1) * 100, star: !!(x.s && x.s[s]) };
       if (tf === '3d') r.t = v[0];
       if (!best || r.pct > best.pct) best = r;
+      if (!worst || r.pct < worst.pct) worst = r;
       if (r.pct >= min) rows.push(r);
+      else if (r.pct <= -min) down.push(r);
     }
     rows.sort((a, b) => b.pct - a.pct || (a.sym < b.sym ? -1 : a.sym > b.sym ? 1 : 0));
-    out[tf] = { rows, n, best, t: tf === '3d' ? null : x ? x.t : null };
+    down.sort((a, b) => a.pct - b.pct || (a.sym < b.sym ? -1 : a.sym > b.sym ? 1 : 0));   // giảm nhiều nhất trước
+    out[tf] = { rows, n, best, t: tf === '3d' ? null : x ? x.t : null, down, worst };
   }
   return out;
 }
