@@ -1039,7 +1039,8 @@ function extremes(a, months, tilt = 0) {
 
 /* ---------- Bảng Cao nhất / Thấp nhất bản 21.5: 1 giờ, 4 giờ, 24 giờ và 1–6 tháng ---------- */
 // Hiệu chỉnh và kiểm chứng ngày 23/12/2026 trên nến Binance thật: nến ngày của 530 coin (2024–2026) và nến giờ của 165 coin.
-// Mỗi mức là giá mà giá có khả năng p chạm tới trong thời gian đó (p = 8/10, 5/10, 2/10; bảng hiện mức 5/10).
+// Mỗi mức là giá mà giá có khả năng p chạm tới trong thời gian đó (p = 8/10, 5/10, 2/10; bảng hiện mức 5/10,
+// từ bản 21.6 bảng chi tiết mỗi mã hiện thêm mức gần 8/10 và mức xa 2/10).
 const HL_P = [0.8, 0.5, 0.2];
 // Khung giờ: σ mỗi giờ = √(w·P24² + (1 − w)·(S4/2)²). P24 = biến động theo biên độ cao/thấp (Parkinson) của 24 nến 1 giờ đã đóng,
 // S4 = độ lệch chuẩn 258 lợi suất nến 4 giờ đã đóng (43 ngày). Cao nhất = e^(k·σ·√H) − 1, Thấp nhất = 1 − e^(−k·σ·√H).
@@ -1052,8 +1053,12 @@ const HL_K = {
 // Khung tháng: giá đi ngẫu nhiên không tăng kỳ vọng (độ trôi log −σ²/2), không hệ số học thêm. σ ngày = độ lệch 180 nến ngày;
 // thiếu nến ngày thì HL_F43 × S4 × √6. Biến động rất cao thường giảm dần: σ trên HL_S0 (5.4%/ngày) được kéo về HL_S0·√(σ/HL_S0).
 const HL_S0 = 0.054, HL_F43 = 1.1;
-// Kết quả kiểm chứng ngoài mẫu (tỷ lệ chạm thực tế của mức 5/10), để hiển thị cơ sở trong app
-const HL_CHECK = { h1: [44, 53], h4: [44, 53], h24: [42, 57], m: [45, 65], mHalf: [29, 87], oldUp: [31, 40], oldDn: [53, 74] };
+// Kết quả kiểm chứng (tỷ lệ chạm thực tế, %), để hiển thị cơ sở trong app. Mức 5/10: h1, h4, h24 theo từng nửa thời gian,
+// m = trung bình từng khung 1–6 tháng, mHalf = từng nửa năm. Bản 21.6 (đo 23/12 bằng chính hlVol/hlLevels trên 54.185 mốc giờ
+// của 165 coin và nến ngày của 530 coin): mức gần 8/10 (near) và mức xa 2/10 (far) ở 1 giờ, 4 giờ, 24 giờ theo từng nửa thời gian,
+// nearM/farM = trung bình từng khung 1–6 tháng, nearMHalf/farMHalf = từng nửa năm.
+const HL_CHECK = { h1: [44, 53], h4: [44, 53], h24: [42, 57], m: [45, 65], mHalf: [29, 87], oldUp: [31, 40], oldDn: [53, 74],
+  near: [73, 84], far: [15, 27], nearM: [77, 91], farM: [18, 31], nearMHalf: [67, 97], farMHalf: [11, 56], between: [54, 60] };
 // Độ biến động cho bảng: by = nến theo khung ('1h', '4h', '1d'); nến cuối chưa đóng (closed === false) không tính
 function hlVol(by) {
   const nC = k => !k || !k.length ? 0 : k[k.length - 1].closed === false ? k.length - 1 : k.length;

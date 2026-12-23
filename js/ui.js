@@ -459,7 +459,8 @@ function plan4h(a, side) {
 const volw = p => `<em class="volw" title="Cắt lỗ cách giá vào ${p.slPct.toFixed(0)}%: giá đang biến động rất mạnh, rủi ro cao">⚠ xa ${p.slPct.toFixed(0)}%</em>`;
 const wideMsg = p => `⚠ Giá đang biến động rất mạnh: điểm cắt lỗ cách giá vào ${p.slPct.toFixed(0)}%${p.capped ? ' (app giới hạn tối đa 20%, giá có thể quét qua mức này rồi mới đi đúng hướng)' : ''}. Rủi ro cao, người mới nên bỏ qua hoặc chỉ vào rất nhỏ.`;
 // Tín hiệu rõ ràng cho từng mã: hướng, mức mạnh, kế hoạch 4H và trạng thái so với giá hiện tại
-// Giá cao nhất / thấp nhất dự kiến (mức 5/10) trong 1 giờ, 4 giờ, 24 giờ ('h1', 'h4', 'h24') hoặc N tháng; bản 21.5 hiệu chỉnh trên nến Binance thật
+// Giá cao nhất / thấp nhất dự kiến (mức 5/10) trong 1 giờ, 4 giờ, 24 giờ ('h1', 'h4', 'h24') hoặc N tháng; bản 21.5 hiệu chỉnh trên nến Binance thật.
+// Bản 21.6: thêm mức gần (n…, khoảng 8/10 khả năng chạm) và mức xa (f…, khoảng 2/10) cho bảng chi tiết
 function ext(id, key) {
   const a = D.analysis[id]; if (!a || !a.hlv) return null;
   const c = a._ext || (a._ext = {});
@@ -467,7 +468,9 @@ function ext(id, key) {
   const e = c[key], p = price(id);
   if (!e || !isFinite(p)) return null;
   const up = e.up[1], dn = e.dn[1];
-  return { ...e, hi: 1 + up, lo: 1 - dn, pHi: p * (1 + up), pLo: p * (1 - dn), upPct: up * 100, dnPct: -dn * 100 };
+  return { ...e, hi: 1 + up, lo: 1 - dn, pHi: p * (1 + up), pLo: p * (1 - dn), upPct: up * 100, dnPct: -dn * 100,
+    nUpPct: e.up[0] * 100, fUpPct: e.up[2] * 100, nDnPct: -e.dn[0] * 100, fDnPct: -e.dn[2] * 100,
+    pNHi: p * (1 + e.up[0]), pFHi: p * (1 + e.up[2]), pNLo: p * (1 - e.dn[0]), pFLo: p * (1 - e.dn[2]) };
 }
 const isFut = id => !!D.tick[id]?.fut;
 const isIdx = id => !!D.tick[id]?.idx;
@@ -552,11 +555,12 @@ function extTable(id) {
   if (!rows.length) return '';
   const lm = rows.find(([k]) => typeof k === 'number'), s = lm && lm[1].src;
   const src = !s ? '' : s === 'd' ? '180 ngày nến ngày' : s === 'h4n' ? 'nến 4 giờ từ khi niêm yết (coin mới, ít dữ liệu nên kém chắc chắn hơn)' : 'khoảng 6 tuần nến 4 giờ';
-  return `<div class="ext"><table><thead><tr><th>Trong</th><th>Cao nhất dự kiến</th><th>Thấp nhất dự kiến</th></tr></thead><tbody>${rows.map(([k, e]) => {
+  const band = (n, f, sg, pn, pf) => `<span class="band" title="Mức gần ${pn} (khoảng 8/10 khả năng chạm), mức xa ${pf} (khoảng 2/10)"><span>gần ${sg}${pctS(n)}%</span> <span>xa ${sg}${pctS(f)}%</span></span>`;
+  return `<div class="ext"><div class="extcap small mute">Số lớn: mức giá có khoảng 5/10 khả năng chạm tới. Dòng nhỏ: mức <b>gần</b> (khoảng 8/10 khả năng) và mức <b>xa</b> (khoảng 2/10).</div><table><thead><tr><th>Trong</th><th>Cao nhất dự kiến</th><th>Thấp nhất dự kiến</th></tr></thead><tbody>${rows.map(([k, e]) => {
     const c = [typeof k === 'string' ? 'sh' : '', k === S.bdH ? 'on' : ''].filter(Boolean).join(' ');
-    return `<tr${c ? ` class="${c}"` : ''}><td>${hlRowName(k)}</td><td><b class="up">${fmtP(e.pHi)}</b> <small class="up">+${pctS(e.upPct)}%</small></td><td><b class="dn">${fmtP(e.pLo)}</b> <small class="dn">−${pctS(e.dnPct)}%</small></td></tr>`;
+    return `<tr${c ? ` class="${c}"` : ''}><td>${hlRowName(k)}</td><td><b class="up">${fmtP(e.pHi)}</b> <small class="up">+${pctS(e.upPct)}%</small>${band(e.nUpPct, e.fUpPct, '+', fmtP(e.pNHi), fmtP(e.pFHi))}</td><td><b class="dn">${fmtP(e.pLo)}</b> <small class="dn">−${pctS(e.dnPct)}%</small>${band(e.nDnPct, e.fDnPct, '−', fmtP(e.pNLo), fmtP(e.pFLo))}</td></tr>`;
   }).join('')}</tbody></table>
-    <p class="small mute">Giá có khoảng 5 trên 10 khả năng chạm mức Cao nhất, và khoảng 5 trên 10 khả năng chạm mức Thấp nhất, trong thời gian đó. Kiểm chứng trên nến Binance thật: 1 giờ và 4 giờ được chạm ${HLC.h1[0]}–${HLC.h1[1]}% số lần, 24 giờ ${HLC.h24[0]}–${HLC.h24[1]}% tùy giai đoạn, 1–6 tháng trung bình ${HLC.m[0]}–${HLC.m[1]}%${src ? `; khung tháng tính từ biến động ${src}` : ''}. Đây là xác suất, không phải lời hứa.${tipB('hl')}</p></div>`;
+    <p class="small mute">Giá có khoảng 5 trên 10 khả năng chạm mức Cao nhất, và khoảng 5 trên 10 khả năng chạm mức Thấp nhất, trong thời gian đó. Kiểm chứng trên nến Binance thật: mức 5/10 ở 1 giờ và 4 giờ được chạm ${HLC.h1[0]}–${HLC.h1[1]}% số lần, 24 giờ ${HLC.h24[0]}–${HLC.h24[1]}% tùy giai đoạn, 1–6 tháng trung bình ${HLC.m[0]}–${HLC.m[1]}%; mức gần được chạm ${HLC.near[0]}–${HLC.near[1]}% số lần (1–6 tháng trung bình ${HLC.nearM[0]}–${HLC.nearM[1]}%), mức xa ${HLC.far[0]}–${HLC.far[1]}% (1–6 tháng ${HLC.farM[0]}–${HLC.farM[1]}%)${src ? `; khung tháng tính từ biến động ${src}` : ''}. Đây là xác suất, không phải lời hứa.${tipB('hl')}</p></div>`;
 }
 /* ---------- Bản 21.5: bảng Cao nhất / Thấp nhất 1 giờ đến 6 tháng, thẻ coin gọn, nút ?, lọc theo đèn ---------- */
 const HL_NAME = { h1: '1 giờ', h4: '4 giờ', h24: '24 giờ' };
@@ -581,7 +585,7 @@ const TIPS = {
   nb: 'Chế độ người mới: chỉ hiện coin vốn hóa trên 1 tỷ $, giao dịch trên 10 triệu $ mỗi ngày, bỏ mã có điểm cắt lỗ quá xa; mã đèn xanh xếp lên đầu.',
   cmp: 'Thẻ gọn (màn hình điện thoại và máy tính bảng): mặt trước chỉ hiện nhãn, giá, vùng vào, chốt lời, cắt lỗ, tỷ lệ thắng và biên độ dự kiến. Mã CHỜ chỉ hiện nhãn và biên độ. Bấm vào thẻ để xem điểm số, lãi/lỗ, vốn hóa, bảng 1 giờ đến 6 tháng và các chi tiết khác.',
   plan: 'Vùng vào: khoảng giá app gợi ý để vào lệnh. Cắt lỗ: giá đi ngược tới đây thì thoát lệnh để giới hạn thua lỗ. Chốt lời: mức giá chốt lãi (chốt lời 1 rồi chốt lời 2).',
-  hl: `Cách tính: khung 1 giờ, 4 giờ, 24 giờ dùng biến động 24 nến 1 giờ gần nhất và khoảng 6 tuần nến 4 giờ, hệ số học trên khoảng 0.9 triệu mốc giờ của 165 coin; khung tháng coi giá đi ngẫu nhiên (không tăng kỳ vọng), biến động lấy từ 180 ngày nến ngày (thiếu thì từ nến 4 giờ), biến động quá cao được kéo về vì thường giảm dần. Kiểm chứng trên nến Binance thật 2024–2026 của 530 coin: 1–6 tháng trung bình ${HLC.m[0]}–${HLC.m[1]}% số lần chạm, nhưng từng nửa năm dao động ${HLC.mHalf[0]}–${HLC.mHalf[1]}% vì cả thị trường cùng tăng hoặc cùng giảm; công thức trước bản 21.5 chỉ chạm ${HLC.oldUp[0]}–${HLC.oldUp[1]}% ở mức Cao nhất và ${HLC.oldDn[0]}–${HLC.oldDn[1]}% ở mức Thấp nhất. Mức Thấp nhất 4–6 tháng được chạm nhiều hơn (58–65%) vì altcoin giảm nhiều trong 2024–2026.`
+  hl: `Cách tính: khung 1 giờ, 4 giờ, 24 giờ dùng biến động 24 nến 1 giờ gần nhất và khoảng 6 tuần nến 4 giờ, hệ số học trên khoảng 0.9 triệu mốc giờ của 165 coin; khung tháng coi giá đi ngẫu nhiên (không tăng kỳ vọng), biến động lấy từ 180 ngày nến ngày (thiếu thì từ nến 4 giờ), biến động quá cao được kéo về vì thường giảm dần. Kiểm chứng trên nến Binance thật 2024–2026 của 530 coin: 1–6 tháng trung bình ${HLC.m[0]}–${HLC.m[1]}% số lần chạm, nhưng từng nửa năm dao động ${HLC.mHalf[0]}–${HLC.mHalf[1]}% vì cả thị trường cùng tăng hoặc cùng giảm; công thức trước bản 21.5 chỉ chạm ${HLC.oldUp[0]}–${HLC.oldUp[1]}% ở mức Cao nhất và ${HLC.oldDn[0]}–${HLC.oldDn[1]}% ở mức Thấp nhất. Mức Thấp nhất 4–6 tháng được chạm nhiều hơn (58–65%) vì altcoin giảm nhiều trong 2024–2026. Mức gần và mức xa (dòng nhỏ trong bảng) tính cùng cách cho khả năng 8/10 và 2/10. Kiểm chứng: 1 giờ, 4 giờ, 24 giờ chạm ${HLC.near[0]}–${HLC.near[1]}% và ${HLC.far[0]}–${HLC.far[1]}% số lần (theo từng nửa thời gian); 1–6 tháng trung bình ${HLC.nearM[0]}–${HLC.nearM[1]}% và ${HLC.farM[0]}–${HLC.farM[1]}%, từng nửa năm ${HLC.nearMHalf[0]}–${HLC.nearMHalf[1]}% và ${HLC.farMHalf[0]}–${HLC.farMHalf[1]}%. Hơn nửa số lần (${HLC.between[0]}–${HLC.between[1]}%), giá cao nhất hoặc thấp nhất thực tế nằm giữa mức gần và mức xa.`
 };
 const tipB = k => `<button type="button" class="tip" data-tip="${k}" aria-label="Giải thích">?</button>`;
 function showTip(b) {
@@ -1773,6 +1777,7 @@ const ROADMAP = [
   ['Đã có', 'Giải thích chữ chuyên môn ngay tại chỗ cho người mới: RSI, ATR, năng lượng, độ rộng Bollinger, funding, hợp đồng mở, tỷ lệ Long/Short, các trạng thái đỉnh (Yên tĩnh, Đang chồng chập, Đã sụp đổ); % xác suất ghi rõ “khả năng” để không nhầm với % giá tăng giảm (bản 21.3)'],
   ['Đã có', 'Short khi giá đã thấp hơn đường EMA20 khung 4 giờ từ 3 lần ATR trở lên ghi CHỜ kèm dòng “Short khi giá đã rơi xa” (đo 4 tháng trên 513 coin Binance: Short vào lúc đó thắng khoảng 62% với chốt lời 1.5%/cắt lỗ 4% và lỗ 0.7% mỗi lệnh sau phí) (bản 21.4)'],
   ['Đã có', 'Bảng Cao nhất/Thấp nhất có thêm 1 giờ, 4 giờ, hôm nay (24 giờ) cùng 1–6 tháng, hiệu chỉnh và kiểm chứng trên nến Binance thật (1 giờ, 4 giờ chạm 44–53% số lần; 24 giờ 42–57%; 1–6 tháng trung bình 45–65%, công thức cũ 31–74%); giao diện gọn cho điện thoại: dòng tóm tắt, nút 📖 Bản tin & Hướng dẫn, nút lọc 🟢🟡🔴, ⚙️ Bộ lọc, 🔄, thẻ coin gọn với nhãn lớn và biên độ 1 giờ/4 giờ/24 giờ, nút ? giải thích, dòng Lưu ý thu gọn, 🔍 Kiểm tra mã, Lãi/Lỗ thay R:R (bản 21.5)'],
+  ['Đã có', 'Bảng Cao nhất/Thấp nhất trong chi tiết mỗi mã có thêm mức gần (khoảng 8/10 khả năng chạm) và mức xa (khoảng 2/10) cho mọi khung từ 1 giờ đến 6 tháng; kiểm chứng trên nến Binance thật: mức gần được chạm 73–84% số lần (1–6 tháng trung bình 77–91%), mức xa 15–27% (1–6 tháng 18–31%); thẻ coin trên bảng giữ nguyên (bản 21.6)'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {

@@ -439,3 +439,8 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .livebar[hidden],.tlpanel[hidden],.gdbox[hidden],.discbtn[hidden],.disc[hidden]{display:none}
 @media(max-width:359px){.board.cmp .br .c-rg{font-size:11px;gap:3px}.board.cmp .br .rgc{padding:2px 2px}.board.cmp .br .rgc b{display:block}.rgc{gap:0 3px}.rgc i{min-width:0}.chips.lts{gap:4px}.chips.lts button{font-size:12.5px;padding:4px 6px}.chips.lts .lw{display:none}}
 .nw{white-space:nowrap}
+/* Bản 21.6: dòng nhỏ mức gần (8/10) và mức xa (2/10) trong bảng Cao nhất/Thấp nhất */
+.ext .extcap{margin:0 0 4px;line-height:1.4}
+.ext .band{display:block;font-size:11.5px;line-height:1.35;color:var(--mute);margin-top:1px}
+.ext .band span{white-space:nowrap}
+@media (max-width:600px){.ext th:first-child,.ext td:first-child{width:5.6em}.ext td,.ext th{padding-left:4px;padding-right:4px}}

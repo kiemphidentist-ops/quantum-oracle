@@ -100,6 +100,14 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Thẻ coin gọn: nhãn lớn ▲ Tín hiệu LONG, ▼ Tín hiệu SHORT hoặc ⚪ CHỜ, chưa nên vào ngay dưới tên coin; mặt trước chỉ có giá, vùng vào, chốt lời, cắt lỗ, tỷ lệ thắng và biên độ 1 giờ, 4 giờ, 24 giờ; mã đèn đỏ có một dòng lý do. Bấm vào thẻ để xem điểm số, lãi/lỗ, vốn hóa, 24h tới và bảng 1 giờ đến 6 tháng. Thẻ CHỜ trên màn hình 390 px cao khoảng 140 px, bản 21.4 khoảng 196–259 px. Tắt thẻ gọn trong ⚙️ nếu muốn xem đủ ô.
 - Nút ? cạnh chữ chuyên môn (đèn, biên độ, lãi/lỗ, chế độ người mới, thẻ gọn). Dòng Lưu ý thu thành một dòng mảnh, bấm ✕ để gọn thành nút ℹ️ Lưu ý. Đổi tên: 🩺 Chẩn đoán thành 🔍 Kiểm tra mã, R:R thành Lãi/Lỗ (ví dụ 0.8x), thẻ Đỉnh · Đáy thành Vùng Đỉnh/Đáy. Không đổi công thức tín hiệu.
 
+## Mức gần và mức xa trong bảng Cao nhất/Thấp nhất
+
+- Bản 21.6 (23/12/2026): mỗi ô của bảng “Giá cao nhất và thấp nhất dự kiến” (trong chi tiết mỗi mã và ở tab Thị trường) có thêm một dòng nhỏ: **gần** là mức giá có khoảng 8 trên 10 khả năng được chạm trong khung đó, **xa** là mức chỉ có khoảng 2 trên 10. Số lớn vẫn là mức 5 trên 10 như bản 21.5. Trên máy tính, rê chuột vào dòng nhỏ để thấy giá của hai mức. Thẻ coin trên bảng giữ nguyên.
+- Cùng công thức với bản 21.5, không thêm tham số: khung giờ dùng hệ số riêng của từng mức đã học sẵn, khung tháng dùng công thức chạm biên của giá đi ngẫu nhiên với khả năng 0,8 và 0,2.
+- Kiểm chứng ngày 23/12 bằng chính hàm của app trên nến Binance thật (54.185 mốc giờ của 165 coin; nến ngày của 530 coin, 2024–2026): mức gần được chạm 73–84% số lần ở 1 giờ, 4 giờ, 24 giờ theo từng nửa thời gian (gộp lại 76–83%), mức xa 15–27% (gộp lại 17–24%). Khung 1–6 tháng: trung bình 77–91% và 18–31%; từng nửa năm 67–97% và 11–56% vì cả thị trường cùng tăng hoặc cùng giảm. Phía giảm ở khung 4–6 tháng được chạm nhiều hơn vì altcoin giảm nhiều trong 2024–2026.
+- Hơn nửa số lần (54–60%), giá cao nhất hoặc thấp nhất thực tế nằm giữa mức gần và mức xa.
+- Coin chưa đủ 180 ngày nến ngày (và mã quét toàn sàn trên bảng) tính khung tháng từ nến 4 giờ. So trên cùng 163 coin, cùng thời điểm (6/10–23/11/2026, khi coin giảm trung vị 25% trong tháng sau đó), hai cách tính cho tỷ lệ chạm gần như nhau (mức Cao nhất 24% và 26%, mức Thấp nhất 87% và 88%): lệch xa 5/10 là do thị trường sập, không phải do cách tính.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.
