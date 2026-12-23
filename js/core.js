@@ -110,13 +110,13 @@ function simDerivs(coin, candles) {
 // Toàn bộ mã USDT trên Binance: mọi cặp Spot, cộng các hợp đồng vĩnh cửu chỉ có trên Futures USDⓈ-M
 const FAPI = 'https://fapi.binance.com';
 const FUT_ALIAS = { LUNA2: 'LUNA', RAYSOL: 'RAY', DODOX: 'DODO' };   // tên trên Futures khác tên trên Spot
-let futInfo = { t: 0, coins: null, idx: new Set(), tradfi: {}, pending: new Set(), delist: {} };
+let futInfo = { t: 0, coins: null, idx: new Set(), tradfi: {}, pending: new Set(), delist: {}, onboard: {} };
 // Hợp đồng vĩnh cửu USDT đang giao dịch: coin và chỉ số (BTCDOM, ALL). Cổ phiếu, hàng hóa, ngoại tệ (TradFi) bị loại
 // nhưng được ghi lại để giải thích khi tìm kiếm. Lưu 6 giờ.
 async function futCoins() {
   if (futInfo.coins && Date.now() - futInfo.t < 6 * 3600e3) return futInfo.coins;
   const ex = await getJSON(`${FAPI}/fapi/v1/exchangeInfo`, 20000);
-  const coins = new Set(), idx = new Set(), tradfi = {}, pending = new Set(), delist = {};
+  const coins = new Set(), idx = new Set(), tradfi = {}, pending = new Set(), delist = {}, onboard = {};
   for (const x of ex.symbols) {
     const ut = x.underlyingType || 'COIN';
     if (/EQUITY|PREMARKET/.test(ut)) tradfi[x.baseAsset] = 'stock';
@@ -126,10 +126,11 @@ async function futCoins() {
     if (x.status === 'PENDING_TRADING') { pending.add(id); continue; }
     if (x.status !== 'TRADING') continue;
     if (+x.deliveryDate > 0 && +x.deliveryDate < 4e12) delist[id] = +x.deliveryDate;   // hợp đồng thường có ngày giao năm 2100
+    if (+x.onboardDate > 0) onboard[x.symbol] = +x.onboardDate;   // giờ niêm yết, để đánh dấu mã mới trong danh sách tăng giá
     if (ut === 'COIN') coins.add(x.symbol);
     else if (ut === 'INDEX') { coins.add(x.symbol); idx.add(id); }
   }
-  futInfo = { t: Date.now(), coins, idx, tradfi, pending, delist };
+  futInfo = { t: Date.now(), coins, idx, tradfi, pending, delist, onboard };
   return coins;
 }
 const tickRow = (t, fut) => ({ id: t.symbol.slice(0, -4), sym: t.symbol, price: +t.lastPrice, ch24: +t.priceChangePercent, qv: +t.quoteVolume, fut });
@@ -207,6 +208,104 @@ function t4Rank(prices, opens, syms = Object.keys(opens), n = T4_N) {
   for (const s of syms) { const o = opens[s], p = prices[s]; if (o > 0 && p > 0) rows.push({ sym: s, id: s.slice(0, -4), open: o, price: p, pct: (p / o - 1) * 100 }); }
   rows.sort((a, b) => b.pct - a.pct || (a.sym < b.sym ? -1 : a.sym > b.sym ? 1 : 0));
   return { top: rows.slice(0, n), n: rows.length };
+}
+/* ---------- Coin tăng từ 5% trong nến đang chạy (bản 21.9, thay bảng Top 5 nến 4h) ---------- */
+// 8 khung: 4h, 6h, 12h, 1 ngày, 3 ngày, 1 tháng, 2 tháng, 3 tháng. % = giá hiện tại / giá mở của nến đang chạy − 1, ngưỡng từ 5%.
+// Cách tính giống bản tin mỗi giờ (quantum-oracle-research/top4h/up5-browser.js): giá mở 4h, 6h, 12h, 1 ngày lấy từ nến 1 giờ
+// (một lượt gọi mỗi mã); nến 3 ngày của Binance mở vào ngày khác nhau tùy mã nên đọc nến 3 ngày gốc của từng mã; Binance không có
+// nến 2 tháng, 3 tháng nên ghép từ nến tháng theo lịch (tháng 1–2, 3–4, …, 11–12; quý 1–3, 4–6, …), giờ UTC. Mã niêm yết sau lúc
+// nến mở hơn 1 giờ được đánh dấu * (% tính từ giá đầu tiên). Giá mở chỉ tải lại khi nến đổi; lượt gọi cách nhau ít nhất 100 ms.
+const UP_MIN = 5, UP_GAP = 150, UP_H = 3600e3;   // UP_GAP: các lượt gọi cách nhau ít nhất 150 ms (≤ 400 trọng số mỗi phút, chừa phần lớn giới hạn 2.400 cho bina và app khác cùng mạng)
+const UP_TF = ['4h', '6h', '12h', '1d', '3d', '1M', '2M', '3M'];
+const UP_NAME = { '4h': '4h', '6h': '6h', '12h': '12h', '1d': '1 ngày', '3d': '3 ngày', '1M': '1 tháng', '2M': '2 tháng', '3M': '3 tháng' };
+const UP_GRP = { a: ['4h', '6h', '12h', '1d'], b: ['3d'], c: ['1M', '2M', '3M'] };   // a: nến 1 giờ, b: nến 3 ngày, c: nến tháng
+function upOpenT(tf, now = Date.now()) {   // giờ mở của nến đang chạy (3 ngày: tùy mã nên trả null)
+  const d = new Date(now), y = d.getUTCFullYear(), m = d.getUTCMonth(), fl = h => Math.floor(now / (h * UP_H)) * h * UP_H;
+  return tf === '4h' ? fl(4) : tf === '6h' ? fl(6) : tf === '12h' ? fl(12) : tf === '1d' ? fl(24)
+    : tf === '1M' ? Date.UTC(y, m, 1) : tf === '2M' ? Date.UTC(y, m - m % 2, 1) : tf === '3M' ? Date.UTC(y, m - m % 3, 1) : null;
+}
+function upCloseT(tf, open) {
+  const d = new Date(open), y = d.getUTCFullYear(), m = d.getUTCMonth(), h = { '4h': 4, '6h': 6, '12h': 12, '1d': 24, '3d': 72 }[tf];
+  return h ? open + h * UP_H : tf === '1M' ? Date.UTC(y, m + 1, 1) : tf === '2M' ? Date.UTC(y, m + 2, 1) : tf === '3M' ? Date.UTC(y, m + 3, 1) : null;
+}
+// Bộ nhớ giá mở: c[khung] = { t: giờ mở nến đang chạy, o: { mã: giá mở }, s: { mã: 1 nếu niêm yết sau lúc nến mở } };
+// riêng 3 ngày: o[mã] = [giờ mở, giá mở]. c.x: mã vừa lỗi hoặc ngừng khớp lệnh, tạm bỏ qua 30 phút. Nến đã đổi thì bỏ giá mở cũ.
+function upPrune(c, now = Date.now()) {
+  c = c && typeof c === 'object' ? c : {};
+  for (const tf of UP_TF) {
+    if (tf === '3d') {
+      const x = c[tf] && c[tf].o ? c[tf] : (c[tf] = { o: {}, s: {} }); x.s = x.s || {};
+      for (const k of Object.keys(x.o)) { const v = x.o[k]; if (!Array.isArray(v) || !(now < upCloseT('3d', v[0]))) { delete x.o[k]; delete x.s[k]; } }
+      continue;
+    }
+    const t = upOpenT(tf, now);
+    if (!c[tf] || c[tf].t !== t || !c[tf].o) c[tf] = { t, o: {}, s: {} };
+    c[tf].s = c[tf].s || {};
+  }
+  c.x = c.x || {};
+  for (const k of Object.keys(c.x)) if (!(c.x[k] > now)) delete c.x[k];
+  return c;
+}
+const upHas = (c, tf, s) => (tf === '3d' ? (c[tf].o[s] || [])[1] : c[tf].o[s]) > 0;
+function upNeed(c, syms, now = Date.now()) {   // mã còn thiếu giá mở theo từng nhóm lượt gọi
+  const skip = s => c.x && c.x[s] > now, miss = g => syms.filter(s => !skip(s) && UP_GRP[g].some(tf => !upHas(c, tf, s)));
+  return { a: miss('a'), b: miss('b'), c: miss('c') };
+}
+function upMark(c, bad, now = Date.now()) { c.x = c.x || {}; for (const s of bad || []) c.x[s] = now + 30 * 60e3; return c; }
+// Tải giá mở cho một nhóm. Dừng hẳn khi Binance trả 418/429 (giới hạn lượt gọi); lỗi khác chỉ bỏ mã đó.
+async function upOpens(g, syms, c, o = {}) {
+  const now = o.now || Date.now(), gap = o.gap ?? UP_GAP, ob = futInfo.onboard || {}, bad = [];
+  let i = 0, stop = null, done = 0, next = 0;
+  const pace = async () => { const t = Date.now(), w = Math.max(0, next - t); next = Math.max(t, next) + gap; if (w) await new Promise(r => setTimeout(r, w)); };
+  const put = (tf, s, k, open) => {   // k: nến đầu tiên mở từ lúc nến cần tìm mở trở đi
+    if (!k || !(+k[1] > 0)) return;
+    if (tf === '3d') { open = +k[0]; c[tf].o[s] = [open, +k[1]]; } else c[tf].o[s] = +k[1];
+    if (ob[s] > open + UP_H) c[tf].s[s] = 1; else delete c[tf].s[s];
+  };
+  const worker = async () => {
+    while (i < syms.length && !stop) {
+      const s = syms[i++], q = `${FAPI}/fapi/v1/klines?symbol=${encodeURIComponent(s)}&interval=`;
+      try {
+        await pace();
+        if (g === 'a') {
+          const d = await getJSON(q + '1h&limit=25', 10000);
+          if (!Array.isArray(d) || !d.length || +d[d.length - 1][0] < now - 2 * UP_H) bad.push(s);   // nến cũ: mã ngừng khớp lệnh
+          else for (const tf of UP_GRP.a) put(tf, s, d.find(k => +k[0] >= c[tf].t), c[tf].t);
+        } else if (g === 'b') {
+          const d = await getJSON(q + '3d&limit=1', 10000), k = Array.isArray(d) ? d[d.length - 1] : null;
+          if (k && now < upCloseT('3d', +k[0]) && +k[1] > 0) put('3d', s, k); else bad.push(s);
+        } else {
+          const d = await getJSON(q + '1M&limit=3', 10000);
+          if (!Array.isArray(d) || !d.length) bad.push(s);
+          else for (const tf of UP_GRP.c) put(tf, s, d.find(k => +k[0] >= c[tf].t), c[tf].t);
+        }
+      } catch (e) { if (/HTTP (418|429)/.test(e.message)) stop = e; else bad.push(s); }
+      done++; if (o.onProgress) o.onProgress(done, syms.length);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(o.conc || 4, syms.length)) }, worker));
+  return { bad, stop };
+}
+// Danh sách từng khung: mã tăng từ min% trở lên, % giảm dần; kèm mã tăng nhiều nhất (cả khi dưới ngưỡng) và số mã có đủ số liệu.
+// Mã đang tạm bỏ qua (ngừng khớp lệnh hoặc vừa lỗi) không vào khung nào, giống bản tin mỗi giờ.
+function upList(prices, c, syms, min = UP_MIN, now = Date.now()) {
+  const out = {}, skip = s => c && c.x && c.x[s] > now;
+  for (const tf of UP_TF) {
+    const x = c && c[tf], rows = []; let n = 0, best = null;
+    if (x && x.o) for (const s of syms) {
+      if (skip(s)) continue;
+      const v = x.o[s], op = tf === '3d' ? (Array.isArray(v) ? v[1] : 0) : v, p = prices[s];
+      if (!(op > 0) || !(p > 0)) continue;
+      n++;
+      const r = { sym: s, id: s.slice(0, -4), open: op, price: p, pct: (p / op - 1) * 100, star: !!(x.s && x.s[s]) };
+      if (tf === '3d') r.t = v[0];
+      if (!best || r.pct > best.pct) best = r;
+      if (r.pct >= min) rows.push(r);
+    }
+    rows.sort((a, b) => b.pct - a.pct || (a.sym < b.sym ? -1 : a.sym > b.sym ? 1 : 0));
+    out[tf] = { rows, n, best, t: tf === '3d' ? null : x ? x.t : null };
+  }
+  return out;
 }
 // Vì sao một mã không có trong app, để trả lời khi người dùng tìm nó
 function whyNot(id) {
@@ -2441,7 +2540,7 @@ function calP(cal, p) {
   return 1 / (1 + Math.exp(-(cal.a + cal.b * Math.log(q / (1 - q)))));
 }
 
-const API = { trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+const API = { trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, UP_MIN, UP_GAP, UP_TF, UP_NAME, UP_GRP, upOpenT, upCloseT, upPrune, upNeed, upMark, upOpens, upList, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;

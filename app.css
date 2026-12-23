@@ -462,5 +462,15 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .t4out .t4cap{margin:0 0 6px;line-height:1.45}
 .t4out .t4test{margin:8px 0 0;padding:6px 9px;line-height:1.45;border-left:3px solid var(--warn);background:#ffb0200f;border-radius:6px}
 .t4out .t4note{margin:6px 0 0}
+.upTabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.upTabs button{flex:none;min-height:36px;padding:4px 12px;border-radius:99px;color:var(--mute);font-size:14px}
+.upTabs button b{color:var(--ink);font-weight:650;margin-left:2px}
+.upTabs button.on{background:#14233a;border-color:var(--acc);color:var(--ink)}
+.t4out .t4sub{display:block;font-size:11.5px;color:var(--mute);white-space:nowrap}
+.t4out .t4wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.t4out .t4star{color:var(--warn);font-weight:700;margin-left:1px}
+.t4out .upMore{margin-top:8px;width:100%}
+.t4head .t4when{white-space:nowrap}
+@media (max-width:359px){.t4head{font-size:12px;line-height:1.4}}
 @media (max-width:600px){.t4out table{font-size:13px}.t4out td,.t4out th{padding-left:4px;padding-right:4px}}
 @media (max-width:359px){.t4out th:first-child,.t4out td:first-child{display:none}}
