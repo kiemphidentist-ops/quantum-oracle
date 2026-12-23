@@ -1781,6 +1781,7 @@ const ROADMAP = [
   ['Đã có', 'Bảng 📈 Top 5 nến 4h tăng mạnh nhất ngay trên bảng Tín hiệu: 5 hợp đồng Futures USDT vĩnh cửu có giá hiện tại cao hơn giá mở của nến 4h đang chạy nhiều nhất, kèm giá hiện tại, giá mở nến, giờ mở và đóng nến, giờ cập nhật; tự làm mới 5 phút một lần khi app đang mở, chỉ chạy với giá thật (bản 21.7)'],
   ['Đã có', 'Dòng ghi chú ngay dưới bảng 📈 Top 5 nến 4h: kiểm thử 20/8–21/12/2026 trên 514 hợp đồng cho thấy Short các mã trong bảng thắng 72,8%, thấp hơn Short mã ngẫu nhiên cùng giờ (73,2%) và dưới mức cần để hòa vốn (74,5%), lỗ ròng trung bình 0,10% mỗi lệnh sau phí; đặt Limit cao hơn giá hay trên đỉnh nến 4h còn kém hơn (bản 21.8)'],
   ['Đã có', 'Bảng 📈 Coin tăng từ 5% trong nến đang chạy thay cho Top 5 nến 4h: mọi hợp đồng Futures USDT vĩnh cửu tăng từ 5% trở lên so với giá mở nến, có nút chọn khung 4h, 6h, 12h, 1 ngày, 3 ngày, 1 tháng, 2 tháng, 3 tháng kèm số mã mỗi khung; cách tính giống bản tin mỗi giờ (nến 2 tháng, 3 tháng ghép từ nến tháng theo lịch; nến 3 ngày đọc riêng từng mã); giá mở chỉ tải lại khi nến đổi, giá làm mới 5 phút một lần (bản 21.9)'],
+  ['Đã có', 'Bảng 📈 Coin tăng từ 5% hiện ngay khi mở app: danh sách lần trước hiện liền kèm giờ cập nhật; giá mở nến lấy qua luồng trực tiếp của Binance nên cả ~500 mã chỉ mất vài giây thay vì khoảng 4 phút và không tốn lượt gọi; mã nào luồng không trả mới tải từng mã như cũ (bản 21.10)'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
@@ -2784,7 +2785,8 @@ $('dgOut').addEventListener('click', async e => {
 /* ---------- Coin tăng từ 5% trong nến đang chạy (bản 21.9; thay bảng Top 5 nến 4h của bản 21.7) ---------- */
 // 8 khung nến (4h, 6h, 12h, 1 ngày, 3 ngày, 1 tháng, 2 tháng, 3 tháng), cách tính giống bản tin mỗi giờ (xem Q.upOpens).
 // Tự làm mới giá 5 phút một lần khi app đang mở; giá mở nến chỉ tải lại khi nến đổi. Chỉ chạy với giá thật, tắt khi dùng giá giả lập.
-const T4 = { busy: false, last: null, err: null, errT: 0, tryT: 0, prog: null, cache: null, all: {} };
+// Bản 21.10: chạy ngay khi mở app (danh sách lần trước hiện liền); giá mở lấy qua luồng trực tiếp của Binance (Q.upOpensWs), phần còn thiếu mới dùng lượt gọi.
+const T4 = { busy: false, last: null, err: null, errT: 0, tryT: 0, prog: null, cache: null, all: {}, wsOff: 0, wsLast: null };
 try { localStorage.removeItem('qo.t4open.v1'); localStorage.removeItem('qo.t4last.v1'); } catch {}
 try { const L = JSON.parse(localStorage.getItem('qo.uplast.v1') || 'null'); if (L && L.v === 1 && L.list && L.list['4h']) T4.last = L; } catch {}
 const t4hm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -2802,7 +2804,7 @@ function renderT4() {
     out.innerHTML = '<p class="small warn t4cap">Đang dùng giá giả lập nên bảng này tạm tắt. Bảng chỉ chạy với giá thật từ Binance Futures.</p>';
     return;
   }
-  const prog = T4.busy && T4.prog ? `Đang tải giá mở nến ${T4.prog[2]}: ${T4.prog[0]}/${T4.prog[1]} mã (mỗi nến chỉ tải một lần)…` : T4.busy ? 'Đang làm mới…' : '';
+  const prog = T4.busy && T4.prog ? (T4.prog[3] === 'ws' ? `Đang lấy giá mở nến ${T4.prog[2]} qua luồng trực tiếp của Binance…` : `Đang tải giá mở nến ${T4.prog[2]}: ${T4.prog[0]}/${T4.prog[1]} mã (mỗi nến chỉ tải một lần)…`) : T4.busy ? 'Đang làm mới…' : '';
   if (!L) {
     head.textContent = T4.busy ? 'Đang tải…' : T4.err ? 'Chưa tải được.' : 'Đang chờ giá thật…';
     out.innerHTML = `<p class="small ${T4.err && !T4.busy ? 'warn' : 'mute'} t4cap">${esc(prog || (T4.err ? `Chưa tải được: ${T4.err}. App sẽ thử lại sau 5 phút.` : 'Đang chờ giá thật từ Binance…'))}</p>`;
@@ -2842,23 +2844,44 @@ async function t4Run() {
     if (!c) { try { c = JSON.parse(localStorage.getItem('qo.upopen.v1') || 'null'); } catch {} }
     c = T4.cache = Q.upPrune(c);
     const keep = () => { try { localStorage.setItem('qo.upopen.v1', JSON.stringify(c)); } catch {} };
-    const publish = async () => {
-      const list = Q.upList(await Q.t4Prices(), c, syms);
+    let px = null, pxT = 0;   // giá hiện tại: một lượt gọi cho cả lượt chạy, lấy lại ở cuối nếu đã quá 20 giây
+    const publish = async fresh => {
+      if (!px || (fresh && Date.now() - pxT > 20e3)) { px = await Q.t4Prices(); pxT = Date.now(); }
+      const list = Q.upList(px, c, syms);
       if (!Q.UP_TF.some(k => list[k].n > 0)) throw new Error('chưa có giá');
       T4.last = { v: 1, t: Date.now(), list, total: syms.length }; T4.err = null;
       try { localStorage.setItem('qo.uplast.v1', JSON.stringify(T4.last)); } catch {}
     };
-    // Nhóm nến 1 giờ (4h, 6h, 12h, 1 ngày) trước, rồi nến tháng, rồi nến 3 ngày; hiện sớm 4 khung ngắn trong lúc tải tiếp.
-    const need = Q.upNeed(c, syms), NM = { a: '4h, 6h, 12h, 1 ngày', c: '1, 2 và 3 tháng', b: '3 ngày' };
+    const NM = { a: '4h, 6h, 12h, 1 ngày', c: '1, 2 và 3 tháng', b: '3 ngày', w: '3 ngày và 1 tháng' };
+    // Bản 21.10: luồng trực tiếp của Binance trước (vài giây cho mọi mã, không tốn lượt gọi); 4 khung ngắn trước để hiện sớm.
+    if (!(T4.wsOff > Date.now())) for (const [tfs, nm] of [[Q.UP_GRP.a, NM.a], [['3d', '1M'], NM.w]]) {
+      T4.prog = [0, 0, nm, 'ws']; renderT4();
+      const before = JSON.stringify(c), r = await Q.upOpensWs(syms, c, { tfs });
+      if (!r.want) continue;
+      T4.wsLast = Object.assign(r, { tfs: tfs.join(','), at: Date.now() });
+      if (!r.got) { T4.wsOff = Date.now() + 30 * 60e3; break; }   // không nhận được tin nào (mạng chặn WebSocket?): 30 phút tới dùng lượt gọi như bản 21.9
+      // Đối chiếu vài mã với cách cũ trước khi đăng. Lệch: bỏ số của lượt luồng này, 24 giờ tới dùng lượt gọi như bản 21.9.
+      const k = T4.wsChk = Object.assign(await Q.upWsCheck(c, JSON.parse(before), syms, tfs), { tfs: tfs.join(','), at: Date.now() });
+      if (!k.ok) {
+        const b = JSON.parse(before); for (const x of Object.keys(c)) delete c[x]; Object.assign(c, b); keep();
+        if (k.stop) throw k.stop;   // Binance báo giới hạn lượt gọi: báo lỗi, 5 phút sau thử lại (luồng vẫn dùng được)
+        T4.wsOff = Date.now() + 24 * 3600e3; break;
+      }
+      keep(); await publish();
+    }
+    // Phần còn thiếu (mã luồng không trả, nến tháng trước cho khung 2 và 3 tháng): lượt gọi như bản 21.9, chờ bảng tín hiệu tải xong trước
+    // để không chồng lượt gọi. Nhóm nến 1 giờ trước, rồi nến tháng, rồi nến 3 ngày.
+    const need = Q.upNeed(c, syms), lab = g => g !== 'c' || need.c.some(s => !(c['1M'].o[s] > 0)) ? NM[g] : '2 và 3 tháng';
+    if (need.a.length || need.b.length || need.c.length) for (let i = 0; i < 180 && !D.updated; i++) await new Promise(z => setTimeout(z, 500));
     for (const g of ['a', 'c', 'b']) {
       if (!need[g].length) continue;
-      T4.prog = [0, need[g].length, NM[g]]; renderT4();
-      const r = await Q.upOpens(g, need[g], c, { onProgress: (x, y) => { T4.prog = [x, y, NM[g]]; if (x % 100 === 0) keep(); if (x % 25 === 0 || x === y) renderT4(); } });
+      T4.prog = [0, need[g].length, lab(g)]; renderT4();
+      const r = await Q.upOpens(g, need[g], c, { onProgress: (x, y) => { T4.prog = [x, y, lab(g)]; if (x % 100 === 0) keep(); if (x % 25 === 0 || x === y) renderT4(); } });
       Q.upMark(c, r.bad); keep();
       if (r.stop) throw r.stop;
       if (g === 'a' && (need.c.length || need.b.length)) await publish();
     }
-    await publish();
+    await publish(true);
   } catch (e) { T4.err = t4Why(e); T4.errT = Date.now(); }
   finally { T4.busy = false; T4.prog = null; renderT4(); }
 }
@@ -2870,8 +2893,8 @@ function t4Due(now) {
   if (Q.UP_TF.some(k => k !== '3d' && L.list[k] && L.list[k].t != null && L.list[k].t !== Q.upOpenT(k, now))) return true;
   return now - L.t >= Q.T4_EVERY - 5e3;
 }
-function t4Tick() {
-  if (!D.updated || T4.busy || t4Sim() || !t4Due(Date.now())) return renderT4();
+function t4Tick() {   // bản 21.10: không chờ bảng tín hiệu tải xong
+  if (T4.busy || t4Sim() || !t4Due(Date.now())) return renderT4();
   t4Run();
 }
 $('t4Out').addEventListener('click', e => {
@@ -2887,6 +2910,7 @@ $('t4Box').addEventListener('toggle', () => { const o = $('t4Box').open; if (S.t
 document.addEventListener('visibilitychange', () => { if (!document.hidden) t4Tick(); });
 setInterval(t4Tick, 30e3);
 renderT4();
+t4Tick();   // bản 21.10: bắt đầu ngay khi mở app; danh sách lần trước đã hiện ở dòng trên
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 go(); load(); schedule();
 }

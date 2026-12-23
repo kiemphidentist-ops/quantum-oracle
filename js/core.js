@@ -307,6 +307,111 @@ function upList(prices, c, syms, min = UP_MIN, now = Date.now()) {
   }
   return out;
 }
+/* ---------- Bản 21.10: giá mở nến qua luồng kline trực tiếp của Binance Futures ---------- */
+// Luồng <mã>@kline_<khung> (đường /market của fstream) đẩy nến đang chạy (giờ mở k.t, giá mở k.o) khoảng 4 lần mỗi giây.
+// Mỗi kết nối ghi sẵn tối đa UP_WS_N luồng trong địa chỉ, tối đa UP_WS_PAR kết nối cùng lúc. Luồng nào đã có giá mở thì hủy đăng ký
+// (một tin mỗi 250 ms, Binance cho 10 tin mỗi giây); đủ hết thì đóng, hoặc đóng sau UP_WS_LINGER kể từ giá mở đầu tiên, tối đa UP_WS_WAIT.
+// Cả ~500 mã × 6 khung mất vài giây và không tốn trọng số REST (không đụng giới hạn lượt gọi của bina). Mã nào không có tin (ngừng
+// khớp lệnh, mạng chặn WebSocket, tên mã có ký tự ngoài A–Z 0–9) thì upOpens (lượt gọi thường) tải tiếp như bản 21.9. Nến 2 tháng,
+// 3 tháng: nếu kỳ bắt đầu từ tháng này thì bằng giá mở nến tháng; ngược lại vẫn cần nến tháng trước (lượt gọi, mỗi tháng một lần).
+const UP_WS = 'wss://fstream.binance.com/market/stream', UP_WS_N = 100, UP_WS_PAR = 6, UP_WS_WAIT = 8000, UP_WS_LINGER = 1200;
+const UP_WS_TF = ['4h', '6h', '12h', '1d', '3d', '1M'];
+const upWsOk = s => /^[A-Z0-9]+$/.test(s);
+// Ghi giá mở vào bộ nhớ c (cùng dạng với upOpens). Trả { want, got, conns, fail, msgs, bytes, ms }: số luồng cần, số giá mở nhận được,
+// số kết nối, số kết nối không nhận được tin nào, số tin và số ký tự đã nhận, thời gian chạy.
+async function upOpensWs(syms, c, o = {}) {
+  const WS = o.WS !== undefined ? o.WS : typeof WebSocket === 'function' ? WebSocket : null;
+  const now = o.now || Date.now(), ob = o.onboard || futInfo.onboard || {}, tfs = (o.tfs || UP_WS_TF).filter(tf => UP_WS_TF.includes(tf));
+  const N = o.n || UP_WS_N, PAR = o.par || UP_WS_PAR, WAIT = o.wait ?? UP_WS_WAIT, LINGER = o.linger ?? UP_WS_LINGER, t0 = Date.now();
+  const res = { want: 0, got: 0, conns: 0, fail: 0, msgs: 0, bytes: 0, ms: 0 }, want = [];
+  for (const tf of tfs) for (const s of syms) if (upWsOk(s) && !(c.x && c.x[s] > now) && !upHas(c, tf, s)) want.push(s.toLowerCase() + '@kline_' + tf);
+  res.want = want.length;
+  if (!WS || !want.length) return res;
+  const star = (tf, s, t) => { if (ob[s] > t + UP_H) c[tf].s[s] = 1; else delete c[tf].s[s]; };
+  const put = (tf, s, k) => {   // chỉ nhận nến đang chạy: đúng giờ mở của khung (3 ngày: nến chưa đóng)
+    const t = +k.t, op = +k.o;
+    if (!(op > 0) || !(t > 0)) return false;
+    if (tf === '3d') { if (t > now || !(now < upCloseT('3d', t))) return false; c['3d'].o[s] = [t, op]; }
+    else { if (t !== c[tf].t) return false; c[tf].o[s] = op; }
+    star(tf, s, t);
+    if (tf === '1M') for (const g of ['2M', '3M']) if (c[g] && c[g].t === t) { c[g].o[s] = op; star(g, s, t); }   // kỳ bắt đầu từ tháng này
+    return true;
+  };
+  const batch = list => new Promise(done => {
+    const left = new Set(list), drop = [];
+    let ws = null, end = false, any = false, tW = null, tL = null, tU = null, id = 1;
+    const fin = good => {
+      if (end) return; end = true; clearTimeout(tW); clearTimeout(tL); clearInterval(tU);
+      if (!good) res.fail++;
+      if (ws) { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; try { ws.close(); } catch {} }
+      done();
+    };
+    try { ws = new WS(UP_WS + '?streams=' + list.join('/')); res.conns++; } catch { ws = null; fin(false); return; }
+    tW = setTimeout(() => fin(any), WAIT);
+    tU = setInterval(() => {   // hủy đăng ký các luồng đã có giá mở, mỗi tin tối đa 200 luồng
+      if (!drop.length || ws.readyState !== 1) return;
+      try { ws.send(JSON.stringify({ method: 'UNSUBSCRIBE', params: drop.splice(0, 200), id: id++ })); } catch {}
+    }, 250);
+    ws.onmessage = ev => {
+      const raw = typeof ev.data === 'string' ? ev.data : '';
+      res.msgs++; res.bytes += raw.length;
+      let m; try { m = JSON.parse(raw); } catch { return; }
+      const d = m && m.data, k = d && d.k;
+      if (!k || !k.s || !k.i) return;   // trả lời đăng ký, hủy đăng ký
+      const s = String(k.s).toUpperCase(), tf = String(k.i), st = s.toLowerCase() + '@kline_' + tf;
+      if (!left.has(st)) return;
+      any = true;
+      if (!put(tf, s, k)) return;   // nến vừa đóng (đúng lúc đổi nến): chờ tin của nến mới
+      left.delete(st); drop.push(st); res.got++;
+      if (!left.size) { fin(true); return; }
+      if (!tL) tL = setTimeout(() => fin(true), LINGER);
+    };
+    ws.onerror = () => {};
+    ws.onclose = () => fin(any);
+  });
+  const chunks = [];
+  for (let i = 0; i < want.length; i += N) chunks.push(want.slice(i, i + N));
+  let j = 0;
+  const lane = async () => { while (j < chunks.length) { await batch(chunks[j++]); if (o.onProgress) o.onProgress(res.got, res.want); } };
+  await Promise.all(Array.from({ length: Math.min(PAR, chunks.length) }, lane));
+  res.ms = Date.now() - t0;
+  return res;
+}
+// Bản 21.10: trước khi đăng số lấy qua luồng, đối chiếu vài mã với cách tải từng mã của bản 21.9 (upOpens).
+// before: bộ nhớ giá mở ngay trước lượt luồng; chỉ chọn mã vừa có số trong lượt này (ưu tiên BTCUSDT, còn lại chọn ngẫu nhiên):
+// nhóm nến 1 giờ 2 mã, nến 3 ngày 2 mã, nến tháng 1 mã. Giá mở phải trùng khít. Trả { ok, n: số cặp đã so, bad, stop, sample }.
+async function upWsCheck(c, before, syms, tfs, o = {}) {
+  const now = o.now || Date.now(), rnd = o.rnd || Math.random, K = { a: 2, b: 2, c: 1, ...(o.k || {}) };
+  const tmp = upPrune({}, now), bad = [], sample = {};
+  let n = 0, stop = null;
+  const fresh = list => syms.filter(s => list.some(tf => !upHas(before, tf, s) && upHas(c, tf, s)));
+  const pick = (list, m) => {
+    const a = list.slice(), out = [], b = a.indexOf('BTCUSDT');
+    if (b >= 0) out.push(a.splice(b, 1)[0]);
+    while (out.length < m && a.length) out.push(a.splice(Math.floor(rnd() * a.length), 1)[0]);
+    return out.slice(0, m);
+  };
+  for (const g of ['a', 'b', 'c']) {
+    const list = UP_GRP[g].filter(tf => tfs.includes(tf)), ss = list.length ? pick(fresh(list), K[g]) : [];
+    if (!ss.length) continue;
+    sample[g] = ss;
+    const r = await upOpens(g, ss, tmp, { now, gap: o.gap, conc: 1 });
+    if (r.stop) { stop = r.stop; break; }
+    for (const s of ss) for (const tf of UP_GRP[g]) {
+      if (tf === '3d') {
+        const x = c[tf].o[s], y = tmp[tf].o[s];
+        if (!Array.isArray(x) || !Array.isArray(y)) continue;
+        n++; if (x[0] !== y[0] || x[1] !== y[1]) bad.push({ s, tf, ws: x[1], rest: y[1], t: [x[0], y[0]] });
+        continue;
+      }
+      if (tmp[tf].t !== c[tf].t) continue;   // nến vừa đổi giữa chừng: không so
+      const x = c[tf].o[s], y = tmp[tf].o[s];
+      if (!(x > 0) || !(y > 0)) continue;
+      n++; if (x !== y) bad.push({ s, tf, ws: x, rest: y });
+    }
+  }
+  return { ok: !stop && n > 0 && !bad.length, n, bad, stop, sample };
+}
 // Vì sao một mã không có trong app, để trả lời khi người dùng tìm nó
 function whyNot(id) {
   id = String(id || '').toUpperCase().replace(/USDT$/, '');
@@ -2540,7 +2645,7 @@ function calP(cal, p) {
   return 1 / (1 + Math.exp(-(cal.a + cal.b * Math.log(q / (1 - q)))));
 }
 
-const API = { trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, UP_MIN, UP_GAP, UP_TF, UP_NAME, UP_GRP, upOpenT, upCloseT, upPrune, upNeed, upMark, upOpens, upList, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+const API = { trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, UP_MIN, UP_GAP, UP_TF, UP_NAME, UP_GRP, upOpenT, upCloseT, upPrune, upNeed, upMark, upOpens, upList, UP_WS, UP_WS_N, UP_WS_PAR, UP_WS_WAIT, UP_WS_LINGER, UP_WS_TF, upWsOk, upOpensWs, upWsCheck, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
