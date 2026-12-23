@@ -93,7 +93,7 @@ async function load() {
   D.liveDerivs = false;
   await pool(CL().map(c => () => loadCoin(c, live)), live ? 3 : 30);
   D.live = live; if (live) D.everLive = true; D.updated = Date.now(); D.loading = false;
-  analyze(); paperTick(); sigTrack(); render(); checkAlerts(); liveSync(); digestCheck();
+  analyze(); paperTick(); sigTrack(); render(); checkAlerts(); liveSync(); digestCheck(); t4Tick();
   if (live) { loadFlags(); flagAlerts(); loadFund(); }
   if (Date.now() - D.lastScan > (+S.settings.scanEvery || 30) * 60e3) scan();
 }
@@ -1778,6 +1778,7 @@ const ROADMAP = [
   ['Đã có', 'Short khi giá đã thấp hơn đường EMA20 khung 4 giờ từ 3 lần ATR trở lên ghi CHỜ kèm dòng “Short khi giá đã rơi xa” (đo 4 tháng trên 513 coin Binance: Short vào lúc đó thắng khoảng 62% với chốt lời 1.5%/cắt lỗ 4% và lỗ 0.7% mỗi lệnh sau phí) (bản 21.4)'],
   ['Đã có', 'Bảng Cao nhất/Thấp nhất có thêm 1 giờ, 4 giờ, hôm nay (24 giờ) cùng 1–6 tháng, hiệu chỉnh và kiểm chứng trên nến Binance thật (1 giờ, 4 giờ chạm 44–53% số lần; 24 giờ 42–57%; 1–6 tháng trung bình 45–65%, công thức cũ 31–74%); giao diện gọn cho điện thoại: dòng tóm tắt, nút 📖 Bản tin & Hướng dẫn, nút lọc 🟢🟡🔴, ⚙️ Bộ lọc, 🔄, thẻ coin gọn với nhãn lớn và biên độ 1 giờ/4 giờ/24 giờ, nút ? giải thích, dòng Lưu ý thu gọn, 🔍 Kiểm tra mã, Lãi/Lỗ thay R:R (bản 21.5)'],
   ['Đã có', 'Bảng Cao nhất/Thấp nhất trong chi tiết mỗi mã có thêm mức gần (khoảng 8/10 khả năng chạm) và mức xa (khoảng 2/10) cho mọi khung từ 1 giờ đến 6 tháng; kiểm chứng trên nến Binance thật: mức gần được chạm 73–84% số lần (1–6 tháng trung bình 77–91%), mức xa 15–27% (1–6 tháng 18–31%); thẻ coin trên bảng giữ nguyên (bản 21.6)'],
+  ['Đã có', 'Bảng 📈 Top 5 nến 4h tăng mạnh nhất ngay trên bảng Tín hiệu: 5 hợp đồng Futures USDT vĩnh cửu có giá hiện tại cao hơn giá mở của nến 4h đang chạy nhiều nhất, kèm giá hiện tại, giá mở nến, giờ mở và đóng nến, giờ cập nhật; tự làm mới 5 phút một lần khi app đang mở, chỉ chạy với giá thật (bản 21.7)'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
@@ -2778,6 +2779,82 @@ $('dgOut').addEventListener('click', async e => {
     toast(r && r.ok ? 'Đã gửi bản tin qua Telegram.' : 'Chưa gửi được: ' + (r?.why || 'lỗi không rõ'));
   }
 });
+/* ---------- Top 5 nến 4h tăng mạnh nhất (bản 21.7) ---------- */
+// Tự làm mới 5 phút một lần khi app đang mở; chỉ chạy với giá thật (Binance Futures), tắt khi dùng giá giả lập.
+const T4 = { busy: false, last: null, err: null, errT: 0, tryT: 0, prog: null, cache: null };
+try { const L = JSON.parse(localStorage.getItem('qo.t4last.v1') || 'null'); if (L && Array.isArray(L.top) && L.top.length) T4.last = L; } catch {}
+const t4hm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+const t4Sim = () => S.settings.mode === 'sim' || (!!D.updated && !D.live);
+const t4Why = e => { const m = String((e && e.message) || e || ''); return /HTTP (418|429)/.test(m) ? 'Binance đang giới hạn số lượt gọi' : /abort/i.test(m + (e && e.name)) ? 'mạng chậm, hết thời gian chờ' : /fetch|network/i.test(m) ? 'không kết nối được Binance' : m || 'lỗi không rõ'; };
+function renderT4() {
+  const head = $('t4Head'), out = $('t4Out'); if (!head || !out) return;
+  const now = Date.now(), L = T4.last, open = Q.t4Open(now);
+  if (t4Sim()) {
+    head.textContent = 'Tắt khi dùng giá giả lập.';
+    out.innerHTML = '<p class="small warn t4cap">Đang dùng giá giả lập nên bảng này tạm tắt. Bảng chỉ chạy với giá thật từ Binance Futures.</p>';
+    return;
+  }
+  const prog = T4.busy && T4.prog ? `Đang tải giá mở nến 4h: ${T4.prog[0]}/${T4.prog[1]} mã (mỗi nến 4h chỉ tải một lần)…` : T4.busy ? 'Đang làm mới…' : '';
+  if (!L) {
+    head.textContent = T4.busy ? 'Đang tải…' : T4.err ? 'Chưa tải được.' : 'Đang chờ giá thật…';
+    out.innerHTML = `<p class="small ${T4.err && !T4.busy ? 'warn' : 'mute'} t4cap">${esc(prog || (T4.err ? `Chưa tải được: ${T4.err}. App sẽ thử lại sau 5 phút.` : 'Đang chờ giá thật từ Binance…'))}</p>`;
+    return;
+  }
+  const age = now - L.t, old = age > 11 * 60e3, newC = L.open !== open;
+  head.innerHTML = `<span class="t4list">${L.top.map(r => `<span class="t4i">${esc(r.id)} <b class="${r.pct >= 0 ? 'up' : 'dn'}">${fmtPct(r.pct)}</b></span>`).join(' · ')}</span> <span class="${old || newC ? 'warn' : 'mute'} t4when">· cập nhật ${t4hm(L.t)}</span>`;
+  const warn = [];
+  if (newC) warn.push(`⚠ Nến 4h mới đã mở lúc ${t4hm(open)}; bảng dưới đây vẫn là của nến trước${T4.busy ? ', đang làm mới' : ''}.`);
+  else if (old) warn.push(`⚠ Dữ liệu cũ: cập nhật lần cuối lúc ${t4hm(L.t)} (${Math.round(age / 60e3)} phút trước).`);
+  if (T4.err && !T4.busy) warn.push(`Lần làm mới lúc ${t4hm(T4.errT)} chưa được: ${esc(T4.err)}. App sẽ thử lại sau 5 phút.`);
+  out.innerHTML = `<p class="small mute t4cap">Nến 4h đang chạy: mở ${t4hm(L.open)}, đóng ${t4hm(L.open + Q.T4_MS)} (giờ trên máy bạn). “Tăng từ đầu nến” là giá hiện tại so với giá mở của nến này. Xếp trên ${L.n} hợp đồng Futures USDT vĩnh cửu của Binance${L.total > L.n ? ` (${L.total - L.n} mã chưa tải được, không tính)` : ''}. Cập nhật lúc ${t4hm(L.t)}, tự làm mới 5 phút một lần khi app đang mở.</p>${warn.length ? `<p class="small warn t4cap">${warn.join(' ')}</p>` : ''}${prog ? `<p class="small mute t4cap">${esc(prog)}</p>` : ''}
+  <table><thead><tr><th>#</th><th>Mã</th><th class="t4r">Tăng từ đầu nến</th><th class="t4r">Giá hiện tại</th><th class="t4r">Giá mở nến</th></tr></thead><tbody>${L.top.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.id)}</b></td><td class="t4r ${r.pct >= 0 ? 'up' : 'dn'}"><b>${fmtPct(r.pct)}</b></td><td class="t4r">${fmtP(r.price)}</td><td class="t4r">${fmtP(r.open)}</td></tr>`).join('')}</tbody></table>
+  <p class="small mute t4note">Đây là số liệu thị trường, không phải gợi ý vào lệnh. Mã vừa tăng mạnh thường dao động rất mạnh theo cả hai chiều.</p>`;
+}
+async function t4Run() {
+  if (T4.busy) return;
+  T4.busy = true; T4.tryT = Date.now(); renderT4();
+  try {
+    const open = Q.t4Open();
+    let c = T4.cache;
+    if (!c) { try { c = JSON.parse(localStorage.getItem('qo.t4open.v1') || 'null'); } catch {} }
+    if (!c || c.open !== open || !c.o) c = { open, o: {} };
+    const syms = await Q.t4Syms();
+    if (!syms.length) throw new Error('chưa có danh sách hợp đồng Futures');
+    if (syms.some(s => !(c.o[s] > 0))) {
+      T4.prog = [syms.filter(s => c.o[s] > 0).length, syms.length]; renderT4();
+      const r = await Q.t4Opens(syms, open, c.o, { onProgress: (a, b) => { T4.prog = [a, b]; if (a % 25 === 0 || a === b) renderT4(); } });
+      c = { open, o: r.opens };
+      try { localStorage.setItem('qo.t4open.v1', JSON.stringify(c)); } catch {}
+      T4.cache = c;
+      if (r.stop) throw r.stop;
+    }
+    T4.cache = c;
+    const rk = Q.t4Rank(await Q.t4Prices(), c.o, syms);
+    if (!rk.top.length) throw new Error('chưa có giá');
+    T4.last = { t: Date.now(), open, top: rk.top, n: rk.n, total: syms.length };
+    T4.err = null;
+    try { localStorage.setItem('qo.t4last.v1', JSON.stringify(T4.last)); } catch {}
+  } catch (e) { T4.err = t4Why(e); T4.errT = Date.now(); }
+  finally { T4.busy = false; T4.prog = null; renderT4(); }
+}
+// Đến lượt làm mới: chưa có bảng, sang nến 4h mới, hoặc đã 5 phút. Không thử dày hơn 1 phút; sau lỗi chờ 5 phút.
+function t4Due(now) {
+  const L = T4.last, gap = now - T4.tryT;
+  if (gap < 60e3 || (T4.err && gap < Q.T4_EVERY)) return false;
+  if (!L || L.open !== Q.t4Open(now)) return true;
+  return now - L.t >= Q.T4_EVERY - 5e3;
+}
+function t4Tick() {
+  if (!D.updated || T4.busy || t4Sim() || !t4Due(Date.now())) return renderT4();
+  t4Run();
+}
+// Mở sẵn trên màn hình rộng; trên điện thoại thu gọn thành một dòng 5 mã (bấm để mở). Nhớ lựa chọn của người dùng.
+const t4Def = () => innerWidth >= 700;
+$('t4Box').open = S.t4Open ?? t4Def();
+$('t4Box').addEventListener('toggle', () => { const o = $('t4Box').open; if (S.t4Open === undefined && o === t4Def()) return; if (S.t4Open !== o) { S.t4Open = o; save(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) t4Tick(); });
+setInterval(t4Tick, 30e3);
+renderT4();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 go(); load(); schedule();
 }

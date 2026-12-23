@@ -444,3 +444,22 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .ext .band{display:block;font-size:11.5px;line-height:1.35;color:var(--mute);margin-top:1px}
 .ext .band span{white-space:nowrap}
 @media (max-width:600px){.ext th:first-child,.ext td:first-child{width:5.6em}.ext td,.ext th{padding-left:4px;padding-right:4px}}
+
+/* Bản 21.7: Top 5 nến 4h tăng mạnh nhất */
+.t4box{margin:0 0 10px}
+.t4box summary{cursor:pointer;list-style:none;display:grid;gap:3px}
+.t4box summary::-webkit-details-marker{display:none}
+.t4box summary>b{font-size:16px;font-weight:650}
+.t4box summary>b::before{content:"▸ ";color:var(--mute)}
+.t4box[open] summary>b::before{content:"▾ "}
+.t4head{line-height:1.5}
+.t4head .t4i{white-space:nowrap}
+.t4out{margin-top:8px}
+.t4out table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.t4out th{font-weight:500;color:var(--mute);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.t4out td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.t4out .t4r{text-align:right}
+.t4out .t4cap{margin:0 0 6px;line-height:1.45}
+.t4out .t4note{margin:6px 0 0}
+@media (max-width:600px){.t4out table{font-size:13px}.t4out td,.t4out th{padding-left:4px;padding-right:4px}}
+@media (max-width:359px){.t4out th:first-child,.t4out td:first-child{display:none}}

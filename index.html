@@ -148,6 +148,7 @@
       <li><b>Funding và hợp đồng mở trong Bảng điểm</b>: app tải lịch sử funding (phí phe Long và Short trả nhau trên Futures) và hợp đồng mở 30 ngày của Binance, rồi so lệnh vào lúc funding quá cao, lúc hợp đồng mở tăng hay giảm mạnh với lúc bình thường. Đèn chỉ chuyển vàng vì funding khi bảng điểm cho thấy lệnh vào lúc funding quá cao thật sự kém hơn.</li>
       <li><b>🔍 Kiểm tra mã</b> (khả năng thắng): bấm nút ở đầu chi tiết mỗi mã, cạnh nút 📖 hoặc trong thẻ Vùng Đỉnh/Đáy. App cho biết khả năng thắng (giá chạm chốt lời 1 trước cắt lỗ khi giữ lệnh tới lúc chạm) của cả Long và Short, mức cần đạt để có lãi sau phí và kỳ vọng mỗi lệnh. Phía đang có tín hiệu LONG/SHORT dùng đúng con số của bảng Tín hiệu; phía còn lại dùng cùng cách tính thận trọng, học từ lệnh vào ngẫu nhiên trong quá khứ. Khi chưa đủ dữ liệu app sẽ nói rõ.</li>
       <li><b>Bảng điểm</b> (ngay dưới phần này): nếu vào mọi tín hiệu trong khoảng 5 tháng qua thì thắng bao nhiêu, lãi hay lỗ sau phí, so với vào lệnh ngẫu nhiên. Xem trước khi tin tín hiệu.</li>
+      <li><b>📈 Top 5 nến 4h tăng mạnh nhất</b> (ngay trên bảng; trên điện thoại bấm để mở): 5 hợp đồng Futures USDT vĩnh cửu có giá hiện tại cao hơn giá mở của nến 4h đang chạy nhiều nhất, kèm giá hiện tại, giá mở nến, giờ mở và đóng nến. Nến 4h của Binance mở lúc 3, 7, 11, 15, 19 và 23 giờ (giờ Việt Nam). App tự làm mới 5 phút một lần khi đang mở và chỉ chạy với giá thật. Đây là số liệu thị trường, <b>không phải gợi ý vào lệnh</b>.</li>
       <li><b>Bấm vào một dòng</b> để xem chi tiết cả hai phía, khối lượng nên vào theo vốn của bạn, tiên đoán 7 và 30 ngày, và mở biểu đồ.</li>
     </ul>
   </details>
@@ -158,6 +159,11 @@
   </details>
   <button type="button" id="gdClose" class="sm ghost gdx">Thu gọn ▲</button>
   </div>
+
+  <details class="card t4box" id="t4Box">
+    <summary><b>📈 Top 5 nến 4h tăng mạnh nhất</b><span id="t4Head" class="small mute t4head">Đang chờ dữ liệu…</span></summary>
+    <div id="t4Out" class="t4out"></div>
+  </details>
 
   <div class="bdtools">
     <div class="chips" id="bdF"><button data-f="all" class="on">Tất cả</button><button data-f="long">LONG</button><button data-f="short">SHORT</button><button data-f="in">Trong vùng vào</button><button data-f="watch">Đang theo dõi</button></div>

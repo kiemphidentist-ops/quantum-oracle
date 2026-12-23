@@ -108,6 +108,15 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Hơn nửa số lần (54–60%), giá cao nhất hoặc thấp nhất thực tế nằm giữa mức gần và mức xa.
 - Coin chưa đủ 180 ngày nến ngày (và mã quét toàn sàn trên bảng) tính khung tháng từ nến 4 giờ. So trên cùng 163 coin, cùng thời điểm (6/10–23/11/2026, khi coin giảm trung vị 25% trong tháng sau đó), hai cách tính cho tỷ lệ chạm gần như nhau (mức Cao nhất 24% và 26%, mức Thấp nhất 87% và 88%): lệch xa 5/10 là do thị trường sập, không phải do cách tính.
 
+## Bảng Top 5 nến 4h tăng mạnh nhất
+
+- Bản 21.7 (23/12/2026): trên thẻ Tín hiệu, ngay dưới nút 📖 Bản tin & Hướng dẫn và trên bộ lọc của bảng tín hiệu, có bảng “📈 Top 5 nến 4h tăng mạnh nhất”: 5 hợp đồng Futures USDT vĩnh cửu của Binance có giá hiện tại cao nhất so với giá mở của nến 4 giờ đang chạy. Mỗi dòng có mã, % tăng từ đầu nến, giá hiện tại và giá mở nến. Phía trên ghi giờ mở và giờ đóng của nến (theo giờ trên máy), số hợp đồng được xếp và giờ cập nhật.
+- Nến 4 giờ của Binance mở lúc 3, 7, 11, 15, 19 và 23 giờ (giờ Việt Nam). Bảng tự làm mới 5 phút một lần khi app đang mở, và ngay khi quay lại app. Giá mở của mọi hợp đồng chỉ tải một lần cho mỗi nến (`fapi/v1/klines`, khung 4h, 1 nến, 6 lượt song song); giá hiện tại của mọi hợp đồng lấy trong một lượt gọi (`fapi/v1/ticker/price`). Nếu Binance báo giới hạn (HTTP 418 hoặc 429), app dừng ngay, giữ bảng cũ, ghi lý do và thử lại sau 5 phút.
+- Chỉ xếp hợp đồng vĩnh cửu đang giao dịch có tài sản cơ sở là coin: bỏ chỉ số (như BTCDOM), cổ phiếu, hàng hóa, đồng ổn định, hợp đồng có hạn và mã đang ngừng giao dịch.
+- Bảng cũ hơn 11 phút có dòng “⚠ Dữ liệu cũ”; khi nến 4 giờ mới đã mở mà chưa làm mới xong, bảng ghi rõ vẫn là của nến trước. Khi dùng giá giả lập, bảng tắt và ghi lý do, không hiện số giả.
+- Trên máy tính, bảng mở sẵn; trên điện thoại, bảng thu gọn thành một dòng có đủ 5 mã và %, bấm để mở. App nhớ lựa chọn mở hay thu gọn.
+- Đây là số liệu thị trường, không phải gợi ý vào lệnh. Không đổi công thức tín hiệu.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

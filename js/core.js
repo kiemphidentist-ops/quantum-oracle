@@ -167,6 +167,47 @@ async function fetchTickers() {
   }
   return list.sort((a, b) => b.qv - a.qv);
 }
+/* ---------- Top 5 nến 4h (bản 21.7): % tăng từ giá mở của nến 4h đang chạy ---------- */
+// Hợp đồng vĩnh cửu USDT đang giao dịch trên Binance Futures, loại COIN (không chỉ số, không TradFi), bỏ stablecoin.
+// Giá mở nến 4h của mỗi mã chỉ tải một lần cho mỗi nến (một lượt gọi mỗi mã); 5 phút một lần chỉ tải giá mọi mã (một lượt gọi).
+const T4_MS = 4 * 3600e3, T4_EVERY = 5 * 60e3, T4_N = 5;
+const t4Open = (now = Date.now()) => Math.floor(now / T4_MS) * T4_MS;
+async function t4Syms() {
+  const coins = await futCoins();
+  return [...coins].filter(s => { const id = s.slice(0, -4); return !futInfo.idx.has(id) && !STABLE.has(id); }).sort();
+}
+// have: giá mở đã có của cùng nến (không tải lại). Dừng hẳn khi Binance trả 418/429 (giới hạn lượt gọi).
+async function t4Opens(syms, open, have = {}, o = {}) {
+  const opens = {}, bad = [];
+  for (const s of syms) if (have[s] > 0) opens[s] = have[s];
+  const todo = syms.filter(s => !(opens[s] > 0));
+  let i = 0, stop = null, done = syms.length - todo.length;
+  const worker = async () => {
+    while (i < todo.length && !stop) {
+      const s = todo[i++];
+      try {
+        const d = await getJSON(`${FAPI}/fapi/v1/klines?symbol=${encodeURIComponent(s)}&interval=4h&limit=1`, 10000);
+        const k = Array.isArray(d) ? d[d.length - 1] : null;
+        if (k && +k[0] === open && +k[1] > 0) opens[s] = +k[1]; else bad.push(s);   // nến cũ: mã ngừng khớp lệnh hoặc nến vừa đổi
+      } catch (e) { if (/HTTP (418|429)/.test(e.message)) stop = e; else bad.push(s); }
+      done++; if (o.onProgress) o.onProgress(done, syms.length);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(o.conc || 6, todo.length)) }, worker));
+  return { opens, bad, stop };
+}
+async function t4Prices() {
+  const d = await getJSON(`${FAPI}/fapi/v1/ticker/price`, 15000);
+  const m = {};
+  for (const x of Array.isArray(d) ? d : []) if (x && x.symbol && +x.price > 0) m[x.symbol] = +x.price;
+  return m;
+}
+function t4Rank(prices, opens, syms = Object.keys(opens), n = T4_N) {
+  const rows = [];
+  for (const s of syms) { const o = opens[s], p = prices[s]; if (o > 0 && p > 0) rows.push({ sym: s, id: s.slice(0, -4), open: o, price: p, pct: (p / o - 1) * 100 }); }
+  rows.sort((a, b) => b.pct - a.pct || (a.sym < b.sym ? -1 : a.sym > b.sym ? 1 : 0));
+  return { top: rows.slice(0, n), n: rows.length };
+}
 // Vì sao một mã không có trong app, để trả lời khi người dùng tìm nó
 function whyNot(id) {
   id = String(id || '').toUpperCase().replace(/USDT$/, '');
@@ -2400,7 +2441,7 @@ function calP(cal, p) {
   return 1 / (1 + Math.exp(-(cal.a + cal.b * Math.log(q / (1 - q)))));
 }
 
-const API = { trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+const API = { trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
