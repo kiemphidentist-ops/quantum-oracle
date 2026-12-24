@@ -55,7 +55,7 @@
     <div class="chartbox"><canvas id="chart" aria-label="Biểu đồ nến"></canvas></div>
     <div class="legline"><span><i style="background:#ffd166"></i>EMA20</span><span><i style="background:#4f8dff"></i>EMA50</span><span><i style="background:#c9a0ff"></i>EMA200</span><span><i style="background:#ff4d5e66;height:8px"></i>Kháng cự</span><span><i style="background:#1fcf7a55;height:8px"></i>Hỗ trợ</span></div>
     <div id="chInfo" class="kpis"></div>
-    <p class="small mute" style="margin:8px 0 0">Cách đọc: <b>RSI 14</b> đo đà mua bán của 14 nến gần nhất, trên 70 là đã tăng nóng, dưới 30 là đã giảm sâu. <b>ATR 14</b> là mức giá dao động trung bình của một nến. <b>Năng lượng</b> là độ biến động lúc này cao hơn bao nhiêu % số nến trong 150 nến gần nhất (thấp là đang tích lũy, cao là đang xả mạnh). <b>Kháng cự / hỗ trợ gần</b> là vùng giá dễ bị chặn lại khi đi lên / đi xuống, kèm độ mạnh từ 0 đến 100. <b>Độ rộng Bollinger</b> là dải Bollinger rộng bao nhiêu % so với giá; càng hẹp thì giá càng bị nén, dễ sắp có biến động mạnh.</p>
+    <p class="small mute" style="margin:8px 0 0">Cách đọc: <b>RSI 14</b> đo đà mua bán của 14 nến gần nhất, trên 70 là đã tăng nóng, dưới 30 là đã giảm sâu. <b>ATR 14</b> là mức giá dao động trung bình của một nến. <b>Năng lượng</b> là độ biến động lúc này cao hơn bao nhiêu % số nến trong 150 nến gần nhất (thấp là đang tích lũy, cao là đang xả mạnh). <b>Kháng cự / hỗ trợ gần</b> là vùng giá dễ bị chặn lại khi đi lên / đi xuống, kèm độ mạnh từ 0 đến 100. <b>Độ rộng Bollinger</b> là dải Bollinger rộng bao nhiêu % so với giá; càng hẹp thì giá càng bị nén, dễ sắp có biến động mạnh. <b>EMA20, EMA50, EMA200</b> là ba đường giá trung bình của 20, 50 và 200 nến gần nhất (nến mới được tính nặng hơn); giá nằm trên các đường này là đang mạnh, nằm dưới là đang yếu.</p>
     <div id="chFlow" class="small chflow"></div>
   </div>
 
@@ -338,7 +338,7 @@
       <div class="fg"><label>Lỗ tối đa mỗi ngày (%)<input type="number" id="cfDayLoss" step="0.5" min="0" inputmode="decimal"></label><label>Nghỉ khi thua liền (lệnh)<input type="number" id="cfDayStreak" step="1" min="0" inputmode="numeric"></label></div>
       <p class="small mute" style="margin:0">Chạm một trong hai mức: app khóa giao dịch thử tới hết ngày và nhắc bạn dừng giao dịch thật (lệnh thật tính theo nhật ký). Nhập 0 để tắt.</p>
       <label>Khoảng đệm đặt cắt lỗ trên đỉnh (Short) hoặc dưới đáy (Long), tính bằng số ATR (mức dao động trung bình một nến)<input type="number" id="cfAtr" step="0.1"></label>
-      <label class="row" style="color:var(--ink)"><input type="checkbox" id="cfUseBT" style="width:auto;min-height:0"> Dùng trọng số hiệu chỉnh từ backtest</label>
+      <label class="row" style="color:var(--ink)"><input type="checkbox" id="cfUseBT" style="width:auto;min-height:0"> Dùng trọng số hiệu chỉnh từ backtest (chạy thử công thức trên giá quá khứ)</label>
       <label class="row" style="color:var(--ink)"><input type="checkbox" id="cfUseJ" style="width:auto;min-height:0"> Dùng trọng số cá nhân từ nhật ký</label>
     </div>
     <div class="card grid">
