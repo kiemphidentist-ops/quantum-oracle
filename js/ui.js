@@ -1792,10 +1792,11 @@ const ROADMAP = [
   ['Đã có', 'Bảng 📈 Top 5 nến 4h tăng mạnh nhất ngay trên bảng Tín hiệu: 5 hợp đồng Futures USDT vĩnh cửu có giá hiện tại cao hơn giá mở của nến 4h đang chạy nhiều nhất, kèm giá hiện tại, giá mở nến, giờ mở và đóng nến, giờ cập nhật; tự làm mới 5 phút một lần khi app đang mở, chỉ chạy với giá thật (bản 21.7)'],
   ['Đã có', 'Dòng ghi chú ngay dưới bảng 📈 Top 5 nến 4h: kiểm thử 20/8–21/12/2026 trên 514 hợp đồng cho thấy Short các mã trong bảng thắng 72,8%, thấp hơn Short mã ngẫu nhiên cùng giờ (73,2%) và dưới mức cần để hòa vốn (74,5%), lỗ ròng trung bình 0,10% mỗi lệnh sau phí; đặt Limit cao hơn giá hay trên đỉnh nến 4h còn kém hơn (bản 21.8)'],
   ['Đã có', 'Bảng 📈 Coin tăng từ 5% trong nến đang chạy thay cho Top 5 nến 4h: mọi hợp đồng Futures USDT vĩnh cửu tăng từ 5% trở lên so với giá mở nến, có nút chọn khung 4h, 6h, 12h, 1 ngày, 3 ngày, 1 tháng, 2 tháng, 3 tháng kèm số mã mỗi khung; cách tính giống bản tin mỗi giờ (nến 2 tháng, 3 tháng ghép từ nến tháng theo lịch; nến 3 ngày đọc riêng từng mã); giá mở chỉ tải lại khi nến đổi, giá làm mới 5 phút một lần (bản 21.9)'],
-  ['Đã có', 'Bảng 📈 Coin tăng từ 5% hiện ngay khi mở app: danh sách lần trước hiện liền kèm giờ cập nhật; giá mở nến lấy qua luồng trực tiếp của Binance nên cả ~500 mã chỉ mất vài giây thay vì khoảng 4 phút và không tốn lượt gọi; mã nào luồng không trả mới tải từng mã như cũ (bản 21.10)'],
+  ['Đã có', 'Bảng 📈 Coin tăng từ 5% hiện ngay khi mở app: danh sách lần trước hiện liền kèm giờ cập nhật; giá mở nến lấy qua luồng trực tiếp của Binance, không tốn lượt gọi; mã nào luồng không trả mới tải từng mã như cũ (bản 21.10; đo trên giá thật ngày 24/12, luồng chỉ kịp trả khoảng 1/5 số mã, bản 21.14 sửa)'],
   ['Đã có', 'Bảng 📉 Coin giảm từ 5% trong nến đang chạy ngay dưới bảng tăng: cùng 8 khung nến từ 4h đến 3 tháng, xếp từ mã giảm nhiều nhất; dùng chung giá mở và giá hiện tại với bảng tăng nên không tốn thêm lượt gọi Binance; mỗi bảng nhớ khung đã chọn và trạng thái mở/thu gọn riêng (bản 21.11)'],
   ['Đã có', 'Lời giải thích dễ hiểu hơn cho người mới: ba đường EMA20, EMA50, EMA200 trên biểu đồ, R:R trong hộp 🩺 Chẩn đoán, ATR trong Giao dịch thử, backtest trong Cài đặt; tỷ lệ thắng trong lộ trình ghi kèm mức cần để hòa vốn (bản 21.12)'],
   ['Đã có', 'Ví dụ 100 lệnh bằng tiền ngay dưới tỷ lệ thắng (hộp 🩺 Chẩn đoán và ô 🎯 trong chi tiết mã): thắng bao nhiêu lệnh, mỗi lệnh được bao nhiêu, thua bao nhiêu lệnh, mỗi lệnh mất bao nhiêu và cộng lại, theo số tiền rủi ro mỗi lệnh trong Cài đặt; không đổi công thức (bản 21.13)'],
+  ['Đã có', 'Bảng 📈 tăng và 📉 giảm từ 5%: nghe luồng trực tiếp của Binance lâu hơn (khoảng 10 giây, rồi thêm khoảng 17 giây cho mã ít giao dịch) nên khi sang nến mới phần lớn mã có số ngay, mã còn lại mới tải từng mã; dòng tóm tắt ghi “chưa đủ số liệu, đang tải tiếp” khi bảng mới có một phần số liệu (bản 21.14)'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
@@ -2800,6 +2801,7 @@ $('dgOut').addEventListener('click', async e => {
 // 8 khung nến (4h, 6h, 12h, 1 ngày, 3 ngày, 1 tháng, 2 tháng, 3 tháng), cách tính giống bản tin mỗi giờ (xem Q.upOpens).
 // Tự làm mới giá 5 phút một lần khi app đang mở; giá mở nến chỉ tải lại khi nến đổi. Chỉ chạy với giá thật, tắt khi dùng giá giả lập.
 // Bản 21.10: chạy ngay khi mở app (danh sách lần trước hiện liền); giá mở lấy qua luồng trực tiếp của Binance (Q.upOpensWs), phần còn thiếu mới dùng lượt gọi.
+// Bản 21.14: nghe luồng hai đợt cho cả 6 khung (luồng chỉ gửi khi mã có lệnh khớp); dòng tóm tắt báo khi bảng mới có một phần số liệu.
 // Bản 21.11: thêm bảng 📉 Coin giảm từ 5% ngay dưới, dùng chung giá mở và giá hiện tại (không gọi Binance thêm lượt nào); mỗi bảng nhớ khung và nút "Xem đủ" riêng.
 const T4 = { busy: false, last: null, err: null, errT: 0, tryT: 0, prog: null, cache: null, all: {}, allDn: {}, wsOff: 0, wsLast: null };
 try { localStorage.removeItem('qo.t4open.v1'); localStorage.removeItem('qo.t4last.v1'); } catch {}
@@ -2826,7 +2828,7 @@ function t4Panel(kind) {
     out.innerHTML = '<p class="small warn t4cap">Đang dùng giá giả lập nên bảng này tạm tắt. Bảng chỉ chạy với giá thật từ Binance Futures.</p>';
     return;
   }
-  const prog = T4.busy && T4.prog ? (T4.prog[3] === 'ws' ? `Đang lấy giá mở nến ${T4.prog[2]} qua luồng trực tiếp của Binance…` : `Đang tải giá mở nến ${T4.prog[2]}: ${T4.prog[0]}/${T4.prog[1]} mã (mỗi nến chỉ tải một lần)…`) : T4.busy ? 'Đang làm mới…' : '';
+  const prog = T4.busy && T4.prog ? (T4.prog[3] === 'ws' ? `Đang lấy giá mở nến ${T4.prog[2]} qua luồng trực tiếp của Binance${T4.prog[1] ? ` (đã có ${Math.min(100, Math.round(100 * T4.prog[0] / T4.prog[1]))}%)` : ''}…` : `Đang tải giá mở nến ${T4.prog[2]}: ${T4.prog[0]}/${T4.prog[1]} mã (mỗi nến chỉ tải một lần)…`) : T4.busy ? 'Đang làm mới…' : '';
   if (!L) {
     head.textContent = T4.busy ? 'Đang tải…' : T4.err ? 'Chưa tải được.' : 'Đang chờ giá thật…';
     out.innerHTML = `<p class="small ${T4.err && !T4.busy ? 'warn' : 'mute'} t4cap">${esc(prog || (T4.err ? `Chưa tải được: ${T4.err}. App sẽ thử lại sau 5 phút.` : 'Đang chờ giá thật từ Binance…'))}</p>`;
@@ -2835,7 +2837,10 @@ function t4Panel(kind) {
   const tf = K.tf(), nm = Q.UP_NAME[tf], X = L.list[tf] || { rows: [], down: [], n: 0, best: null, worst: null, t: null }, R = X[K.rows];   // R chưa có: danh sách lưu từ bản 21.10
   const cnt = k => { const x = L.list[k]; return x && x.n > 0 && x[K.rows] ? String(x[K.rows].length) : '…'; };
   const age = now - L.t, old = age > 11 * 60e3, rolled = Q.UP_TF.filter(k => k !== '3d' && L.list[k] && L.list[k].t != null && L.list[k].t !== Q.upOpenT(k, now));
-  head.innerHTML = `<span class="t4list">${Q.UP_TF.map(k => `<span class="t4i">${Q.UP_NAME[k]}: <b>${cnt(k)}</b></span>`).join(' · ')}</span> <span class="${old || rolled.length ? 'warn' : 'mute'} t4when">· cập nhật ${t4hm(L.t)}</span>`;
+  // Bản 21.14: khung nào mới có số liệu một phần (thiếu hơn 2% số mã, ít nhất 5 mã) thì dòng tóm tắt nói rõ, để không đọc nhầm là đủ.
+  const ns = Q.UP_TF.map(k => (L.list[k] && L.list[k].n) || 0).filter(n => n > 0), lo = ns.length ? Math.min(...ns) : 0;
+  const part = L.total > 0 && lo > 0 && L.total - lo > Math.max(5, Math.round(L.total * 0.02)) ? (T4.busy ? '· chưa đủ số liệu, đang tải tiếp' : `· còn thiếu số liệu ${L.total - lo} mã`) : '';
+  head.innerHTML = `<span class="t4list">${Q.UP_TF.map(k => `<span class="t4i">${Q.UP_NAME[k]}: <b>${cnt(k)}</b></span>`).join(' · ')}</span> <span class="${old || rolled.length ? 'warn' : 'mute'} t4when">· cập nhật ${t4hm(L.t)}</span>${part ? ` <span class="warn t4part">${part}</span>` : ''}`;
   const warn = [];
   if (rolled.includes(tf)) warn.push(`⚠ Nến ${nm} mới đã mở lúc ${upHm(tf)(Q.upOpenT(tf, now))}; danh sách dưới đây vẫn là của nến trước${T4.busy ? ', đang làm mới' : ''}.`);
   else if (old) warn.push(`⚠ Dữ liệu cũ: cập nhật lần cuối lúc ${t4hm(L.t)} (${Math.round(age / 60e3)} phút trước).`);
@@ -2877,22 +2882,28 @@ async function t4Run() {
       T4.last = { v: 1, t: Date.now(), list, total: syms.length }; T4.err = null;
       try { localStorage.setItem('qo.uplast.v1', JSON.stringify(T4.last)); } catch {}
     };
-    const NM = { a: '4h, 6h, 12h, 1 ngày', c: '1, 2 và 3 tháng', b: '3 ngày', w: '3 ngày và 1 tháng' };
-    // Bản 21.10: luồng trực tiếp của Binance trước (vài giây cho mọi mã, không tốn lượt gọi); 4 khung ngắn trước để hiện sớm.
-    if (!(T4.wsOff > Date.now())) for (const [tfs, nm] of [[Q.UP_GRP.a, NM.a], [['3d', '1M'], NM.w]]) {
-      T4.prog = [0, 0, nm, 'ws']; renderT4();
-      const before = JSON.stringify(c), r = await Q.upOpensWs(syms, c, { tfs });
-      if (!r.want) continue;
-      T4.wsLast = Object.assign(r, { tfs: tfs.join(','), at: Date.now() });
-      if (!r.got) { T4.wsOff = Date.now() + 30 * 60e3; break; }   // không nhận được tin nào (mạng chặn WebSocket?): 30 phút tới dùng lượt gọi như bản 21.9
-      // Đối chiếu vài mã với cách cũ trước khi đăng. Lệch: bỏ số của lượt luồng này, 24 giờ tới dùng lượt gọi như bản 21.9.
-      const k = T4.wsChk = Object.assign(await Q.upWsCheck(c, JSON.parse(before), syms, tfs), { tfs: tfs.join(','), at: Date.now() });
-      if (!k.ok) {
-        const b = JSON.parse(before); for (const x of Object.keys(c)) delete c[x]; Object.assign(c, b); keep();
-        if (k.stop) throw k.stop;   // Binance báo giới hạn lượt gọi: báo lỗi, 5 phút sau thử lại (luồng vẫn dùng được)
-        T4.wsOff = Date.now() + 24 * 3600e3; break;
+    const NM = { a: '4h, 6h, 12h, 1 ngày', c: '1, 2 và 3 tháng', b: '3 ngày', w: '4h đến 1 tháng' };
+    // Bản 21.14: luồng trực tiếp của Binance trước, cả 6 khung cùng lúc, nghe hai đợt (Q.UP_WS_STEPS): đợt 1 xong thì đối chiếu vài mã
+    // với lượt gọi rồi mới đăng; đợt 2 chỉ nghe các luồng còn thiếu (mã ít giao dịch). Không tốn lượt gọi.
+    if (!(T4.wsOff > Date.now())) {
+      const tfs = Q.UP_WS_TF, nm = NM.w; let w0 = 0, g0 = 0;
+      for (const [step, wait] of Q.UP_WS_STEPS.entries()) {
+        T4.prog = [g0, w0, nm, 'ws']; renderT4();
+        const before = JSON.stringify(c), r = await Q.upOpensWs(syms, c, { tfs, wait, onProgress: (x, y) => { T4.prog = [g0 + x, w0 || y, nm, 'ws']; renderT4(); } });
+        if (!r.want) break;
+        if (!step) { w0 = r.want; T4.wsLast = Object.assign(r, { tfs: tfs.join(','), at: Date.now() }); } else T4.wsLast2 = Object.assign(r, { at: Date.now() });
+        if (!r.got) { if (!step) T4.wsOff = Date.now() + 30 * 60e3; break; }   // đợt 1 không nhận được tin nào (mạng chặn WebSocket?): 30 phút tới dùng lượt gọi như bản 21.9
+        if (!step) {   // Đối chiếu vài mã với cách cũ trước khi đăng. Lệch: bỏ số của luồng, 24 giờ tới dùng lượt gọi như bản 21.9.
+          const k = T4.wsChk = Object.assign(await Q.upWsCheck(c, JSON.parse(before), syms, tfs), { tfs: tfs.join(','), at: Date.now() });
+          if (!k.ok) {
+            const b = JSON.parse(before); for (const x of Object.keys(c)) delete c[x]; Object.assign(c, b); keep();
+            if (k.stop) throw k.stop;   // Binance báo giới hạn lượt gọi: báo lỗi, 5 phút sau thử lại (luồng vẫn dùng được)
+            T4.wsOff = Date.now() + 24 * 3600e3; break;
+          }
+        }
+        g0 += r.got; keep(); await publish();
+        if (g0 >= w0) break;
       }
-      keep(); await publish();
     }
     // Phần còn thiếu (mã luồng không trả, nến tháng trước cho khung 2 và 3 tháng): lượt gọi như bản 21.9, chờ bảng tín hiệu tải xong trước
     // để không chồng lượt gọi. Nhóm nến 1 giờ trước, rồi nến tháng, rồi nến 3 ngày.

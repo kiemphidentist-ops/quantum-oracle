@@ -310,22 +310,29 @@ function upList(prices, c, syms, min = UP_MIN, now = Date.now()) {
   }
   return out;
 }
-/* ---------- Bản 21.10: giá mở nến qua luồng kline trực tiếp của Binance Futures ---------- */
-// Luồng <mã>@kline_<khung> (đường /market của fstream) đẩy nến đang chạy (giờ mở k.t, giá mở k.o) khoảng 4 lần mỗi giây.
-// Mỗi kết nối ghi sẵn tối đa UP_WS_N luồng trong địa chỉ, tối đa UP_WS_PAR kết nối cùng lúc. Luồng nào đã có giá mở thì hủy đăng ký
-// (một tin mỗi 250 ms, Binance cho 10 tin mỗi giây); đủ hết thì đóng, hoặc đóng sau UP_WS_LINGER kể từ giá mở đầu tiên, tối đa UP_WS_WAIT.
-// Cả ~500 mã × 6 khung mất vài giây và không tốn trọng số REST (không đụng giới hạn lượt gọi của bina). Mã nào không có tin (ngừng
-// khớp lệnh, mạng chặn WebSocket, tên mã có ký tự ngoài A–Z 0–9) thì upOpens (lượt gọi thường) tải tiếp như bản 21.9. Nến 2 tháng,
-// 3 tháng: nếu kỳ bắt đầu từ tháng này thì bằng giá mở nến tháng; ngược lại vẫn cần nến tháng trước (lượt gọi, mỗi tháng một lần).
-const UP_WS = 'wss://fstream.binance.com/market/stream', UP_WS_N = 100, UP_WS_PAR = 6, UP_WS_WAIT = 8000, UP_WS_LINGER = 1200;
+/* ---------- Bản 21.10 (sửa ở bản 21.14): giá mở nến qua luồng kline trực tiếp của Binance Futures ---------- */
+// Luồng <mã>@kline_<khung> (đường /market của fstream) chỉ gửi nến đang chạy (giờ mở k.t, giá mở k.o) khi mã có lệnh khớp, tối đa 4 lần mỗi giây.
+// Đo trên giá thật 24/12/2026 10:23 (máy Mac, 514 mã × 6 khung, 16 kết nối 200 luồng): 13% giá mở đến trong 1,2 giây, 48% trong 10 giây,
+// 79% trong 25 giây; 103 mã không có tin nào trong 25 giây. Bản 21.10 đóng kết nối 1,2 giây sau tin đầu tiên nên chỉ nhận khoảng 1/5.
+// Bản 21.14: mỗi kết nối tối đa UP_WS_N luồng và địa chỉ dài tối đa UP_WS_URL ký tự (đã thử thật 3.672 ký tự), tối đa UP_WS_PAR kết nối
+// cùng lúc. Luồng nào đã có giá mở thì hủy đăng ký (một tin mỗi 250 ms, Binance cho 10 tin mỗi giây). Đủ hết thì đóng; không thì đóng khi
+// UP_WS_LINGER ms không có giá mở mới, và chậm nhất UP_WS_WAIT ms; cả hai tính từ lúc nối xong, vì trình duyệt bắt tay lần lượt từng kết nối tới
+// cùng máy chủ (đo 16 kết nối: trung vị 1,7 giây mới nối xong). Chưa nối xong sau UP_WS_WAIT + UP_WS_HS ms thì bỏ. App nghe hai đợt UP_WS_STEPS (t4Run, ui.js).
+// Không tốn trọng số REST (không đụng giới hạn lượt gọi của bina). Mã nào không có tin (ít giao dịch, ngừng khớp lệnh, mạng chặn WebSocket,
+// tên mã có ký tự ngoài A–Z 0–9) thì upOpens (lượt gọi thường) tải tiếp như bản 21.9. Nến 2 tháng, 3 tháng: nếu kỳ bắt đầu từ tháng này
+// thì bằng giá mở nến tháng; ngược lại vẫn cần nến tháng trước (lượt gọi, mỗi tháng một lần).
+const UP_WS = 'wss://fstream.binance.com/market/stream', UP_WS_N = 200, UP_WS_URL = 3700, UP_WS_PAR = 20, UP_WS_WAIT = 10000, UP_WS_LINGER = 3000, UP_WS_HS = 8000;
+const UP_WS_STEPS = Object.freeze([10000, 17000]);   // bản 21.14: đợt 1 khoảng 10 giây (đối chiếu rồi đăng), đợt 2 thêm khoảng 17 giây cho mã ít giao dịch
 const UP_WS_TF = ['4h', '6h', '12h', '1d', '3d', '1M'];
 const upWsOk = s => /^[A-Z0-9]+$/.test(s);
 // Ghi giá mở vào bộ nhớ c (cùng dạng với upOpens). Trả { want, got, conns, fail, msgs, bytes, ms }: số luồng cần, số giá mở nhận được,
-// số kết nối, số kết nối không nhận được tin nào, số tin và số ký tự đã nhận, thời gian chạy.
+// số kết nối, số kết nối không nhận được tin nào, số tin và số ký tự đã nhận, thời gian chạy. o.onProgress(got, want): tối đa 2 lần mỗi giây.
 async function upOpensWs(syms, c, o = {}) {
   const WS = o.WS !== undefined ? o.WS : typeof WebSocket === 'function' ? WebSocket : null;
   const now = o.now || Date.now(), ob = o.onboard || futInfo.onboard || {}, tfs = (o.tfs || UP_WS_TF).filter(tf => UP_WS_TF.includes(tf));
-  const N = o.n || UP_WS_N, PAR = o.par || UP_WS_PAR, WAIT = o.wait ?? UP_WS_WAIT, LINGER = o.linger ?? UP_WS_LINGER, t0 = Date.now();
+  const N = o.n || UP_WS_N, PAR = o.par || UP_WS_PAR, WAIT = o.wait ?? UP_WS_WAIT, LINGER = o.linger ?? UP_WS_LINGER, HS = o.hs ?? UP_WS_HS, MAXU = o.url || UP_WS_URL, t0 = Date.now();
+  let lastP = 0;
+  const prog = () => { if (o.onProgress && Date.now() - lastP >= 500) { lastP = Date.now(); o.onProgress(res.got, res.want); } };
   const res = { want: 0, got: 0, conns: 0, fail: 0, msgs: 0, bytes: 0, ms: 0 }, want = [];
   for (const tf of tfs) for (const s of syms) if (upWsOk(s) && !(c.x && c.x[s] > now) && !upHas(c, tf, s)) want.push(s.toLowerCase() + '@kline_' + tf);
   res.want = want.length;
@@ -349,8 +356,10 @@ async function upOpensWs(syms, c, o = {}) {
       if (ws) { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; try { ws.close(); } catch {} }
       done();
     };
+    const idle = () => { clearTimeout(tL); tL = setTimeout(() => fin(any), LINGER); };   // bản 21.14: LINGER ms không có giá mở mới thì đóng
     try { ws = new WS(UP_WS + '?streams=' + list.join('/')); res.conns++; } catch { ws = null; fin(false); return; }
-    tW = setTimeout(() => fin(any), WAIT);
+    tW = setTimeout(() => fin(any), WAIT + HS);   // chưa nối xong (trình duyệt còn bắt tay kết nối khác, hoặc mạng treo)
+    ws.onopen = () => { clearTimeout(tW); tW = setTimeout(() => fin(any), WAIT); idle(); };   // giờ nghe tính từ lúc nối xong
     tU = setInterval(() => {   // hủy đăng ký các luồng đã có giá mở, mỗi tin tối đa 200 luồng
       if (!drop.length || ws.readyState !== 1) return;
       try { ws.send(JSON.stringify({ method: 'UNSUBSCRIBE', params: drop.splice(0, 200), id: id++ })); } catch {}
@@ -365,15 +374,20 @@ async function upOpensWs(syms, c, o = {}) {
       if (!left.has(st)) return;
       any = true;
       if (!put(tf, s, k)) return;   // nến vừa đóng (đúng lúc đổi nến): chờ tin của nến mới
-      left.delete(st); drop.push(st); res.got++;
+      left.delete(st); drop.push(st); res.got++; prog();
       if (!left.size) { fin(true); return; }
-      if (!tL) tL = setTimeout(() => fin(true), LINGER);
+      idle();
     };
     ws.onerror = () => {};
     ws.onclose = () => fin(any);
   });
-  const chunks = [];
-  for (let i = 0; i < want.length; i += N) chunks.push(want.slice(i, i + N));
+  const chunks = [], head = (UP_WS + '?streams=').length;   // bản 21.14: chia theo số luồng và độ dài địa chỉ
+  let cur = [], len = head;
+  for (const st of want) {
+    if (cur.length && (cur.length >= N || len + 1 + st.length > MAXU)) { chunks.push(cur); cur = []; len = head; }
+    len += (cur.length ? 1 : 0) + st.length; cur.push(st);
+  }
+  if (cur.length) chunks.push(cur);
   let j = 0;
   const lane = async () => { while (j < chunks.length) { await batch(chunks[j++]); if (o.onProgress) o.onProgress(res.got, res.want); } };
   await Promise.all(Array.from({ length: Math.min(PAR, chunks.length) }, lane));
@@ -2648,7 +2662,7 @@ function calP(cal, p) {
   return 1 / (1 + Math.exp(-(cal.a + cal.b * Math.log(q / (1 - q)))));
 }
 
-const API = { trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, UP_MIN, UP_GAP, UP_TF, UP_NAME, UP_GRP, upOpenT, upCloseT, upPrune, upNeed, upMark, upOpens, upList, UP_WS, UP_WS_N, UP_WS_PAR, UP_WS_WAIT, UP_WS_LINGER, UP_WS_TF, upWsOk, upOpensWs, upWsCheck, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+const API = { trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, UP_MIN, UP_GAP, UP_TF, UP_NAME, UP_GRP, upOpenT, upCloseT, upPrune, upNeed, upMark, upOpens, upList, UP_WS, UP_WS_N, UP_WS_URL, UP_WS_PAR, UP_WS_WAIT, UP_WS_LINGER, UP_WS_HS, UP_WS_STEPS, UP_WS_TF, upWsOk, upOpensWs, upWsCheck, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
