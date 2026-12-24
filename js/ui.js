@@ -1798,6 +1798,7 @@ const ROADMAP = [
   ['Đã có', 'Ví dụ 100 lệnh bằng tiền ngay dưới tỷ lệ thắng (hộp 🩺 Chẩn đoán và ô 🎯 trong chi tiết mã): thắng bao nhiêu lệnh, mỗi lệnh được bao nhiêu, thua bao nhiêu lệnh, mỗi lệnh mất bao nhiêu và cộng lại, theo số tiền rủi ro mỗi lệnh trong Cài đặt; không đổi công thức (bản 21.13)'],
   ['Đã có', 'Bảng 📈 tăng và 📉 giảm từ 5%: nghe luồng trực tiếp của Binance lâu hơn (khoảng 10 giây, rồi thêm khoảng 17 giây cho mã ít giao dịch) nên khi sang nến mới phần lớn mã có số ngay, mã còn lại mới tải từng mã; dòng tóm tắt ghi “chưa đủ số liệu, đang tải tiếp” khi bảng mới có một phần số liệu (bản 21.14)'],
   ['Đã có', 'Lần đầu mở app trên một máy (chưa có số lưu sẵn), bảng 📈 tăng và 📉 giảm từ 5% có đủ khung 3 ngày và 1 tháng sớm hơn, còn khung 2 tháng và 3 tháng hiện dần trong lúc tải, thay vì chờ khoảng 2 phút rồi mới hiện cùng lúc (đo trên giá thật ngày 24/12: khung 4h đến 1 ngày đủ sau khoảng 40 giây) (bản 21.15)'],
+  ['Đã có', 'Bảng 📈 tăng và 📉 giảm từ 5%: nếu app bị đóng hay tải lại trang khi bảng đang tải dở, lần mở sau app tải tiếp ngay phần còn thiếu thay vì để bảng thiếu mã tới 5 phút; mở app ở hai thẻ cùng lúc thì thẻ sau chờ thẻ đang tải và hiện bảng của thẻ đó; Binance vừa báo giới hạn lượt gọi thì app vẫn chờ đủ 5 phút dù mở lại (lỗi thấy khi đo trên giá thật ngày 24/12) (bản 21.16)'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
@@ -2805,8 +2806,15 @@ $('dgOut').addEventListener('click', async e => {
 // Bản 21.14: nghe luồng hai đợt cho cả 6 khung (luồng chỉ gửi khi mã có lệnh khớp); dòng tóm tắt báo khi bảng mới có một phần số liệu.
 // Bản 21.15: phần tải từng mã theo thứ tự nến 1 giờ, nến 3 ngày, nến tháng; bảng đăng dần mỗi 100 mã (đo 24/12: lần đầu mở trên máy mới,
 // khung 3 ngày đến 3 tháng phải chờ khoảng 2 phút vì nến tháng tải cho cả 514 mã mà bảng chỉ đăng khi xong).
+// Bản 21.16: lần tải dở (app bị đóng hay tải lại giữa chừng) thì lần mở sau tải tiếp ngay, trừ khi thẻ khác của app đang tải; Binance vừa báo
+// giới hạn lượt gọi thì chờ đủ 5 phút kể cả khi mở lại app (đo trên giá thật 24/12: tải lại trang lúc đang tải, khung 6h đứng ở 294/514 mã gần 5 phút).
 // Bản 21.11: thêm bảng 📉 Coin giảm từ 5% ngay dưới, dùng chung giá mở và giá hiện tại (không gọi Binance thêm lượt nào); mỗi bảng nhớ khung và nút "Xem đủ" riêng.
 const T4 = { busy: false, last: null, err: null, errT: 0, tryT: 0, prog: null, cache: null, all: {}, allDn: {}, wsOff: 0, wsLast: null };
+// Bản 21.16: mỗi thẻ có mã riêng (giữ qua lần tải lại trang). Thẻ đang tải ghi giờ vào qo.uprun.v1 mỗi 5 giây; Binance báo 418/429 thì ghi giờ vào qo.upstop.v1.
+const T4_TAB = (() => { const n = () => Math.random().toString(36).slice(2, 10); try { let x = sessionStorage.getItem('qo.tab.v1'); if (!x) sessionStorage.setItem('qo.tab.v1', x = n()); return x; } catch { return n(); } })();
+const t4Peer = () => { try { const j = JSON.parse(localStorage.getItem('qo.uprun.v1') || 'null'); return j && j.id !== T4_TAB ? +j.t || 0 : 0; } catch { return 0; } };   // giờ thẻ khác báo đang tải
+const t4Stop = () => { try { return +localStorage.getItem('qo.upstop.v1') || 0; } catch { return 0; } };   // giờ Binance báo giới hạn lượt gọi lần gần nhất
+const t4Near = (now, t, ms) => t > 0 && now >= t && now - t < ms;
 try { localStorage.removeItem('qo.t4open.v1'); localStorage.removeItem('qo.t4last.v1'); } catch {}
 try { const L = JSON.parse(localStorage.getItem('qo.uplast.v1') || 'null'); if (L && L.v === 1 && L.list && L.list['4h']) T4.last = L; } catch {}
 const t4hm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -2848,6 +2856,7 @@ function t4Panel(kind) {
   if (rolled.includes(tf)) warn.push(`⚠ Nến ${nm} mới đã mở lúc ${upHm(tf)(Q.upOpenT(tf, now))}; danh sách dưới đây vẫn là của nến trước${T4.busy ? ', đang làm mới' : ''}.`);
   else if (old) warn.push(`⚠ Dữ liệu cũ: cập nhật lần cuối lúc ${t4hm(L.t)} (${Math.round(age / 60e3)} phút trước).`);
   if (T4.err && !T4.busy) warn.push(`Lần làm mới lúc ${t4hm(T4.errT)} chưa được: ${esc(T4.err)}. App sẽ thử lại sau 5 phút.`);
+  else if (!T4.busy && t4Near(now, t4Stop(), Q.T4_EVERY)) warn.push(`Lần làm mới lúc ${t4hm(t4Stop())} chưa được: Binance đang giới hạn số lượt gọi. App sẽ thử lại sau 5 phút.`);   // bản 21.16
   const when = tf === '3d' ? 'Nến 3 ngày của Binance mở vào ngày khác nhau tùy mã (giờ mở ghi dưới giá mở nến)'
     : X.t != null ? `Nến ${nm} đang chạy: mở ${upHm(tf)(X.t)}, đóng ${upHm(tf)(Q.upCloseT(tf, X.t))} (giờ trên máy bạn)` : `Nến ${nm} đang chạy`;
   const glue = tf === '2M' ? ' Binance không có nến 2 tháng nên app ghép từ nến tháng theo lịch (tháng 1–2, 3–4, …, 11–12).'
@@ -2870,6 +2879,8 @@ function t4Panel(kind) {
 async function t4Run() {
   if (T4.busy) return;
   T4.busy = true; T4.tryT = Date.now(); renderT4();
+  const beat = () => { try { localStorage.setItem('qo.uprun.v1', JSON.stringify({ id: T4_TAB, t: Date.now() })); } catch {} }, hb = setInterval(beat, 5e3);   // bản 21.16: báo các thẻ khác là thẻ này đang tải
+  beat();
   try {
     const syms = await Q.t4Syms();
     if (!syms.length) throw new Error('chưa có danh sách hợp đồng Futures');
@@ -2878,11 +2889,11 @@ async function t4Run() {
     c = T4.cache = Q.upPrune(c);
     const keep = () => { try { localStorage.setItem('qo.upopen.v1', JSON.stringify(c)); } catch {} };
     let px = null, pxT = 0;   // giá hiện tại: một lượt gọi cho cả lượt chạy, lấy lại ở cuối nếu đã quá 20 giây
-    const publish = async fresh => {
+    const publish = async (fresh, done) => {   // bản 21.16: done = lượt chạy đã xong hết (lần mở sau không cần tải tiếp)
       if (!px || (fresh && Date.now() - pxT > 20e3)) { px = await Q.t4Prices(); pxT = Date.now(); }
       const list = Q.upList(px, c, syms);
       if (!Q.UP_TF.some(k => list[k].n > 0)) throw new Error('chưa có giá');
-      T4.last = { v: 1, t: Date.now(), list, total: syms.length }; T4.err = null;
+      T4.last = { v: 1, t: Date.now(), list, total: syms.length, done: !!done }; T4.err = null;
       try { localStorage.setItem('qo.uplast.v1', JSON.stringify(T4.last)); } catch {}
     };
     const NM = { a: '4h, 6h, 12h, 1 ngày', c: '1, 2 và 3 tháng', b: '3 ngày', w: '4h đến 1 tháng' };
@@ -2929,17 +2940,25 @@ async function t4Run() {
       if (r.stop) throw r.stop;
       if (G.slice(gi + 1).some(h => need[h].length)) await publish(true);
     }
-    await publish(true);
-  } catch (e) { T4.err = t4Why(e); T4.errT = Date.now(); }
-  finally { T4.busy = false; T4.prog = null; renderT4(); }
+    await publish(true, true);
+  } catch (e) {
+    T4.err = t4Why(e); T4.errT = Date.now();
+    if (/HTTP (418|429)/.test(String((e && e.message) || e || ''))) try { localStorage.setItem('qo.upstop.v1', String(T4.errT)); } catch {}   // bản 21.16: nhớ qua lần mở lại app
+  } finally {
+    clearInterval(hb);
+    try { const j = JSON.parse(localStorage.getItem('qo.uprun.v1') || 'null'); if (j && j.id === T4_TAB) localStorage.removeItem('qo.uprun.v1'); } catch {}
+    T4.busy = false; T4.prog = null; renderT4();
+  }
 }
-// Đến lượt làm mới: chưa có bảng, có nến vừa đổi, hoặc đã 5 phút. Không thử dày hơn 1 phút; sau lỗi chờ 5 phút.
+// Đến lượt làm mới: chưa có bảng, có nến vừa đổi, lần tải trước chưa xong, hoặc đã 5 phút. Không thử dày hơn 1 phút; sau lỗi chờ 5 phút.
 function t4Due(now) {
   const L = T4.last, gap = now - T4.tryT;
   if (gap < 60e3 || (T4.err && gap < Q.T4_EVERY)) return false;
+  if (t4Near(now, t4Stop(), Q.T4_EVERY)) return false;   // bản 21.16: Binance vừa báo giới hạn lượt gọi, kể cả trước lần mở lại app: chờ đủ 5 phút
   if (!L || !L.list) return true;
   if (Q.UP_TF.some(k => L.list[k] && !L.list[k].down)) return true;   // bản 21.11: danh sách lưu từ bản 21.10 chưa có mã giảm (giá mở đã lưu, chỉ 1 lượt gọi giá)
   if (Q.UP_TF.some(k => k !== '3d' && L.list[k] && L.list[k].t != null && L.list[k].t !== Q.upOpenT(k, now))) return true;
+  if (!L.done && !t4Near(now, t4Peer(), 30e3)) return true;   // bản 21.16: lần tải trước chưa xong (app bị đóng hay tải lại giữa chừng) và không thẻ nào khác đang tải
   return now - L.t >= Q.T4_EVERY - 5e3;
 }
 function t4Tick() {   // bản 21.10: không chờ bảng tín hiệu tải xong
@@ -2967,6 +2986,10 @@ const dnDef = () => S.t4Open ?? t4Def();
 $('dnBox').open = S.dnOpen ?? dnDef();
 $('dnBox').addEventListener('toggle', () => { const o = $('dnBox').open; if (S.dnOpen === undefined && o === dnDef()) return; if (S.dnOpen !== o) { S.dnOpen = o; save(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) t4Tick(); });
+addEventListener('storage', e => {   // bản 21.16
+  if (e.key !== 'qo.uplast.v1' || !e.newValue || T4.busy) return;
+  try { const L = JSON.parse(e.newValue); if (L && L.v === 1 && L.list && L.list['4h']) { T4.last = L; T4.cache = null; renderT4(); } } catch {}
+});
 setInterval(t4Tick, 30e3);
 renderT4();
 t4Tick();   // bản 21.10: bắt đầu ngay khi mở app; danh sách lần trước đã hiện ở dòng trên
