@@ -1465,6 +1465,15 @@ function atTxt(g, w) {
   const a = w.rf.toFixed(1), b = g.plan.rr[0].toFixed(1);
   return `Nếu vào ở ${g.st[0] === 'in' ? 'giá hiện tại' : 'mép vùng vào'} ${fmtP(w.ef)} thì R:R là ${a}${a !== b ? ` (kế hoạch ghi ${b} vì tính từ giữa vùng vào)` : ''}`;
 }
+// Ví dụ 100 lệnh bằng tiền (bản 21.13): tách "trung bình mỗi lệnh" thành phần thắng và phần thua, theo số tiền rủi ro mỗi lệnh trong Cài đặt.
+// Số lệnh thắng = tỷ lệ thắng làm tròn (đúng số % đang hiện); tiền mỗi lệnh làm tròn tới cent như khi hiện, nên phép cộng trên màn hình tự khớp.
+function ex100(p, win, loss, r$, c) {
+  if (!(p > 0 && p < 1) || !(win > 0) || !(loss < 0) || !(r$ > 0)) return '';
+  const rd = v => Math.round(v * 100) / 100, m2 = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), k = Math.round(p * 100), w$ = rd(win * r$), l$ = rd(-loss * r$);
+  const A = Math.round(k * w$ * 100) / 100, Bt = Math.round((100 - k) * l$ * 100) / 100, T = Math.round((A - Bt) * 100) / 100;
+  return `Ví dụ 100 lệnh như vậy, mỗi lệnh rủi ro ${fmtU(r$)}: thắng ${k} lệnh × ${m2(w$)} = +${fmtU(A)}, thua ${100 - k} lệnh × ${m2(l$)} = −${fmtU(Bt)}, cộng lại <b class="${c}">${T >= 0 ? '+' : '−'}${fmtU(Math.abs(T))}</b>${c === 'warn' ? ' (sát hòa vốn)' : ''}. ${w$ < l$ ? 'Mỗi lệnh thắng được ít hơn mỗi lệnh thua mất, nên phải thắng nhiều lần mới bù được.' : 'Mỗi lệnh thắng được nhiều hơn mỗi lệnh thua mất, nhưng chốt lời xa nên khó chạm trước hơn.'}`;
+}
+function risk$() { return (+S.settings.account || 10000) * (+S.settings.risk || 1) / 100; }
 function winBox(g) {
   const w = wp(g); if (!w) return '';
   const lr = lrSet(), P = Math.round(w.p * 100), BE = Math.round(w.be * 100), side = g.L ? 'LONG' : 'SHORT', at = atTxt(g, w);
@@ -1475,6 +1484,7 @@ function winBox(g) {
   const how = w.model === 'rr' ? `Ước tính thận trọng: lấy R:R tại giá vào dự kiến (mục tiêu càng xa càng khó chạm trước) rồi chỉ cộng phần lợi thế chắc chắn của ${nVi(g.L ? ed.nL : ed.nS)} lệnh ${side} có tín hiệu trong quá khứ (mức thấp của khoảng tin cậy, xét cả 60 ngày gần nhất), nên con số thường thấp hơn mức trung bình đã đo. Mô hình chi tiết chưa dự đoán tốt hơn trên dữ liệu mới nên app dùng cách đơn giản này.`
     : `Ước tính từ ${nVi(lr.n)} lệnh quá khứ của ${S.score.ids.length} coin bằng ${w.model === 'ml' ? 'mô hình học máy (cây quyết định)' : 'hồi quy logistic'}; mô hình đã được kiểm tra trên giai đoạn mới mà nó chưa thấy.`;
   return `<div class="pwbox"><b>🎯 Tỷ lệ thắng nếu vào lệnh ${side} theo tín hiệu: khoảng ${P}%</b> ${def}. ${at}; với phí Binance cần trên ${BE}% mới có lãi, nên lệnh này <b class="${v[0]}">${v[1]} (${fmtR(w.ev)} mỗi lệnh)</b>.
+    <span class="pwex" style="display:block;margin-top:4px">${ex100(w.p, w.win, w.loss, risk$(), v[0])}</span>
     <span class="mute">${how} Vẫn là xác suất, không phải chắc chắn.</span></div>`;
 }
 /* ---------- 🩺 Chẩn đoán khả năng thắng cho cả Long và Short (bản 17) ---------- */
@@ -1523,12 +1533,13 @@ function dxCard(s) {
   const L = s.L, hd = `<div class="dxh"><b class="${L ? 'up' : 'dn'}">${L ? 'LONG' : 'SHORT'}</b><span class="small mute">${s.lv ? sigLabel({ level: s.lv, L }) : 'chưa có tín hiệu'}${s.sc != null ? ` · điểm ${s.sc}` : ''}</span></div>`;
   if (s.p == null) return `<div class="dxs">${hd}<p class="small ${s.err === 'noscore' || s.err === 'old' ? 'mute' : 'warn'}" style="margin:0">${DX_ERR[s.err] || DX_ERR.data}</p></div>`;
   const P = Math.round(s.p * 100), BE = Math.round(s.be * 100), v = s.model ? Q.dxVerdict(s.ev) : { c: 'warn', t: 'tỷ lệ chung' }, pl = s.pl, rf = s.rf ?? pl.rr[0], ef = s.ef ?? pl.entry;
-  const r$ = (+S.settings.account || 10000) * (+S.settings.risk || 1) / 100, e$ = s.ev * r$;
+  const r$ = risk$(), e$ = s.ev * r$;
   const up = s.why.filter(x => x.d > 0).slice(0, 3), dn = s.why.filter(x => x.d < 0).slice(0, 3);
   return `<div class="dxs v-${v.c}">${hd}
     <div class="dxp"><b class="${v.c}">${P}%</b><span>${s.model ? 'khả năng thắng' : 'tỷ lệ chung'}</span></div>
     <div class="dxbar" role="img" aria-label="Khả năng thắng ${P}%, cần trên ${BE}% mới có lãi"><i class="${v.c}" style="width:${Math.min(100, P)}%"></i><s style="left:${Math.min(100, BE)}%"></s></div>
     <div class="small">${s.model ? `Cần trên <b>${BE}%</b> mới có lãi: <b class="${v.c}">${v.t}</b>, trung bình ${fmtR(s.ev)} mỗi lệnh (khoảng ${e$ >= 0 ? '+' : '−'}${fmtU(Math.abs(e$))} khi mỗi lệnh rủi ro ${fmtU(r$)}).` : `Đây là <b>tỷ lệ chung</b> của mọi lệnh ${L ? 'Long' : 'Short'} trong quá khứ, chưa tính riêng R:R ${rf.toFixed(1)} của phía này (với R:R này cần trên <b>${BE}%</b> mới có lãi), nên app chưa kết luận.`}</div>
+    ${s.model ? `<div class="small dxex">${ex100(s.p, s.win, s.loss, r$, v.c)}</div>` : ''}
     <div class="small mute">Vào ${fmtZ(pl.eLo, pl.eHi)} · cắt lỗ ${fmtP(pl.sl)} · chốt lời 1 ${fmtP(pl.targets[0])} · vào ở ${s.st[0] === 'in' ? 'giá hiện tại' : 'mép vùng'} ${fmtP(ef)} thì lãi gấp ${rf.toFixed(1)} lần lỗ${rf.toFixed(1) !== pl.rr[0].toFixed(1) ? ` (tính từ giữa vùng: ${pl.rr[0].toFixed(1)} lần)` : ''}${s.st[0] === 'wait' ? ` · ${esc(s.st[1])}` : ''}</div>
     ${s.avg != null && s.model ? `<div class="small mute">Trung bình ${s.src === 'sig' ? `các lệnh có tín hiệu ${L ? 'LONG' : 'SHORT'}` : `mọi lệnh ${L ? 'Long' : 'Short'}`} trong quá khứ: ${pct(s.avg)}</div>` : ''}
     ${up.length || dn.length ? `<ul class="dxw">${up.map(x => `<li class="up">▲ +${Math.round(x.d * 100)}%: ${esc(x.t)}</li>`).join('')}${dn.map(x => `<li class="dn">▼ −${Math.round(-x.d * 100)}%: ${esc(x.t)}</li>`).join('')}</ul>` : s.model === 'rr' ? `<p class="small mute" style="margin:0">${s.src === 'sig' ? 'Ước tính thận trọng theo R:R tại giá vào dự kiến của phía này (R:R là lãi gấp mấy lần lỗ; mục tiêu càng xa càng khó chạm trước), chỉ cộng phần lợi thế chắc chắn của các lệnh cùng hướng trước đây, vì mô hình chi tiết chưa dự đoán tốt hơn trên dữ liệu mới.' : `Ước tính thận trọng, cùng cách tính với bảng Tín hiệu: R:R tại giá vào dự kiến của phía này (R:R là lãi gấp mấy lần lỗ; mục tiêu càng xa càng khó chạm trước), chỉ cộng phần lợi thế chắc chắn của các lệnh ${L ? 'Long' : 'Short'} vào ngẫu nhiên trước đây.`}</p>` : s.model ? '' : `<p class="small mute" style="margin:0">${s.src === 'sig' ? allWhy(L) : dxWhy(L)}</p>`}
@@ -1784,6 +1795,7 @@ const ROADMAP = [
   ['Đã có', 'Bảng 📈 Coin tăng từ 5% hiện ngay khi mở app: danh sách lần trước hiện liền kèm giờ cập nhật; giá mở nến lấy qua luồng trực tiếp của Binance nên cả ~500 mã chỉ mất vài giây thay vì khoảng 4 phút và không tốn lượt gọi; mã nào luồng không trả mới tải từng mã như cũ (bản 21.10)'],
   ['Đã có', 'Bảng 📉 Coin giảm từ 5% trong nến đang chạy ngay dưới bảng tăng: cùng 8 khung nến từ 4h đến 3 tháng, xếp từ mã giảm nhiều nhất; dùng chung giá mở và giá hiện tại với bảng tăng nên không tốn thêm lượt gọi Binance; mỗi bảng nhớ khung đã chọn và trạng thái mở/thu gọn riêng (bản 21.11)'],
   ['Đã có', 'Lời giải thích dễ hiểu hơn cho người mới: ba đường EMA20, EMA50, EMA200 trên biểu đồ, R:R trong hộp 🩺 Chẩn đoán, ATR trong Giao dịch thử, backtest trong Cài đặt; tỷ lệ thắng trong lộ trình ghi kèm mức cần để hòa vốn (bản 21.12)'],
+  ['Đã có', 'Ví dụ 100 lệnh bằng tiền ngay dưới tỷ lệ thắng (hộp 🩺 Chẩn đoán và ô 🎯 trong chi tiết mã): thắng bao nhiêu lệnh, mỗi lệnh được bao nhiêu, thua bao nhiêu lệnh, mỗi lệnh mất bao nhiêu và cộng lại, theo số tiền rủi ro mỗi lệnh trong Cài đặt; không đổi công thức (bản 21.13)'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
