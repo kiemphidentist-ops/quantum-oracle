@@ -1797,6 +1797,7 @@ const ROADMAP = [
   ['Đã có', 'Lời giải thích dễ hiểu hơn cho người mới: ba đường EMA20, EMA50, EMA200 trên biểu đồ, R:R trong hộp 🩺 Chẩn đoán, ATR trong Giao dịch thử, backtest trong Cài đặt; tỷ lệ thắng trong lộ trình ghi kèm mức cần để hòa vốn (bản 21.12)'],
   ['Đã có', 'Ví dụ 100 lệnh bằng tiền ngay dưới tỷ lệ thắng (hộp 🩺 Chẩn đoán và ô 🎯 trong chi tiết mã): thắng bao nhiêu lệnh, mỗi lệnh được bao nhiêu, thua bao nhiêu lệnh, mỗi lệnh mất bao nhiêu và cộng lại, theo số tiền rủi ro mỗi lệnh trong Cài đặt; không đổi công thức (bản 21.13)'],
   ['Đã có', 'Bảng 📈 tăng và 📉 giảm từ 5%: nghe luồng trực tiếp của Binance lâu hơn (khoảng 10 giây, rồi thêm khoảng 17 giây cho mã ít giao dịch) nên khi sang nến mới phần lớn mã có số ngay, mã còn lại mới tải từng mã; dòng tóm tắt ghi “chưa đủ số liệu, đang tải tiếp” khi bảng mới có một phần số liệu (bản 21.14)'],
+  ['Đã có', 'Lần đầu mở app trên một máy (chưa có số lưu sẵn), bảng 📈 tăng và 📉 giảm từ 5% có đủ khung 3 ngày và 1 tháng sớm hơn, còn khung 2 tháng và 3 tháng hiện dần trong lúc tải, thay vì chờ khoảng 2 phút rồi mới hiện cùng lúc (đo trên giá thật ngày 24/12: khung 4h đến 1 ngày đủ sau khoảng 40 giây) (bản 21.15)'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
@@ -2802,6 +2803,8 @@ $('dgOut').addEventListener('click', async e => {
 // Tự làm mới giá 5 phút một lần khi app đang mở; giá mở nến chỉ tải lại khi nến đổi. Chỉ chạy với giá thật, tắt khi dùng giá giả lập.
 // Bản 21.10: chạy ngay khi mở app (danh sách lần trước hiện liền); giá mở lấy qua luồng trực tiếp của Binance (Q.upOpensWs), phần còn thiếu mới dùng lượt gọi.
 // Bản 21.14: nghe luồng hai đợt cho cả 6 khung (luồng chỉ gửi khi mã có lệnh khớp); dòng tóm tắt báo khi bảng mới có một phần số liệu.
+// Bản 21.15: phần tải từng mã theo thứ tự nến 1 giờ, nến 3 ngày, nến tháng; bảng đăng dần mỗi 100 mã (đo 24/12: lần đầu mở trên máy mới,
+// khung 3 ngày đến 3 tháng phải chờ khoảng 2 phút vì nến tháng tải cho cả 514 mã mà bảng chỉ đăng khi xong).
 // Bản 21.11: thêm bảng 📉 Coin giảm từ 5% ngay dưới, dùng chung giá mở và giá hiện tại (không gọi Binance thêm lượt nào); mỗi bảng nhớ khung và nút "Xem đủ" riêng.
 const T4 = { busy: false, last: null, err: null, errT: 0, tryT: 0, prog: null, cache: null, all: {}, allDn: {}, wsOff: 0, wsLast: null };
 try { localStorage.removeItem('qo.t4open.v1'); localStorage.removeItem('qo.t4last.v1'); } catch {}
@@ -2906,16 +2909,25 @@ async function t4Run() {
       }
     }
     // Phần còn thiếu (mã luồng không trả, nến tháng trước cho khung 2 và 3 tháng): lượt gọi như bản 21.9, chờ bảng tín hiệu tải xong trước
-    // để không chồng lượt gọi. Nhóm nến 1 giờ trước, rồi nến tháng, rồi nến 3 ngày.
+    // để không chồng lượt gọi. Bản 21.15: nhóm nến 1 giờ trước, rồi nến 3 ngày, rồi nến tháng; trong nhóm nến tháng, mã còn thiếu giá mở
+    // tháng này đi trước. Xong mỗi nhóm thì đăng bảng; nhóm dài thì cứ 100 mã đăng một lần (giá hiện tại lấy lại nếu đã quá 20 giây).
     const need = Q.upNeed(c, syms), lab = g => g !== 'c' || need.c.some(s => !(c['1M'].o[s] > 0)) ? NM[g] : '2 và 3 tháng';
+    need.c.sort((x, y) => (c['1M'].o[x] > 0) - (c['1M'].o[y] > 0));
     if (need.a.length || need.b.length || need.c.length) for (let i = 0; i < 180 && !D.updated; i++) await new Promise(z => setTimeout(z, 500));
-    for (const g of ['a', 'c', 'b']) {
+    const G = ['a', 'b', 'c'];
+    for (const [gi, g] of G.entries()) {
       if (!need[g].length) continue;
       T4.prog = [0, need[g].length, lab(g)]; renderT4();
-      const r = await Q.upOpens(g, need[g], c, { onProgress: (x, y) => { T4.prog = [x, y, lab(g)]; if (x % 100 === 0) keep(); if (x % 25 === 0 || x === y) renderT4(); } });
+      let pub = Promise.resolve();
+      const r = await Q.upOpens(g, need[g], c, { onProgress: (x, y) => {
+        T4.prog = [x, y, lab(g)];
+        if (x % 100 === 0) { keep(); if (x < y) pub = pub.then(() => publish(true)).then(() => renderT4()).catch(() => {}); }
+        if (x % 25 === 0 || x === y) renderT4();
+      } });
+      await pub;
       Q.upMark(c, r.bad); keep();
       if (r.stop) throw r.stop;
-      if (g === 'a' && (need.c.length || need.b.length)) await publish();
+      if (G.slice(gi + 1).some(h => need[h].length)) await publish(true);
     }
     await publish(true);
   } catch (e) { T4.err = t4Why(e); T4.errT = Date.now(); }
