@@ -2662,7 +2662,43 @@ function calP(cal, p) {
   return 1 / (1 + Math.exp(-(cal.a + cal.b * Math.log(q / (1 - q)))));
 }
 
-const API = { trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, UP_MIN, UP_GAP, UP_TF, UP_NAME, UP_GRP, upOpenT, upCloseT, upPrune, upNeed, upMark, upOpens, upList, UP_WS, UP_WS_N, UP_WS_URL, UP_WS_PAR, UP_WS_WAIT, UP_WS_LINGER, UP_WS_HS, UP_WS_STEPS, UP_WS_TF, upWsOk, upOpensWs, upWsCheck, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+/* ---------- Bản 21.18: kế hoạch nhồi lệnh 3 bậc theo quy tắc 25/12/2026 (tham khảo, không đổi công thức tín hiệu) ---------- */
+// 4 phần cùng ký quỹ (Isolated 8x, mỗi phần $60 ≈ $480). Phần 1 (lệnh gốc L0) ở giá vào; 3 bậc nhồi Limit ở 5,625%, 7,5% và 9,375% ngược hướng so với L0.
+// Chốt lời Limit: chỉ có L0 thì 2,5% từ giá vào; đã nhồi thì 3,5% quanh giá trung bình. Cắt lỗ Market: mất $180 khi khớp đủ 4 phần (trước phí).
+// Phí: vào lệnh và chốt lời là lệnh Limit (maker 0,02%), cắt lỗ là lệnh Market (taker 0,05%).
+// Xác suất theo giá đi ngẫu nhiên (không trôi), khoảng cách tuyến tính: ở mỗi bước, P(chạm mức ngược trước) = quãng tới chốt lời / (quãng tới chốt lời + quãng tới mức ngược).
+// Giá thanh lý Isolated (bậc ký quỹ 1, không có số trừ): Long = giá TB × (1 − 1/đòn bẩy) / (1 − MMR), Short = giá TB × (1 + 1/đòn bẩy) / (1 + MMR).
+const DCA_RULE = { lv: [0.05625, 0.075, 0.09375], tp0: 0.025, tpf: 0.035, margin: 60, lev: 8, slUsd: 180, mk: 0.0002, tk: 0.0005, mmr: 0.025, liqMin: 0.10 };
+function dcaLadder(L, e, sl1, tp1, o = {}) {
+  const r = Object.assign({}, DCA_RULE, o), s = L ? 1 : -1, leg = r.margin * r.lev;
+  if (!(e > 0) || !(leg > 0) || !(r.slUsd > 0) || !(r.lev > 1) || !(r.mmr >= 0 && r.mmr < 0.5)) return null;
+  const P = [e, ...r.lv.map(k => e * (1 - s * k))], n = P.length, q = P.map(x => leg / x);
+  if (P.some(x => !(x > 0))) return null;
+  // lãi/lỗ ròng khi đóng ở giá X sau khi đã khớp tới phần j (vào bằng Limit, đóng với phí fx)
+  const pnl = (X, j, fx) => { let a = 0; for (let i = 0; i <= j; i++) a += q[i] * s * (X - P[i]) - leg * r.mk - q[i] * X * fx; return a; };
+  const qAll = q.reduce((a, b) => a + b, 0), avgAll = leg * n / qAll, sl = avgAll - s * r.slUsd / qAll;
+  if (!(sl > 0) || s * (P[n - 1] - sl) <= 0) return null;
+  const liqOf = avg => avg * (1 - s / r.lev) / (1 - s * r.mmr), loss = -pnl(sl, n - 1, r.tk), st = [];
+  let reach = 1, sq = 0;
+  for (let j = 0; j < n; j++) { sq += q[j];
+    const avg = leg * (j + 1) / sq, tp = j === 0 ? e * (1 + s * r.tp0) : avg * (1 + s * r.tpf), up = j < n - 1 ? P[j + 1] : sl;
+    const a = s * (tp - P[j]), b = s * (P[j] - up), pAdv = a > 0 && b > 0 ? a / (a + b) : a > 0 ? 1 : 0;
+    st.push({ k: j + 1, px: P[j], avg, tp, win: pnl(tp, j, r.mk), reach, pTp: reach * (1 - pAdv), liq: liqOf(avg) }); reach *= pAdv; }
+  const pSl = reach, pWin = 1 - pSl, wSum = st.reduce((x, y) => x + y.pTp * y.win, 0), wAvg = pWin > 0 ? wSum / pWin : 0;
+  const liq0 = st[0].liq, liqAll = st[n - 1].liq;
+  // MMR lớn nhất để giá thanh lý của lệnh gốc còn cách giá vào ít nhất liqMin (quy tắc: ≥ 10%)
+  const mmrMax0 = L ? 1 - (1 - 1 / r.lev) / (1 - r.liqMin) : (1 + 1 / r.lev) / (1 + r.liqMin) - 1;
+  let one = null;   // vào 1 lần với cắt lỗ và chốt lời 1 của tín hiệu, cỡ lệnh để chạm cắt lỗ thì mất đúng như khi nhồi đủ rồi chạm cắt lỗ
+  if (sl1 > 0 && tp1 > 0 && s * (tp1 - e) > 0 && s * (e - sl1) > 0) {
+    const v = evR(0, e, sl1, tp1, FEE.fut), w1 = loss * v.win / -v.loss, d1 = s * (e - sl1), p1 = d1 / (d1 + s * (tp1 - e));
+    one = { pWin: p1, need: v.be, win: w1, ev: p1 * w1 - (1 - p1) * loss, sl: sl1, tp: tp1 };
+  }
+  return { L, e, P, q, leg, margin: r.margin, lev: r.lev, n, total: leg * n, avg: avgAll, sl, loss, st, pWin, pSl, wAvg,
+    need: wAvg > 0 ? loss / (loss + wAvg) : 1, ev: wSum - pSl * loss, ratio: st[0].win > 0 ? loss / st[0].win : Infinity,
+    liq0, liqAll, liq0Pct: Math.abs(liq0 / e - 1), slGap: s * (sl - liqAll) / sl, mmr: r.mmr, mmrMax0, liqMin: r.liqMin, one, r };
+}
+
+const API = { dcaLadder, DCA_RULE, trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, UP_MIN, UP_GAP, UP_TF, UP_NAME, UP_GRP, upOpenT, upCloseT, upPrune, upNeed, upMark, upOpens, upList, UP_WS, UP_WS_N, UP_WS_URL, UP_WS_PAR, UP_WS_WAIT, UP_WS_LINGER, UP_WS_HS, UP_WS_STEPS, UP_WS_TF, upWsOk, upOpensWs, upWsCheck, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;

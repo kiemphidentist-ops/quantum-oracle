@@ -474,3 +474,18 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 @media (max-width:359px){.t4head{font-size:12px;line-height:1.4}}
 @media (max-width:600px){.t4out table{font-size:13px}.t4out td,.t4out th{padding-left:4px;padding-right:4px}}
 @media (max-width:359px){.t4out th:first-child,.t4out td:first-child{display:none}}
+/* Bản 21.18: ô 🪜 nhồi lệnh 3 bậc (bảng riêng .dcat, không dùng .ext của bảng Cao nhất/Thấp nhất) */
+.dcad{margin:6px 0}
+.dcad p{margin:6px 0 0;line-height:1.45}
+.dcad .warnbox{padding:6px 8px}
+.dcat{margin-top:6px}
+.dcat table{width:100%;border-collapse:collapse;font-size:13.5px}
+.dcat th{font-weight:500;color:var(--mute);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.dcat td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.dcat td small,.dcat th small{display:block;font-size:12px;font-weight:400}
+.dcat th,.dcat td{text-align:left}
+.dcat th+th,.dcat td+td{text-align:right}
+/* trang coin: .plan b là số lớn dạng khối, .plan div là ô có nền; trong ô 🪜 trả về chữ đậm bình thường và bảng không nền */
+.plan .dcad b{display:inline;font-size:inherit}
+.plan .dcad div{background:none;padding:0;border-radius:0}
+@media (max-width:600px){.dcat td,.dcat th{padding-left:4px;padding-right:4px}}

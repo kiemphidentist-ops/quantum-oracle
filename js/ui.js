@@ -447,6 +447,7 @@ function renderPlan() {
   $('plan').innerHTML = `<div><b class="warn">${fmtZ(p.eLo, p.eHi)}</b><span>Vùng vào ${L ? 'long' : 'short'}</span></div><div><b class="dn">${fmtP(p.sl)}</b><span>Cắt lỗ (${p.capped ? 'giới hạn 20% từ giá vào' : (L ? 'đáy − ' : 'đỉnh + ') + S.settings.atrMult + ' ATR'})</span></div>
     <div><b class="up">${p.targets.map(fmtP).join(' · ')}</b><span>Mục tiêu theo vùng ${L ? 'kháng cự' : 'hỗ trợ'}</span></div><div><b>${rr}</b><span>Lãi/Lỗ từng mục tiêu (lãi gấp mấy lần lỗ, nên từ 1.5x)</span></div>
     <div><b>${fmtQ(p.qty)} ${selCoin}</b><span>Khối lượng (≈ ${fmtU(p.notional)})</span></div><div><b>${fmtU(p.riskUsd)}</b><span>Rủi ro tối đa (${S.settings.risk}% vốn)</span></div>`;
+  if (Q.hasPerp(selCoin) !== false) $('plan').insertAdjacentHTML('beforeend', `<div style="grid-column:1/-1">${dcaHtml(Q.dcaLadder(L, p.entry, p.sl, p.targets[0]), selCoin, 'coin')}</div>`);   // bản 21.18
   drawChart($('pkChart'), t, 100, p, lqOf(selCoin));
   if (p.wide) $('plan').insertAdjacentHTML('afterbegin', `<div style="grid-column:1/-1" class="warnbox">${wideMsg(p)}</div>`);
   if ((L ? a.stateL : a.state) === 'calm') $('plan').insertAdjacentHTML('afterbegin', `<div style="grid-column:1/-1" class="warnbox">Trạng thái đang yên tĩnh: kế hoạch chỉ để tham khảo, chưa có tín hiệu ${L ? 'đáy' : 'đỉnh'} đáng kể.</div>`);
@@ -1487,6 +1488,41 @@ function winBox(g) {
     <span class="pwex" style="display:block;margin-top:4px">${ex100(w.p, w.win, w.loss, risk$(), v[0])}</span>
     <span class="mute">${how} Vẫn là xác suất, không phải chắc chắn.</span></div>`;
 }
+/* ---------- Bản 21.18: 🪜 kế hoạch nhồi lệnh 3 bậc theo quy tắc 25/12/2026 cho tín hiệu LONG/SHORT (tham khảo) ---------- */
+// Lệnh gốc ở cùng giá vào với ô 🎯 (giá hiện tại nếu đang trong vùng vào, nếu không thì mép vùng vào). Chỉ cho mã có hợp đồng vĩnh cửu USDT trên Futures
+// (Q.hasPerp: null khi chưa biết, ví dụ chế độ giả lập, thì vẫn hiện).
+function dcaOf(g) {
+  if (!g || g.level < 2 || !(g.st[0] === 'in' || g.st[0] === 'wait') || Q.hasPerp(g.id) === false) return null;
+  const pl = g.plan, e0 = Q.entryAt(pl, g.L, g.st[0], g.price > 0 ? g.price : price(g.id)), e = Q.rrAt(g.L, e0, pl.sl, pl.targets[0]) > 0 ? e0 : pl.entry;
+  return Q.dcaLadder(g.L, e, pl.sl, pl.targets[0]);
+}
+const pc1 = x => (x * 100).toFixed(1) + '%', pcV = x => +(x * 100).toFixed(3) + '%', pc2 = x => (x * 100).toFixed(2) + '%';
+function dcaHtml(d, coin, where) {
+  if (!d) return '';
+  const side = d.L ? 'LONG' : 'SHORT', last = d.st[d.n - 1], up = d.L ? '+' : '−', dn = d.L ? '−' : '+', r = d.r;
+  const rows = d.st.map((x, j) => `<tr><td>${j ? `Nhồi bậc ${j}<small class="mute">${dn}${pcV(r.lv[j - 1])} so với giá vào</small>` : 'Lệnh gốc<small class="mute">phần 1, ở giá vào</small>'}</td><td><b>${fmtP(x.px)}</b></td>`
+    + `<td><b class="up">${fmtP(x.tp)}</b><small class="mute">${j ? `giá trung bình ${fmtP(x.avg)} ${up} ${pcV(r.tpf)}` : `giá vào ${up} ${pcV(r.tp0)}`}; lãi ròng +${fmtU(x.win)}</small></td></tr>`).join('');
+  const one = d.one, cmp = !one ? '' : `<div class="dcat"><table><thead><tr><th></th><th>Vào 1 lần<small class="mute">cắt lỗ và chốt lời 1 của tín hiệu</small></th><th>Nhồi 3 bậc<small class="mute">theo quy tắc</small></th></tr></thead><tbody>
+    <tr><td>Chạm chốt lời trước cắt lỗ, nếu giá đi ngẫu nhiên</td><td>${pc1(one.pWin)}</td><td><b>${pc1(d.pWin)}</b></td></tr>
+    <tr><td>Cần thắng trên, để có lãi (đã tính phí)</td><td>${pc1(one.need)}</td><td><b>${pc1(d.need)}</b></td></tr>
+    <tr><td>Lãi mỗi lần thắng</td><td class="up">+${fmtU(one.win)}</td><td class="up">+${fmtU(d.st[0].win)} đến +${fmtU(last.win)}</td></tr>
+    <tr><td>Mất mỗi lần thua</td><td class="dn">−${fmtU(d.loss)}</td><td class="dn">−${fmtU(d.loss)}</td></tr>
+    <tr><td>Trung bình mỗi lệnh, nếu giá đi ngẫu nhiên</td><td class="${one.ev < 0 ? 'dn' : 'up'}">${fmtU(one.ev)}</td><td class="${d.ev < 0 ? 'dn' : 'up'}">${fmtU(d.ev)}</td></tr>
+    </tbody></table></div><p class="small mute">Vào 1 lần ở đây có cỡ lệnh để chạm cắt lỗ cũng mất ${fmtU(d.loss)}, cho dễ so.</p>`;
+  const ref = where === 'board' ? 'Ô 🎯 ở trên là tỷ lệ thắng của lệnh vào 1 lần theo bảng điểm.' : 'Tỷ lệ thắng trên bảng Tín hiệu là của lệnh vào 1 lần.';
+  const liqWarn = d.liq0Pct < d.liqMin ? `<p class="warnbox small">⚠ Với lệnh ${side}, MMR bậc 1 của mã phải từ ${pc2(d.mmrMax0)} trở xuống thì giá thanh lý của lệnh gốc mới cách giá vào từ ${pct(d.liqMin)} trở lên như quy tắc yêu cầu. Ở MMR ${pcV(d.mmr)}, lệnh gốc thanh lý khi giá đi ngược ${pctS(d.liq0Pct * 100)}%.</p>` : '';
+  return `<details class="ckd dcad"${where === 'coin' ? ' open' : ''}><summary>🪜 Nhồi 3 bậc theo quy tắc 25/12 cho lệnh ${side} này: chạm chốt lời khoảng <b>${pc1(d.pWin)}</b> số lần, nhưng cần trên <b>${pc1(d.need)}</b> mới có lãi</summary>
+    <p class="small">Quy tắc nhồi lệnh 3 bậc (25/12/2026, Binance Futures, Isolated ${d.lev}x): 4 phần cùng ký quỹ. Lệnh gốc vào ở giá vào; nếu giá đi ngược, nhồi 3 bậc ở ${dn}${pcV(r.lv[0])}, ${dn}${pcV(r.lv[1])} và ${dn}${pcV(r.lv[2])} so với giá vào. Chưa nhồi thì chốt lời khi giá đi đúng hướng ${pcV(r.tp0)}; đã nhồi thì chốt lời ở giá trung bình ${up} ${pcV(r.tpf)}. Cắt lỗ đặt để khớp đủ 4 phần rồi chạm cắt lỗ thì mất ${fmtU(r.slUsd)}.</p>
+    <div class="dcat"><table><thead><tr><th>Bước</th><th>Giá</th><th>Chốt lời lúc đó</th></tr></thead><tbody>${rows}
+    <tr><td>Cắt lỗ<small class="mute">khi đã khớp đủ 4 phần</small></td><td><b class="dn">${fmtP(d.sl)}</b></td><td class="dn">mất khoảng ${fmtU(d.loss)}<small class="mute">gồm ${fmtU(r.slUsd)} theo quy tắc và phí</small></td></tr></tbody></table></div>
+    <p class="small">Mỗi phần: ký quỹ ${fmtU(d.margin)} × ${d.lev} = khoảng <b>${fmtU(d.leg)}</b> (lệnh gốc ≈ ${fmtQ(d.q[0])} ${esc(coin)}). Khớp đủ 4 phần: ký quỹ ${fmtU(d.margin * d.n)}, giá trị khoảng ${fmtU(d.total)}, giá trung bình ${fmtP(d.avg)}. Phí tính theo lệnh Limit cho vào lệnh và chốt lời (${pc2(r.mk)}), lệnh Market cho cắt lỗ (${pc2(r.tk)}).</p>
+    <p class="small">Giá thanh lý Isolated ${d.lev}x nếu MMR bậc 1 của mã là ${pcV(d.mmr)} (mức cao nhất quy tắc cho phép): lệnh gốc khoảng <b>${fmtP(d.liq0)}</b>, khớp đủ 4 phần khoảng <b>${fmtP(d.liqAll)}</b>, chỉ cách giá cắt lỗ ${pctS(d.slGap * 100)}%. MMR thật của mã thấp hơn thì giá thanh lý xa hơn. App chưa có MMR từng mã nên chưa tự loại mã có MMR trên ${pcV(d.mmr)}.</p>
+    ${liqWarn}${cmp}
+    <p class="small">Nếu giá đi ngẫu nhiên: khoảng ${pct(d.st[1].reach)} số lệnh phải nhồi ít nhất 1 bậc, ${pct(last.reach)} phải nhồi đủ 3 bậc, và ${pc1(d.pSl)} chạm cắt lỗ. Một lần cắt lỗ mất bằng khoảng ${isFinite(d.ratio) ? d.ratio.toFixed(0) : '—'} lần chốt lời của lệnh gốc.</p>
+    <p class="warnbox small">⚠ Nhồi giá không làm tín hiệu đúng hướng hơn. Tỷ lệ chạm chốt lời cao vì chốt lời gần và có thêm chỗ nhồi, nhưng một lần cắt lỗ mất bằng nhiều lần chốt lời, nên mức cần thắng để có lãi cũng cao theo. Nếu giá đi ngẫu nhiên, nhồi hay không thì trung bình mỗi lệnh vẫn lỗ khoảng bằng phí.</p>
+    <p class="small mute">${ref} App chưa đo quy tắc này trên các lệnh quá khứ, nên các số ở đây tính theo giá đi ngẫu nhiên. Đây là xác suất kỹ thuật, không phải lời khuyên đầu tư.</p>
+  </details>`;
+}
 /* ---------- 🩺 Chẩn đoán khả năng thắng cho cả Long và Short (bản 17) ---------- */
 function dxSet() { const sc = S.score; return sc && sc.dx && sc.dx.n && !!sc.sim === !D.live ? sc.dx : null; }
 // Lý do cho phía đang có tín hiệu: dùng đúng mô hình của bảng Tín hiệu (học máy hoặc hồi quy logistic)
@@ -1632,7 +1668,7 @@ function detail(g) {
     ${dxBtn(g)}
     <p class="small dkpi"><span><span class="k">Điểm tín hiệu</span> <b>${g.sc}/100</b> <span class="mute">(không phải % thắng)</span></span><span><span class="k">Lãi/Lỗ</span> <b>${g.plan.rr[0].toFixed(1)}x</b>${tipB('rr')}</span><span><span class="k">Vốn hóa</span> ${capCell(g.id)}</span><span><span class="k">24h tới</span> ${pB(g.f.median)} <b class="${cls(fc)}">${fmtPct(fc)}</b></span></p>
     ${flagBox(g.id)}${macBox()}${ckDetail(g)}
-    ${winBox(g)}
+    ${winBox(g)}${dcaHtml(dcaOf(g), g.id, 'board')}
     <p style="margin:0">${explain(g)}</p>
     <div class="sides">${['long', 'short'].map(sd => sideBox(g.a, g.id, sd, sd === g.side && g.level > 0)).join('')}</div>
     ${capBox(g.id)}
@@ -1800,6 +1836,10 @@ const ROADMAP = [
   ['Đã có', 'Lần đầu mở app trên một máy (chưa có số lưu sẵn), bảng 📈 tăng và 📉 giảm từ 5% có đủ khung 3 ngày và 1 tháng sớm hơn, còn khung 2 tháng và 3 tháng hiện dần trong lúc tải, thay vì chờ khoảng 2 phút rồi mới hiện cùng lúc (đo trên giá thật ngày 24/12: khung 4h đến 1 ngày đủ sau khoảng 40 giây) (bản 21.15)'],
   ['Đã có', 'Bảng 📈 tăng và 📉 giảm từ 5%: nếu app bị đóng hay tải lại trang khi bảng đang tải dở, lần mở sau app tải tiếp ngay phần còn thiếu thay vì để bảng thiếu mã tới 5 phút; mở app ở hai thẻ cùng lúc thì thẻ sau chờ thẻ đang tải và hiện bảng của thẻ đó; Binance vừa báo giới hạn lượt gọi thì app vẫn chờ đủ 5 phút dù mở lại (lỗi thấy khi đo trên giá thật ngày 24/12) (bản 21.16)'],
   ['Đã có', 'Form 🧪 Giao dịch thử ghi rõ cần thắng trên bao nhiêu % số lệnh như vậy mới có lãi (đã tính phí), tính từ chính giá vào, chốt lời và cắt lỗ bạn nhập, kèm “mỗi lần cắt lỗ mất bằng khoảng mấy lần chốt lời” khi cắt lỗ xa'],
+  ['Đã có', '🪜 Kế hoạch nhồi lệnh 3 bậc theo quy tắc 25/12 cho mỗi tín hiệu LONG/SHORT có Futures (chi tiết mã và trang coin): giá các bậc nhồi, giá trung bình, chốt lời, cắt lỗ, tiền lãi và lỗ, giá thanh lý ước tính, và so với vào 1 lần: tỷ lệ chạm chốt lời và mức cần thắng để có lãi'],
+  ['Tiếp theo', 'Theo quy tắc 25/12: lấy MMR bậc 1 và đòn bẩy tối đa của từng mã từ trang công khai của Binance, để ô 🪜 tính đúng giá thanh lý và tự loại mã không nhồi đủ 3 bậc'],
+  ['Tiếp theo', 'Theo quy tắc 25/12: bảng các mã trong 28 coin lớn đang có nến 4h tăng hoặc giảm quá 2%, kèm từng bộ lọc đạt hay không và khung 20 phút đầu mỗi nến 4h (chỉ hiển thị, chưa kiểm chứng)'],
+  ['Tiếp theo', 'Theo quy tắc 25/12: đo quy tắc trên giá quá khứ với tiêu chí ghi trước (so với vào ngẫu nhiên cùng giờ, sau phí) rồi hiện kết quả trong app'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
