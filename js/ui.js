@@ -1928,6 +1928,7 @@ const ROADMAP = [
   ['Đã có', 'Theo quy tắc 25/12: đã đo quy tắc trên giá quá khứ của 28 coin (25/3–25/12/2026) với tiêu chí ghi trước; kết quả ghi trong ô 🪜: chốt lời 89,0%, vào ngẫu nhiên cùng giờ 89,2%, trung bình −0,10 $ mỗi lệnh sau phí, chưa hơn vào ngẫu nhiên'],
   ['Đã có', 'Mã đèn đỏ không còn ghi “mạnh”: nhãn to là ⛔ Nên tránh; dòng “Tỷ lệ thắng” không tô xanh vì số đo thật trên 514 coin chưa cho thấy lãi sau phí; chi tiết ghi rõ “mạnh” là điểm cao, chưa phải thắng nhiều hơn'],
   ['Đã có', 'Ô 🔎 Bơm, xả và lệnh lớn trên sàn trong chi tiết mỗi mã và trang coin: khối lượng 5 phút và 1 giờ so với bình thường, mua/bán chủ động, cỡ lệnh trung bình, lệnh lớn vừa khớp, lệnh chờ trong sổ lệnh ±1%, hợp đồng mở 1 giờ và 4 giờ; bấm để tải, tự làm mới mỗi phút. Chỉ để xem, chưa đổi tín hiệu'],
+  ['Đã có', 'Logo mới: chữ Q vàng với quỹ đạo và ngôi sao trên nền xanh đen, dùng chung cho đầu trang, biểu tượng trên màn hình chính và tab trình duyệt'],
   ['Tiếp theo', 'Theo dõi bơm, xả và lệnh lớn: kiểm thử trên dữ liệu chưa dùng xem khối lượng đột biến, mua/bán chủ động và cỡ lệnh có giúp tín hiệu thắng hơn sau phí không. Chỉ khi qua kiểm thử mới dùng để đổi tín hiệu LONG/SHORT'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }

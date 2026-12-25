@@ -156,6 +156,12 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Chưa kiểm chứng: app chưa đo các dấu hiệu này trên giá quá khứ, nên chúng không đổi tín hiệu, điểm hay màu đèn. Vòng kiểm thử sau sẽ đo trên dữ liệu chưa dùng; chỉ khi qua mới dùng để đổi tín hiệu.
 - Mỗi lần tải tốn khoảng 32 trọng số Binance Futures (nến 2, lần khớp 20, sổ lệnh 10; hợp đồng mở tính riêng). Binance báo 418/429 thì mọi ô dừng gọi 5 phút (dùng chung giờ dừng với bảng 📈/📉 từ 5%).
 
+## Logo mới (từ bản 21.21)
+- Bản 21.21 (25/12/2026): logo mới là chữ Q màu vàng, có một vòng quỹ đạo và ngôi sao ở giữa, trên nền xanh đen. Logo dùng chung cho đầu trang, tab trình duyệt và biểu tượng app trên màn hình chính. Đầu trang trên máy tính ghi chữ QUANTUM ORACLE màu vàng; trên điện thoại chỉ hiện biểu tượng để chừa chỗ cho các nút.
+- Có thêm biểu tượng riêng cho iPhone (apple-touch-icon.png, 180×180), biểu tượng "maskable" cho Android (icon-maskable-512.png) và favicon PNG 32×32 cho trình duyệt không đọc được SVG.
+- iPhone không tự đổi biểu tượng của app đã thêm vào Màn hình chính: muốn thấy logo mới, xóa biểu tượng cũ rồi mở trang bằng Safari và chọn Chia sẻ → Thêm vào MH chính. Android thường tự cập nhật sau một thời gian.
+- Chỉ đổi giao diện. Không đổi tín hiệu, điểm, màu đèn hay js/core.js.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

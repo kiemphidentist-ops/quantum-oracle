@@ -19,8 +19,11 @@ label{display:grid;gap:4px;font-size:13.5px;color:var(--mute)}
 .wrap{max-width:1240px;margin:0 auto;padding:0 14px}
 header{position:sticky;top:0;z-index:20;background:rgba(10,14,19,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 header .wrap{display:flex;align-items:center;gap:10px;height:58px}
-.logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:18px;flex:1}
-.logo svg{width:30px;height:30px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;flex:1}
+.logo svg{width:36px;height:36px;filter:drop-shadow(0 0 6px rgba(233,196,106,.22))}
+.logo .lt{display:grid;gap:4px;line-height:1;text-transform:uppercase;white-space:nowrap}
+.logo .lt1{font-size:9.5px;font-weight:600;letter-spacing:.66em;color:#cdb07a}
+.logo .lt2{font-size:17px;font-weight:700;letter-spacing:.24em;background:linear-gradient(180deg,#fff4cf 0%,#f3d27c 50%,#c2913a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
 .chip.live{color:var(--up);border-color:#1fcf7a55}.chip.sim{color:var(--warn);border-color:#ffb02055}
 .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
@@ -120,7 +123,7 @@ img.shot{max-width:100%;border-radius:10px;border:1px solid var(--line);margin-t
 .fcbar i{position:absolute;top:0;bottom:0;border-radius:99px}
 .fcbar s,.fcbar u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px}
 .fcbar s{background:#e7eef5}.fcbar u{background:#ffd166}
-@media(max-width:560px){.logo .lt{display:none}header .wrap{gap:6px}}
+@media(max-width:560px){.logo .lt{display:none}header .wrap{gap:6px}.logo svg{width:32px;height:32px}}
 /* ---- Bảng tín hiệu ---- */
 .bdh{font-size:clamp(24px,5vw,34px);line-height:1.1}
 #bdWarn{margin-bottom:10px}
