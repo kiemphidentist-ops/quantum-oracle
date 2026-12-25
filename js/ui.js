@@ -1750,8 +1750,8 @@ async function openDetail(id, side) {
   if (location.hash === '#peak') renderPeak(); else location.hash = 'peak';
 }
 const ROADMAP = [
-  ['Đã có', 'Gợi ý Short và Long kèm vùng vào, SL, mục tiêu, R:R, khối lượng'],
-  ['Đã có', 'Backtest cho cả tín hiệu đỉnh và đáy, tự hiệu chỉnh trọng số'],
+  ['Đã có', 'Gợi ý Short và Long kèm vùng vào, cắt lỗ, mục tiêu chốt lời, lãi gấp mấy lần lỗ, khối lượng'],
+  ['Đã có', 'Chạy thử công thức trên giá quá khứ cho cả tín hiệu đỉnh và đáy, tự hiệu chỉnh trọng số'],
   ['Đã có', 'Bảng tín hiệu toàn sàn: mỗi mã một dòng, lọc, sắp xếp, hướng dẫn cách đọc'],
   ['Đã có', 'Toàn bộ cặp USDT trên Binance: tìm kiếm, danh sách theo dõi, quét toàn sàn, thông báo gợi ý Short/Long'],
   ['Đã có', 'Tiên đoán giá 24h / 7 ngày / 30 ngày: giá dự kiến, vùng 50% và 80%, xác suất chạm kháng cự và hỗ trợ'],
@@ -1765,7 +1765,7 @@ const ROADMAP = [
   ['Đã có', 'Bảng điểm tín hiệu: chạy lại công thức trên 5 tháng dữ liệu của 30 coin lớn, so với vào lệnh ngẫu nhiên, theo đèn, hướng, xu hướng BTC; sổ tự ghi tín hiệu thật'],
   ['Đã có', 'Máy tính khối lượng và đòn bẩy cho từng lệnh: ký quỹ, giá thanh lý ước tính, đòn bẩy nên dùng; giới hạn lỗ tối đa mỗi ngày và số lệnh thua liên tiếp'],
   ['Đã có', 'Tiên đoán giá theo biến động thay đổi (GARCH) và đuôi dày (Student-t); tự chấm vùng 50/80/95% trên dữ liệu thật và tự hiệu chỉnh độ rộng; tắt độ nghiêng nếu không đoán hướng tốt hơn tung đồng xu'],
-  ['Đã có', 'Xác suất chạm chốt lời trước cắt lỗ cho từng lệnh (hồi quy logistic, kiểm tra trên giai đoạn mới) và kỳ vọng lãi/lỗ theo R; sắp xếp bảng theo kỳ vọng'],
+  ['Đã có', 'Xác suất chạm chốt lời trước cắt lỗ cho từng lệnh (một công thức thống kê, kiểm tra trên giai đoạn mới) và kỳ vọng lãi/lỗ theo R; sắp xếp bảng theo kỳ vọng'],
   ['Đã có', 'Đi theo BTC: độ nhạy beta, tương quan, kịch bản khi BTC tăng hoặc giảm mạnh trong 7 ngày'],
   ['Đã có', 'Cảnh báo khi các lệnh đang mở (giao dịch thử và nhật ký) chạy cùng một hướng hoặc triệt tiêu nhau; số lệnh độc lập thực tế'],
   ['Đã có', 'Nhật ký có ô chốt lời; báo khi giá tới gần hoặc chạm cắt lỗ, chốt lời của lệnh thật đang mở'],
@@ -1773,14 +1773,14 @@ const ROADMAP = [
   ['Đã có', 'Dòng tiền mua/bán chủ động và CVD từ nến Binance, phát hiện phân kỳ CVD; đưa vào mô hình xác suất thắng'],
   ['Đã có', 'Giá, trạng thái và tiên đoán 24h trên bảng cập nhật từng giây khi app đang mở; đếm ngược nến 4H, tự tính lại tín hiệu khi nến đóng; báo ngay khi giá mã đang theo dõi vào vùng vào'],
   ['Đã có', 'Hồ sơ khối lượng (POC, vùng giá trị 70%, vùng giao dịch dày và mỏng) trên biểu đồ, trong chi tiết, bảng điểm và mô hình xác suất'],
-  ['Đã có', 'So sánh 5 cách thoát lệnh và khoảng cắt lỗ trong bảng điểm (MAE/MFE); cắt lỗ trượt theo ATR cho giao dịch thử; gợi ý dời cắt lỗ cho lệnh thật đang lãi'],
+  ['Đã có', 'So sánh 5 cách thoát lệnh và khoảng cắt lỗ trong bảng điểm (mức lỗ và mức lãi lớn nhất trong lúc giữ lệnh); cắt lỗ trượt theo mức dao động trung bình một nến cho giao dịch thử; gợi ý dời cắt lỗ cho lệnh thật đang lãi'],
   ['Đã có', 'Bản tin sáng: xu hướng BTC, 3 lệnh LONG và 3 lệnh SHORT đáng chú ý nhất, mở khóa token, lệnh của bạn; gửi Telegram mỗi ngày'],
   ['Đã có', 'Thanh lý trực tiếp toàn sàn Binance Futures (1 giờ, 24 giờ, từng coin) và vùng thanh lý ước tính trên biểu đồ, trong chi tiết'],
   ['Đã có', 'Lịch tin vĩ mô Mỹ (FOMC, CPI, NFP) theo giờ máy bạn: nhắc trước 2 ngày, cảnh báo khi vào lệnh, bảng điểm cho lệnh mở sát giờ tin'],
   ['Đã có', 'Cảnh báo mã bị Binance gắn nhãn theo dõi (Monitoring), sắp hủy niêm yết Spot hoặc ngừng hợp đồng Futures; báo ngay nếu bạn đang theo dõi hoặc có lệnh'],
-  ['Đã có', 'Mô hình học máy (60 cây quyết định) chạy ngay trong trình duyệt, chỉ dùng khi bảng điểm cho thấy tốt hơn hồi quy logistic trên dữ liệu mới'],
+  ['Đã có', 'Mô hình học máy (60 cây quyết định) chạy ngay trong trình duyệt, chỉ dùng khi bảng điểm cho thấy tốt hơn công thức thống kê đang dùng, trên dữ liệu mới'],
   ['Đã có', 'Bảng hỏi 5 câu trước khi vào lệnh (xu hướng, tin tức và sự kiện, cắt lỗ và chốt lời, khối lượng, giới hạn lỗ hôm nay) trong máy tính khối lượng, giao dịch thử, chi tiết mã và nhật ký; so lệnh đạt với lệnh không đạt'],
-  ['Đã có', 'Lịch sử funding và hợp đồng mở trong bảng điểm: so lệnh vào lúc funding quá cao, hợp đồng mở tăng hay giảm mạnh; đèn chỉ đổi khi bảng điểm cho thấy funding quá cao làm lệnh kém hơn'],
+  ['Đã có', 'Lịch sử funding và hợp đồng mở trong bảng điểm (funding là phí phe Long và phe Short trả nhau trên Futures): so lệnh vào lúc funding quá cao, hợp đồng mở tăng hay giảm mạnh; đèn chỉ đổi khi bảng điểm cho thấy funding quá cao làm lệnh kém hơn'],
   ['Đã có', 'Nút 🩺 Chẩn đoán khả năng thắng cho cả Long và Short ở mọi mã, cả lúc chưa có tín hiệu: % thắng, mức cần để hòa vốn, kỳ vọng mỗi lệnh; từ bản 21.2 dùng cùng cách tính thận trọng với bảng Tín hiệu, nên cùng một mã thì hai chỗ cùng một con số'],
   ['Đã có', 'Bảng Tín hiệu ghi rõ “Tỷ lệ thắng ~N% (cần trên M% mới có lãi)” cho lệnh theo hướng tín hiệu và “điểm” sau số điểm; thẻ trên điện thoại không còn chữ đè lên giá'],
   ['Đã có', 'Giá coin rất nhỏ (SHIB, PEPE, BONK…) không còn bị bẻ đôi hay đè sang cột bên cạnh trên máy tính; giá dưới 0.000001 viết đủ số 0 thay vì kiểu 4.5e-7'],
@@ -1799,6 +1799,7 @@ const ROADMAP = [
   ['Đã có', 'Bảng 📈 tăng và 📉 giảm từ 5%: nghe luồng trực tiếp của Binance lâu hơn (khoảng 10 giây, rồi thêm khoảng 17 giây cho mã ít giao dịch) nên khi sang nến mới phần lớn mã có số ngay, mã còn lại mới tải từng mã; dòng tóm tắt ghi “chưa đủ số liệu, đang tải tiếp” khi bảng mới có một phần số liệu (bản 21.14)'],
   ['Đã có', 'Lần đầu mở app trên một máy (chưa có số lưu sẵn), bảng 📈 tăng và 📉 giảm từ 5% có đủ khung 3 ngày và 1 tháng sớm hơn, còn khung 2 tháng và 3 tháng hiện dần trong lúc tải, thay vì chờ khoảng 2 phút rồi mới hiện cùng lúc (đo trên giá thật ngày 24/12: khung 4h đến 1 ngày đủ sau khoảng 40 giây) (bản 21.15)'],
   ['Đã có', 'Bảng 📈 tăng và 📉 giảm từ 5%: nếu app bị đóng hay tải lại trang khi bảng đang tải dở, lần mở sau app tải tiếp ngay phần còn thiếu thay vì để bảng thiếu mã tới 5 phút; mở app ở hai thẻ cùng lúc thì thẻ sau chờ thẻ đang tải và hiện bảng của thẻ đó; Binance vừa báo giới hạn lượt gọi thì app vẫn chờ đủ 5 phút dù mở lại (lỗi thấy khi đo trên giá thật ngày 24/12) (bản 21.16)'],
+  ['Đã có', 'Form 🧪 Giao dịch thử ghi rõ cần thắng trên bao nhiêu % số lệnh như vậy mới có lãi (đã tính phí), tính từ chính giá vào, chốt lời và cắt lỗ bạn nhập, kèm “mỗi lần cắt lỗ mất bằng khoảng mấy lần chốt lời” khi cắt lỗ xa'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
@@ -2066,11 +2067,15 @@ function paperPreview() {
   const lossSL = q * Math.abs(e - f.sl) + fin + q * f.sl * f.fee;
   const gain1 = q * h * Math.abs(t1 - e) - fin - q * h * t1 * f.fee - (t2 || f.trail ? q * 0.5 * e * f.fee : 0);
   const gain2 = t2 ? q * 0.5 * (Math.abs(t1 - e) + Math.abs(t2 - e)) - fin - q * 0.5 * (t1 + t2) * f.fee : 0;
+  // Bản 21.17: thắng = chạm chốt lời 1 trước cắt lỗ (cùng nghĩa với bảng Tín hiệu). Cần thắng trên lỗ / (lỗ + lãi) số lệnh mới hòa vốn;
+  // có chốt lời 2 hoặc cắt lỗ trượt thì tính theo lần thắng ít nhất (chạm chốt lời 1 rồi quay về giá vào).
+  const need = gain1 > 0 ? lossSL / (lossSL + gain1) : 0, need2 = t2 && gain2 > gain1 && gain1 > 0 ? lossSL / (lossSL + gain2) : 0;
   el.innerHTML = `<div><span class="k">Số dư ảo</span> <b>${fmtU(f.bal)}</b> · <span class="k">rủi ro ${f.risk}%</span> = ${fmtU(f.bal * f.risk / 100)}</div>
     <div><span class="k">Khối lượng</span> <b>${fmtQ(q)} ${esc(f.id)}</b> ≈ ${fmtU(f.notional)}${f.acct === 'fut' ? ` · ${f.lev <= 1 ? 'không cần đòn bẩy' : `cần đòn bẩy khoảng ${f.lev.toFixed(1)} lần`}` : ''}</div>
     <div><span class="k">Nếu chạm cắt lỗ</span> <b class="dn">−${fmtU(lossSL)}</b> (gồm phí)</div>
-    <div><span class="k">${t2 || f.trail ? 'Chạm chốt lời 1 rồi quay về giá vào' : 'Nếu chạm chốt lời'}</span> <b class="up">+${fmtU(gain1)}</b></div>
+    <div><span class="k">${t2 || f.trail ? 'Chạm chốt lời 1 rồi quay về giá vào' : 'Nếu chạm chốt lời'}</span> <b class="${gain1 >= 0 ? 'up' : 'dn'}">${gain1 >= 0 ? '+' : '−'}${fmtU(Math.abs(gain1))}</b></div>
     ${f.trail ? `<div><span class="k">Phần còn lại</span> chạy theo cắt lỗ trượt ${f.trail} ATR (cách giá tốt nhất khoảng ${fmtP(f.trail * f.atr)}): giá đi càng xa càng lãi thêm, tệ nhất là hòa vốn.</div>` : t2 ? `<div><span class="k">Chạm cả chốt lời 2</span> <b class="up">+${fmtU(gain2)}</b></div>` : ''}
+    ${need > 0 ? `<div class="ppneed"><span class="k">Cần thắng</span> trên <b>${pct(need)}</b> số lệnh như vậy mới có lãi (đã tính phí)${t2 || f.trail ? ', tính theo lần thắng ít nhất (chạm chốt lời 1 rồi quay về giá vào)' : ''}${need2 > 0 ? `; nếu thường chạm cả chốt lời 2 thì chỉ cần trên ${pct(need2)}` : ''}.${!(t2 || f.trail) && lossSL >= 1.5 * gain1 ? ` Mỗi lần cắt lỗ mất bằng khoảng ${(lossSL / gain1).toFixed(1)} lần chốt lời.` : ''}</div>` : `<div class="warn ppneed">⚠ Chốt lời 1 quá gần giá vào: sau phí, chạm chốt lời cũng không có lãi.</div>`}
     <div class="small mute">${f.market ? 'Khớp ngay theo giá hiện tại.' : `Lệnh chờ: khớp khi giá ${f.L ? 'giảm về' : 'tăng lên'} ${fmtP(e)}, tự hủy sau 24 giờ nếu giá không tới.`}${t2 || f.trail ? ' Chạm chốt lời 1: app chốt một nửa và dời cắt lỗ về giá vào, phần còn lại không thể lỗ nữa.' : ''}</div>
     ${f.ck ? ckHTML(f.ck) : ''}${f.warns.map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join('')}`;
 }
