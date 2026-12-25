@@ -162,6 +162,14 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - iPhone không tự đổi biểu tượng của app đã thêm vào Màn hình chính (logo trong app vẫn đổi). Muốn đổi cả biểu tượng, làm đúng thứ tự: mở app bằng biểu tượng cũ → Cài đặt → Sao lưu dữ liệu → Sao chép bản sao lưu (dán vào Ghi chú để giữ); mở trang bằng Safari → Chia sẻ → Thêm vào MH chính; mở biểu tượng mới → Cài đặt → dán bản sao lưu → Khôi phục từ ô bên dưới (nhập lại token Telegram nếu có dùng); thấy đủ dữ liệu rồi mới xóa biểu tượng cũ. Xóa biểu tượng trước có thể mất dữ liệu lưu trong app. Bản sao lưu không gồm ảnh đính kèm nhật ký, token Telegram và sổ tự ghi tín hiệu của Bảng điểm. Android thường tự cập nhật biểu tượng sau một thời gian.
 - Chỉ đổi giao diện. Không đổi tín hiệu, điểm, màu đèn hay js/core.js.
 
+## Ghi chú 🧪 độ tin cậy dưới tiêu đề bảng tín hiệu (từ bản 21.22)
+- Bản 21.22 (26/12/2026): ngay dưới dòng tóm tắt của bảng Tín hiệu có dòng "🧪 Đã kiểm 5 giai đoạn: thắng ~72% mà vẫn lỗ sau phí". Bấm vào để xem bảng số của 5 giai đoạn đã kiểm trên nến Binance thật của 514 coin (3/2025–12/2026): số lệnh, tỷ lệ thắng, lãi/lỗ mỗi lệnh sau phí và vào lệnh ngẫu nhiên cùng lúc. Cách đo: có tín hiệu (trừ đèn đỏ) là vào ngay, chốt lời +1,5%, cắt lỗ −4%, giữ tối đa 7 ngày, phí 0,1%.
+- Kết quả: thắng 70–73% số lệnh nhưng lỗ sau phí ở cả 5 giai đoạn (−0,10% tới −0,24% mỗi lệnh) và kém vào lệnh ngẫu nhiên cùng lúc ở 4 trong 5 giai đoạn. Thắng nhiều mà vẫn lỗ vì một lần cắt lỗ mất bằng gần 3 lần chốt lời: cần thắng trên 74,5% mới hòa vốn.
+- Vòng kiểm thử 7 (tiêu chí đăng ký trước lúc 25/12 22:25, chạy 22:45–00:01): 9 cách đặt chốt lời/cắt lỗ trên 3 giai đoạn từ 11/2025 tới 12/2026 đều lỗ, kể cả khi chưa tính phí; 4 kiểu tín hiệu mới (đánh hồi khi giá căng quá xa EMA20, thêm funding, theo xu hướng 4 giờ có hồi về EMA20 hoặc quét đáy/đỉnh 24 giờ) đều lỗ; ứng viên đứng đầu phần chọn (bảng hiện tại với chốt lời 4%, cắt lỗ 2%) lỗ −0,21% mỗi lệnh ở phần kiểm 1/7–22/10/2025. Vì vậy cách tính tín hiệu không đổi.
+- Đèn đỏ cũng lỗ ở cả 5 giai đoạn (−0,003% tới −0,32% mỗi lệnh). LONG kém SHORT ở 4 trong 5 giai đoạn, chưa đủ điều kiện đã ghi trước (kém ở mọi giai đoạn) nên app chưa cảnh báo riêng một hướng.
+- Chú thích của dòng "Tỷ lệ thắng" và ô 🎯 trong chi tiết dùng cùng số 5 giai đoạn này, thay cho số của một giai đoạn trước đây.
+- Chỉ thêm chữ. Không đổi công thức tín hiệu, cách tính tỷ lệ thắng, đèn, bảng điểm hay js/core.js.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

@@ -95,6 +95,28 @@
     <p class="small" id="bdSum">Đang tải…</p>
     <div class="sumbtn"><button type="button" id="gdBtn" class="sm" aria-expanded="false" aria-controls="gdBox">📖 Bản tin &amp; Hướng dẫn</button><button id="dxOpen" class="sm pri" type="button">🔍 Kiểm tra mã</button></div>
   </div>
+  <!-- Bản 21.22: ghi chú độ tin cậy (vòng kiểm 7, 26/12/2026). Chỉ số của các bài kiểm, không đổi cách tính tín hiệu -->
+  <details class="relnote" id="relNote">
+    <summary>🧪 <b>Đã kiểm 5 giai đoạn:</b> thắng ~72% mà vẫn lỗ sau phí</summary>
+    <div class="relbody">
+      <p>App đã kiểm bảng tín hiệu trên nến Binance thật của 514 coin, ở 5 giai đoạn khác nhau (mỗi giai đoạn khoảng 4 tháng, từ 3/2025 tới 12/2026). Cách đo giống nhau: có tín hiệu (trừ đèn đỏ) là vào lệnh ngay, chốt lời +1,5%, cắt lỗ −4%, giữ tối đa 7 ngày, phí 0,1%.</p>
+      <div class="scroll"><table class="reltab">
+        <thead><tr><th>Giai đoạn</th><th>Số lệnh</th><th>Thắng</th><th>Lãi/lỗ mỗi lệnh sau phí</th><th>Vào ngẫu nhiên cùng lúc</th></tr></thead>
+        <tbody>
+          <tr><td>1/3–<wbr>23/6/2025</td><td>15.316</td><td>72,8%</td><td>−0,10%</td><td>−0,12%</td></tr>
+          <tr><td>1/7–<wbr>22/10/2025</td><td>19.916</td><td>70,1%</td><td>−0,24%</td><td>−0,05%</td></tr>
+          <tr><td>1/11/2025–<wbr>22/2/2026</td><td>14.223</td><td>71,8%</td><td>−0,15%</td><td>+0,01%</td></tr>
+          <tr><td>20/4–<wbr>20/8/2026</td><td>15.242</td><td>71,0%</td><td>−0,19%</td><td>+0,03%</td></tr>
+          <tr><td>20/8–<wbr>16/12/2026</td><td>15.526</td><td>72,6%</td><td>−0,10%</td><td>−0,01%</td></tr>
+        </tbody>
+      </table></div>
+      <p><b>Vì sao thắng nhiều mà vẫn lỗ?</b> Chốt lời gần (+1,5%) còn cắt lỗ xa (−4%), nên một lần cắt lỗ mất bằng gần 3 lần chốt lời. Phải thắng trên 74,5% số lệnh mới hòa vốn sau phí, mà tín hiệu chỉ đạt 70–73%.</p>
+      <p><b>Đổi chốt lời, cắt lỗ có cứu được không?</b> Chưa. 9 cách đặt khác nhau trên 3 giai đoạn từ 11/2025 tới 12/2026 đều lỗ, kể cả khi chưa tính phí. Thời điểm vào của bảng không tốt hơn vào lệnh ngẫu nhiên cùng lúc (kém hơn ở 4 trong 5 giai đoạn). 4 kiểu tín hiệu mới đã thử (đánh hồi khi giá căng quá xa đường trung bình, thêm funding, theo xu hướng 4 giờ) cũng lỗ.</p>
+      <p>Lệnh đèn đỏ (⛔ Nên tránh) cũng lỗ ở cả 5 giai đoạn, từ −0,003% tới −0,32% mỗi lệnh. LONG kém SHORT ở 4 trong 5 giai đoạn, chưa phải cả 5, nên app chưa cảnh báo riêng một hướng.</p>
+      <p><b>Nên làm gì:</b> coi tín hiệu là gợi ý để xem thêm, chưa đủ để vào lệnh. Nếu muốn thử, chỉ dùng số tiền nhỏ.</p>
+      <p class="mute">Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro.</p>
+    </div>
+  </details>
   <div class="btcbar small" id="dayBar" hidden></div>
   <div class="gdbox" id="gdBox" hidden>
   <p class="small mute" id="bdSum2"></p>

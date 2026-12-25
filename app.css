@@ -368,6 +368,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .dxout{display:grid;gap:10px}
 /* ---- Bản 21.5: thanh tóm tắt, ngăn 📖, bộ lọc gọn, nút ?, thẻ coin gọn, dòng Lưu ý mảnh ---- */
 .sumbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 0 8px}
+/* Bản 21.22: ghi chú độ tin cậy dưới tiêu đề bảng tín hiệu (số của 5 giai đoạn đã kiểm) */
+.relnote{margin:0 0 8px;padding:7px 10px;border:1px solid #ffb02055;background:#1a1408;color:#f3d28c;border-radius:10px;font-size:13.5px;line-height:1.45}
+.relnote>summary{cursor:pointer;list-style:none;min-height:24px}
+.relnote>summary::-webkit-details-marker{display:none}
+.relnote>summary::after{content:' ▾';color:var(--mute)}
+.relnote[open]>summary::after{content:' ▴'}
+.relnote .relbody{color:var(--ink);margin-top:6px}
+.relnote .relbody p{margin:6px 0}
+.relnote .scroll{overflow-x:auto}
+.relnote table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.relnote th,.relnote td{padding:4px 5px}
+.relnote th:first-child,.relnote td:first-child{text-align:left}
+@media(max-width:420px){.relnote table{font-size:12px}.relnote th,.relnote td{padding:3px 3px}}
+@media(max-width:360px){.relnote{padding:7px 6px}.relnote th,.relnote td{padding:3px 2px}}
 .sumbar #bdSum{margin:0;flex:1 1 280px;font-size:14px;line-height:1.45}
 .sumbtn{display:flex;flex-wrap:wrap;gap:6px}
 .sumbtn button{white-space:nowrap}
