@@ -159,7 +159,7 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 ## Logo mới (từ bản 21.21)
 - Bản 21.21 (25/12/2026): logo mới là chữ Q màu vàng, có một vòng quỹ đạo và ngôi sao ở giữa, trên nền xanh đen. Logo dùng chung cho đầu trang, tab trình duyệt và biểu tượng app trên màn hình chính. Đầu trang trên máy tính ghi chữ QUANTUM ORACLE màu vàng; trên điện thoại chỉ hiện biểu tượng để chừa chỗ cho các nút.
 - Có thêm biểu tượng riêng cho iPhone (apple-touch-icon.png, 180×180), biểu tượng "maskable" cho Android (icon-maskable-512.png) và favicon PNG 32×32 cho trình duyệt không đọc được SVG.
-- iPhone không tự đổi biểu tượng của app đã thêm vào Màn hình chính: muốn thấy logo mới, xóa biểu tượng cũ rồi mở trang bằng Safari và chọn Chia sẻ → Thêm vào MH chính. Android thường tự cập nhật sau một thời gian.
+- iPhone không tự đổi biểu tượng của app đã thêm vào Màn hình chính (logo trong app vẫn đổi). Muốn đổi cả biểu tượng, làm đúng thứ tự: mở app bằng biểu tượng cũ → Cài đặt → Sao lưu dữ liệu → Sao chép bản sao lưu (dán vào Ghi chú để giữ); mở trang bằng Safari → Chia sẻ → Thêm vào MH chính; mở biểu tượng mới → Cài đặt → dán bản sao lưu → Khôi phục từ ô bên dưới (nhập lại token Telegram nếu có dùng); thấy đủ dữ liệu rồi mới xóa biểu tượng cũ. Xóa biểu tượng trước có thể mất dữ liệu lưu trong app. Bản sao lưu không gồm ảnh đính kèm nhật ký, token Telegram và sổ tự ghi tín hiệu của Bảng điểm. Android thường tự cập nhật biểu tượng sau một thời gian.
 - Chỉ đổi giao diện. Không đổi tín hiệu, điểm, màu đèn hay js/core.js.
 
 ## Nguồn dữ liệu
