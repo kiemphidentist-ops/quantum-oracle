@@ -148,6 +148,14 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Lịch mở khóa token làm mới từ DefiLlama (25/12/2026 11:04). Mã có lượng lưu hành âm trong nguồn không hiện phần trăm mở dần.
 - Không đổi công thức tín hiệu, cách tính tỷ lệ thắng, đèn hay bảng điểm.
 
+## Ô 🔎 Bơm, xả và lệnh lớn trên sàn (từ bản 21.20)
+- Bản 21.20 (25/12/2026): trong chi tiết mỗi mã trên bảng Tín hiệu và trên trang coin có ô "🔎 Bơm, xả và lệnh lớn trên sàn". Ô chỉ tải khi bấm nút, rồi tự làm mới mỗi phút khi ô đang hiện trên màn hình.
+- Số liệu lấy trực tiếp từ dữ liệu công khai của Binance (hợp đồng vĩnh cửu nếu mã có, không thì Spot): khối lượng 5 phút và 1 giờ so với bình thường (trung vị khối lượng 5 phút của 24 giờ trước), phần trăm lệnh mua chủ động 15 phút, 1 giờ, 24 giờ, cỡ lệnh trung bình 1 giờ so với 24 giờ, các lệnh lớn trong 1.000 lần khớp gần nhất (từ max(20.000 $, khối lượng 24 giờ / 10.000)), lệnh chờ trong sổ lệnh ±1% quanh giá, hợp đồng mở 1 giờ và 4 giờ (chỉ Futures).
+- App gọi "giống đợt bơm" khi khối lượng 1 giờ gấp từ 3 lần bình thường, mua chủ động từ 55% và giá tăng từ 2% trong 1 giờ; "giống đợt xả" khi bán chủ động từ 55% và giá giảm từ 2%; "khối lượng tăng vọt" khi gấp từ 3 lần mà chưa nghiêng rõ.
+- Đây là lệnh khớp trên sàn Binance, không phải ví lớn trên chuỗi: dữ liệu ví lớn (ví dụ Whale Alert) cần khóa API trả phí, app không dùng.
+- Chưa kiểm chứng: app chưa đo các dấu hiệu này trên giá quá khứ, nên chúng không đổi tín hiệu, điểm hay màu đèn. Vòng kiểm thử sau sẽ đo trên dữ liệu chưa dùng; chỉ khi qua mới dùng để đổi tín hiệu.
+- Mỗi lần tải tốn khoảng 32 trọng số Binance Futures (nến 2, lần khớp 20, sổ lệnh 10; hợp đồng mở tính riêng). Binance báo 418/429 thì mọi ô dừng gọi 5 phút (dùng chung giờ dừng với bảng 📈/📉 từ 5%).
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

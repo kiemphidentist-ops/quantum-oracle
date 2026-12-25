@@ -490,3 +490,8 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .plan .dcad b{display:inline;font-size:inherit}
 .plan .dcad div{background:none;padding:0;border-radius:0}
 @media (max-width:600px){.dcat td,.dcat th{padding-left:4px;padding-right:4px}}
+
+/* Bản 21.20: ô 🔎 Bơm, xả và lệnh lớn trên sàn */
+.pdbox{border:1px solid #243244;border-radius:10px;padding:8px 10px;margin:8px 0;line-height:1.45;overflow-wrap:anywhere}
+.pdbox p{margin:4px 0}.pdbox .pdv{font-size:14px}.pdbox .pdrule,.pdbox .pdft{font-size:12px}.pdbox button{margin-top:4px}
+#pkPd .pdbox{margin:10px 0 0}

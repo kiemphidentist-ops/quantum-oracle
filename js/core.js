@@ -2698,7 +2698,88 @@ function dcaLadder(L, e, sl1, tp1, o = {}) {
     liq0, liqAll, liq0Pct: Math.abs(liq0 / e - 1), slGap: s * (sl - liqAll) / sl, mmr: r.mmr, mmrMax0, liqMin: r.liqMin, one, r };
 }
 
-const API = { dcaLadder, DCA_RULE, trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, UP_MIN, UP_GAP, UP_TF, UP_NAME, UP_GRP, upOpenT, upCloseT, upPrune, upNeed, upMark, upOpens, upList, UP_WS, UP_WS_N, UP_WS_URL, UP_WS_PAR, UP_WS_WAIT, UP_WS_LINGER, UP_WS_HS, UP_WS_STEPS, UP_WS_TF, upWsOk, upOpensWs, upWsCheck, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
+/* ---------- Bản 21.20: dấu hiệu bơm, xả và lệnh lớn trên sàn (chỉ để xem, chưa kiểm chứng) ---------- */
+// Tải khi người dùng bấm xem, từ dữ liệu công khai của Binance: nến 5 phút (khối lượng, mua chủ động, số lần khớp), 1.000 lần khớp gần nhất
+// (lệnh lớn), sổ lệnh (lệnh chờ trong ±1% quanh giá) và hợp đồng mở 5 phút (chỉ Futures). Chưa đo trên giá quá khứ xem có giúp thắng nhiều
+// hơn không, nên không đổi tín hiệu, điểm hay màu đèn. Lệnh lớn ở đây là lệnh khớp trên sàn, không phải ví lớn trên chuỗi.
+const PD = { BIG_MIN: 20000, BIG_DIV: 10000, SPIKE: 3, BUY: 0.55, SELL: 0.45, MOVE: 0.02, BOOK: 0.01, EVERY: 60e3, STOP: 5 * 60e3 };
+const pdNice = v => { if (!(v > 0)) return 0; const e = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.round(v / e) * e; };   // 2 chữ số có nghĩa
+const pdMed = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y), m = s.length >> 1; return !s.length ? NaN : s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+// raw: nến Binance nguyên dạng [mở lúc, o, h, l, c, khối lượng, đóng lúc, khối lượng USDT, số lần khớp, mua chủ động (coin), mua chủ động (USDT), _].
+// Chỉ dùng nến đã đóng. "Bình thường" = trung vị khối lượng USDT của 288 nến 5 phút (24 giờ) trước nến cuối.
+function pdKlines(raw, now = Date.now()) {
+  const k = (Array.isArray(raw) ? raw : []).map(x => ({ t: +x[0], c: +x[4], T: +x[6], q: +x[7], n: +x[8], bq: +x[10] }))
+    .filter(x => x.t > 0 && x.T < now && x.q >= 0 && x.c > 0 && Number.isFinite(x.bq) && Number.isFinite(x.n)).sort((a, b) => a.t - b.t);
+  if (k.length < 60) return null;
+  const last = k[k.length - 1], med = pdMed(k.slice(-289, -1).map(x => x.q));
+  const tail = m => k.slice(-m), sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+  const share = a => { const q = sum(a, x => x.q); return q > 0 ? sum(a, x => x.bq) / q : NaN; };
+  const size = a => { const n = sum(a, x => x.n); return n > 0 ? sum(a, x => x.q) / n : NaN; };
+  const move = m => k.length > m ? last.c / k[k.length - 1 - m].c - 1 : NaN;
+  const h1 = tail(12), d1 = tail(288), q1h = sum(h1, x => x.q);
+  return { at: last.T, bars: k.length, price: last.c, q5: last.q, qMed: med, spike5: med > 0 ? last.q / med : NaN, q1h, spike1h: med > 0 ? q1h / (12 * med) : NaN,
+    buy15: share(tail(3)), buy1h: share(h1), buy24: share(d1), size1h: size(h1), size24: size(d1), q24: sum(d1, x => x.q),
+    pc15: move(3), pc1h: move(12), pc24: move(288) };
+}
+// agg: /aggTrades nguyên dạng [{ p, q, T, m }]; m = true nghĩa là người mua đặt lệnh chờ, tức lệnh BÁN chủ động. Các lần khớp cùng mili giây,
+// cùng phía gộp thành một lệnh (một lệnh lớn quét nhiều mức giá). Lệnh lớn: từ max(20.000 $, khối lượng 24 giờ / 10.000), làm tròn 2 chữ số.
+function pdTrades(agg, q24, now = Date.now()) {
+  const a = (Array.isArray(agg) ? agg : []).map(x => ({ T: +x.T, v: +x.p * +x.q, s: x.m ? -1 : 1 })).filter(x => x.T > 0 && x.v > 0).sort((x, y) => x.T - y.T);
+  if (!a.length) return null;
+  const ord = [];
+  for (const x of a) { const o = ord[ord.length - 1]; if (o && o.T === x.T && o.s === x.s) o.v += x.v; else ord.push({ T: x.T, v: x.v, s: x.s }); }
+  const min = pdNice(Math.max(PD.BIG_MIN, (q24 > 0 ? q24 : 0) / PD.BIG_DIV)), big = ord.filter(o => o.v >= min);
+  const side = s => { const b = big.filter(o => o.s === s); return { n: b.length, v: b.reduce((t, o) => t + o.v, 0) }; };
+  return { from: a[0].T, to: a[a.length - 1].T, span: Math.max(0, now - a[0].T), trades: a.length, orders: ord.length, min, buy: side(1), sell: side(-1),
+    top: big.reduce((t, o) => !t || o.v > t.v ? o : t, null) };
+}
+// depth: { bids: [[giá, số lượng]], asks }. Cộng giá trị lệnh chờ trong ±1% quanh giá giữa; sổ lệnh tải về phủ chưa tới 1% thì dùng phần phủ được (full = false).
+function pdBook(depth) {
+  const lv = a => (Array.isArray(a) ? a : []).map(x => [+x[0], +x[1]]).filter(x => x[0] > 0 && x[1] > 0);
+  const b = lv(depth && depth.bids).sort((x, y) => y[0] - x[0]), s = lv(depth && depth.asks).sort((x, y) => x[0] - y[0]);
+  if (!b.length || !s.length || !(s[0][0] > b[0][0])) return null;
+  const mid = (b[0][0] + s[0][0]) / 2, cover = Math.min(1 - b[b.length - 1][0] / mid, s[s.length - 1][0] / mid - 1), r = Math.min(PD.BOOK, Math.max(cover, 0));
+  const bid = b.filter(x => x[0] >= mid * (1 - r)).reduce((t, x) => t + x[0] * x[1], 0), ask = s.filter(x => x[0] <= mid * (1 + r)).reduce((t, x) => t + x[0] * x[1], 0);
+  return { mid, range: r, full: cover >= PD.BOOK, bid, ask, ratio: ask > 0 ? bid / ask : NaN, spread: s[0][0] / b[0][0] - 1 };
+}
+// hist: /futures/data/openInterestHist period=5m. Thay đổi số hợp đồng đang mở (tính bằng coin nên không lẫn với giá) trong 1 giờ và 4 giờ.
+function pdOI(hist) {
+  const a = (Array.isArray(hist) ? hist : []).map(x => ({ t: +x.timestamp, oi: +x.sumOpenInterest })).filter(x => x.t > 0 && x.oi > 0).sort((x, y) => x.t - y.t);
+  if (a.length < 13) return null;
+  const L = a[a.length - 1], ch = m => a.length > m ? L.oi / a[a.length - 1 - m].oi - 1 : NaN;
+  return { at: L.t, oi1h: ch(12), oi4h: ch(48) };
+}
+// Gọi tên theo ngưỡng ghi sẵn (chưa kiểm chứng): bơm = khối lượng 1 giờ gấp từ 3 lần bình thường, mua chủ động từ 55%, giá tăng từ 2%; xả ngược lại.
+function pdVerdict(k) {
+  if (!k) return 'na';
+  if (!(k.spike1h >= PD.SPIKE)) return 'calm';
+  if (k.buy1h >= PD.BUY && k.pc1h >= PD.MOVE) return 'pump';
+  if (k.buy1h <= PD.SELL && k.pc1h <= -PD.MOVE) return 'dump';
+  return 'spike';
+}
+// Tải cho một coin: hợp đồng vĩnh cửu nếu có (nơi đặt lệnh Futures), không thì Spot. Khoảng 32 trọng số Futures mỗi lần (nến 2, khớp 20, sổ lệnh 10;
+// hợp đồng mở tính riêng). HTTP 418/429 ở bất kỳ lượt nào: ném lỗi có limit = true để app dừng gọi 5 phút. Lỗi khác chỉ bỏ trống phần đó.
+async function fetchPd(id, now = Date.now()) {
+  const c = makeCoin(id), pb = perpOf(c.id) || (c.fut ? c.sym.replace(/USDT$/, '') : null), fut = !!pb, sym = fut ? pb + 'USDT' : c.sym, S = encodeURIComponent(sym);
+  const one = async urls => {
+    let err;
+    for (const u of urls) { try { return await getJSON(u, 10000); } catch (e) { if (/HTTP (418|429)/.test(e && e.message)) throw Object.assign(e, { limit: true }); err = e; } }
+    throw err || new Error('no data');
+  };
+  const soft = p => p.catch(e => { if (e && e.limit) throw e; return null; });
+  const B = fut ? [`${FAPI}/fapi/v1`] : SPOT_HOSTS.map(h => h + '/api/v3'), at = p => B.map(b => `${b}/${p}`);
+  const [kl, ag, dp, oi] = await Promise.all([
+    soft(one(at(`klines?symbol=${S}&interval=5m&limit=300`))),
+    soft(one(at(`aggTrades?symbol=${S}&limit=1000`))),
+    soft(one(at(`depth?symbol=${S}&limit=${fut ? 500 : 100}`))),
+    fut ? soft(one([`${FAPI}/futures/data/openInterestHist?symbol=${S}&period=5m&limit=49`])) : Promise.resolve(null)
+  ]);
+  if (!kl && !ag && !dp) throw new Error('Binance không trả số liệu');
+  const k = pdKlines(kl, now);
+  return { id: c.id, fut, sym, at: now, k, tr: pdTrades(ag, k ? k.q24 : 0, now), bk: pdBook(dp), oi: oi ? pdOI(oi) : null, v: pdVerdict(k) };
+}
+
+const API = { PD, pdNice, pdMed, pdKlines, pdTrades, pdBook, pdOI, pdVerdict, fetchPd, dcaLadder, DCA_RULE, trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, UP_MIN, UP_GAP, UP_TF, UP_NAME, UP_GRP, upOpenT, upCloseT, upPrune, upNeed, upMark, upOpens, upList, UP_WS, UP_WS_N, UP_WS_URL, UP_WS_PAR, UP_WS_WAIT, UP_WS_LINGER, UP_WS_HS, UP_WS_STEPS, UP_WS_TF, upWsOk, upOpensWs, upWsCheck, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;

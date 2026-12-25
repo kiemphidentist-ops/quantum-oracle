@@ -432,6 +432,7 @@ function renderPeak() {
     const f = d.funding.at(-1) * 100, oiG = d.oi.length > 24 ? (d.oi.at(-1) / d.oi.at(-25) - 1) * 100 : NaN, ls = d.ls.at(-1);
     $('pkDer').innerHTML = `<div class="kpi"><b class="${f > 0.03 ? 'warn' : f < -0.005 ? 'up' : ''}">${f.toFixed(4)}%</b><span>Funding / 8h${d.sim ? ' (giả lập)' : ''}</span></div><div class="kpi"><b class="${oiG > 6 ? 'warn' : ''}">${fmtPct(oiG)}</b><span>Hợp đồng mở (OI) 24h</span></div><div class="kpi"><b class="${ls > 1.8 ? 'warn' : ''}">${ls.toFixed(2)}</b><span>Tỷ lệ Long/Short</span></div>`;
   }
+  if ($('pkPd')) $('pkPd').innerHTML = pdBox(selCoin);   // bản 21.20
   const sg = signalOf(selCoin);
   $('pkCap').innerHTML = (sg ? lightBox(sg) : '') + capBox(selCoin);
   $('plAcc').value = S.settings.account; $('plRisk').value = S.settings.risk;
@@ -1201,6 +1202,80 @@ function liqInner(id) {
   return parts.join('');
 }
 function liqBox(g) { return D.live && futSym(g.id) ? `<div class="lqbox small" data-lq="${esc(g.id)}">${liqInner(g.id)}</div>` : ''; }
+
+/* ---------- Bản 21.20: ô 🔎 Bơm, xả và lệnh lớn trên sàn (chỉ để xem, chưa kiểm chứng) ---------- */
+// Chỉ tải khi người dùng bấm nút; sau đó tự làm mới mỗi phút khi ô đang hiện trên màn hình. Binance báo 418/429 thì ghi giờ vào qo.upstop.v1
+// (dùng chung với bảng 📈/📉 từ 5%) và mọi ô dừng gọi 5 phút.
+const PDC = {};
+const pdStopLeft = () => { let t = 0; try { t = +localStorage.getItem('qo.upstop.v1') || 0; } catch {} return Math.max(0, t + Q.PD.STOP - Date.now()); };
+const pdX = v => isFinite(v) ? (v >= 10 ? v.toFixed(0) : v.toFixed(1)) : '—';
+const pdP = v => isFinite(v) ? Math.round(v * 100) + '%' : '—';
+const pdMv = v => isFinite(v) ? fmtPct(v * 100) : '—';
+const pdT = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const pdDur = ms => { const s = Math.max(1, Math.round(ms / 1000)); return s < 60 ? `${s} giây` : s < 3600 ? `${Math.floor(s / 60)} phút${s % 60 ? ` ${s % 60} giây` : ''}` : `${Math.floor(s / 3600)} giờ${Math.floor(s % 3600 / 60) ? ` ${Math.floor(s % 3600 / 60)} phút` : ''}`; };
+const PD_NOTE = 'Chưa kiểm chứng: app chưa đo các dấu hiệu này có giúp thắng nhiều hơn hay không, nên chúng không đổi tín hiệu, điểm hay màu đèn. Không phải lời khuyên đầu tư.';
+function pdBox(id) { return `<div class="pdbox small" data-pd="${esc(id)}">${pdInner(id)}</div>`; }
+function pdVerdictHtml(k, v) {
+  if (!k) return 'Chưa đủ nến 5 phút để tính (mã mới niêm yết hoặc Binance chưa trả nến).';
+  const tail = `khối lượng 1 giờ qua gấp ${pdX(k.spike1h)} lần bình thường`;
+  if (v === 'pump') return `🚀 <b class="up">Giống một đợt bơm</b>: ${tail}, ${pdP(k.buy1h)} là lệnh mua chủ động, giá ${pdMv(k.pc1h)} trong 1 giờ.`;
+  if (v === 'dump') return `💥 <b class="dn">Giống một đợt xả</b>: ${tail}, ${pdP(1 - k.buy1h)} là lệnh bán chủ động, giá ${pdMv(k.pc1h)} trong 1 giờ.`;
+  if (v === 'spike') return `⚡ <b class="warn">Khối lượng tăng vọt</b>: ${tail}, nhưng chưa nghiêng rõ về mua hay bán (mua chủ động ${pdP(k.buy1h)}, giá ${pdMv(k.pc1h)}).`;
+  return `Chưa thấy dấu hiệu bơm hay xả rõ trong 1 giờ qua: ${tail}, mua chủ động ${pdP(k.buy1h)}, giá ${pdMv(k.pc1h)}.`;
+}
+function pdInner(id) {
+  const c = PDC[id], left = pdStopLeft(), btn = t => `<button type="button" class="sm" data-act="pd">${t}</button>`;
+  const head = '<b>🔎 Bơm, xả và lệnh lớn trên sàn</b>';
+  if (!D.live) return `${head} <span class="mute">cần dữ liệu thật từ Binance (app đang dùng dữ liệu giả lập).</span>`;
+  const stopMsg = left > 0 ? `<p class="warn">Binance đang giới hạn số lượt gọi. App sẽ thử lại sau khoảng ${Math.max(1, Math.ceil(left / 60000))} phút.</p>` : '';
+  if (!c || (!c.r && c.st !== 'busy')) {
+    const err = c && c.err ? `<p class="dn">Chưa tải được số liệu (${esc(c.err)}).</p>` : '';
+    return `${head}<p class="mute">Khối lượng đột biến, mua/bán chủ động, cỡ lệnh, lệnh lớn vừa khớp, sổ lệnh và hợp đồng mở của ${esc(id)}, lấy trực tiếp từ Binance. Chưa kiểm chứng, chỉ để xem.</p>${err}${stopMsg}${left > 0 ? '' : btn(c && c.err ? 'Thử lại' : '🔎 Xem dấu hiệu bơm, xả và lệnh lớn')}`;
+  }
+  if (!c.r) return `${head}<p class="mute">Đang tải số liệu từ Binance…</p>`;
+  const r = c.r, k = r.k, tr = r.tr, bk = r.bk, oi = r.oi, rows = [];
+  if (k) {
+    rows.push(`<span class="k">Khối lượng</span> 5 phút gần nhất ${fmtUsd(k.q5)} (gấp ${pdX(k.spike5)} lần bình thường), 1 giờ ${fmtUsd(k.q1h)} (gấp ${pdX(k.spike1h)} lần)`);
+    rows.push(`<span class="k">Mua chủ động</span> 15 phút ${pdP(k.buy15)} · 1 giờ ${pdP(k.buy1h)} · 24 giờ ${pdP(k.buy24)} <span class="mute">(trên 50%: bên mua sốt ruột hơn bên bán)</span>`);
+    rows.push(`<span class="k">Cỡ lệnh trung bình</span> 1 giờ ${fmtUsd(k.size1h)} mỗi lần khớp, gấp ${pdX(k.size1h / k.size24)} lần mức 24 giờ (${fmtUsd(k.size24)}) <span class="mute">(cao hẳn thường là có người đặt lệnh lớn)</span>`);
+  }
+  if (tr) {
+    const mn = fmtUsd(tr.min);
+    rows.push(`<span class="k">Lệnh lớn</span> ${tr.buy.n + tr.sell.n ? `từ ${mn} trong ${pdDur(tr.span)} gần nhất (${tr.trades.toLocaleString('en-US')} lần khớp): mua ${tr.buy.n} lệnh, ${fmtUsd(tr.buy.v)}; bán ${tr.sell.n} lệnh, ${fmtUsd(tr.sell.v)}. Lớn nhất: ${tr.top.s > 0 ? 'mua' : 'bán'} ${fmtUsd(tr.top.v)} lúc ${pdT(tr.top.T)}` : `chưa có lệnh nào từ ${mn} trong ${pdDur(tr.span)} gần nhất (${tr.trades.toLocaleString('en-US')} lần khớp)`}`);
+  }
+  if (bk) {
+    const rg = `${(bk.range * 100).toFixed(bk.range >= 0.0095 ? 0 : 2)}%`, side = bk.ratio >= 1 ? `bên mua dày gấp ${pdX(bk.ratio)} lần` : bk.ratio > 0 ? `bên bán dày gấp ${pdX(1 / bk.ratio)} lần` : 'chưa so được';
+    rows.push(`<span class="k">Sổ lệnh</span> chờ mua trong ${rg} dưới giá ${fmtUsd(bk.bid)}, chờ bán trong ${rg} trên giá ${fmtUsd(bk.ask)} (${side})${bk.full ? '' : ` <span class="mute">(phần sổ lệnh tải được chỉ phủ ${rg} quanh giá)</span>`}. <span class="mute">Lệnh chờ có thể bị rút bất cứ lúc nào.</span>`);
+  }
+  if (oi) rows.push(`<span class="k">Hợp đồng mở</span> ${pdMv(oi.oi1h)} trong 1 giờ, ${pdMv(oi.oi4h)} trong 4 giờ <span class="mute">(tăng: có thêm vị thế mới mở; giảm: vị thế đang đóng hoặc bị thanh lý)</span>`);
+  const busy = c.st === 'busy' ? ' · đang làm mới…' : '', lastErr = c.err ? ` · lần làm mới gần nhất chưa được (${esc(c.err)})` : '';
+  return `${head}<p class="pdv">${pdVerdictHtml(k, r.v)}</p>${rows.map(x => `<p>${x}</p>`).join('')}${stopMsg}
+    <p class="mute pdrule">Cách app gọi tên: “bơm” khi khối lượng 1 giờ gấp từ ${Q.PD.SPIKE} lần bình thường, mua chủ động từ ${Math.round(Q.PD.BUY * 100)}% và giá tăng từ ${Math.round(Q.PD.MOVE * 100)}%; “xả” khi bán chủ động từ ${Math.round((1 - Q.PD.SELL) * 100)}% và giá giảm từ ${Math.round(Q.PD.MOVE * 100)}%. Bình thường = trung vị khối lượng 5 phút của 24 giờ trước.</p>
+    <p class="mute pdft">Nguồn: Binance ${r.fut ? 'Futures' : 'Spot'} (${esc(r.sym)}), lúc ${pdT(r.at)}${busy}${lastErr}; tự làm mới mỗi phút khi ô này đang mở. Đây là lệnh khớp trên sàn, không phải ví lớn trên chuỗi (xem ví cần dịch vụ trả phí). ${PD_NOTE}</p>${left > 0 ? '' : btn('↻ Làm mới')}`;
+}
+function pdPaint(id) { for (const el of document.querySelectorAll(`[data-pd="${CSS.escape(id)}"]`)) el.innerHTML = pdInner(id); }
+async function loadPd(id, manual) {
+  const c = PDC[id] || (PDC[id] = { st: 'idle' });
+  if (!D.live || c.st === 'busy') return pdPaint(id);
+  if (pdStopLeft() > 0) return pdPaint(id);
+  if (manual && c.tryAt && Date.now() - c.tryAt < 10e3) return;   // bấm liên tục thì bỏ qua
+  c.st = 'busy'; c.tryAt = Date.now(); pdPaint(id);
+  try { const r = await Q.fetchPd(id); c.r = r; c.at = r.at; c.err = null; }
+  catch (e) {
+    if (e && e.limit) try { localStorage.setItem('qo.upstop.v1', String(Date.now())); } catch {}
+    c.err = e && e.limit ? 'Binance báo giới hạn số lượt gọi' : String((e && e.message) || e).slice(0, 60);
+    if (!c.r) c.at = 0;
+  }
+  c.st = c.r ? 'ok' : 'idle'; pdPaint(id);
+}
+// tự làm mới mỗi phút: chỉ ô đã tải, đang hiện trên màn hình, khi app đang mở ở phía trước
+setInterval(() => {
+  if (document.hidden || !D.live || pdStopLeft() > 0) return;
+  for (const id in PDC) {
+    const c = PDC[id]; if (c.st !== 'ok' || !c.tryAt || Date.now() - c.tryAt < Q.PD.EVERY - 2000) continue;
+    if ([...document.querySelectorAll(`[data-pd="${CSS.escape(id)}"]`)].some(el => el.getClientRects().length)) loadPd(id);
+  }
+}, 5000);
 // Cột ngang bên trái biểu đồ: lượng thanh lý ước tính ở từng mức giá (Short phía trên giá, Long phía dưới)
 function drawLiq(g, m, y, lo, hi, x1) {
   if (!m || !(m.max > 0)) return;
@@ -1687,6 +1762,7 @@ function detail(g) {
     ${b ? `<p class="small" style="margin:0">${betaWords(g.id, b)}.</p>` : ''}
     ${flowLines(g)}
     ${liqBox(g)}
+    ${pdBox(g.id)}
     <div class="row"><button class="sm pri" data-act="chart">Xem biểu đồ và bằng chứng</button><button class="sm" data-act="watch">${S.watch.includes(g.id) ? 'Bỏ theo dõi' : '+ Theo dõi'}</button><button class="sm" data-act="paper">🧪 Giao dịch thử</button><button class="sm" data-act="calc">🧮 Tính khối lượng</button><button class="sm" data-act="journal">Ghi vào nhật ký</button></div>
   </div>`;
 }
@@ -1851,7 +1927,8 @@ const ROADMAP = [
   ['Tiếp theo', 'Theo quy tắc 25/12: bảng các mã trong 28 coin lớn đang có nến 4h tăng hoặc giảm quá 2%, kèm từng bộ lọc đạt hay không và khung 20 phút đầu mỗi nến 4h (chỉ hiển thị, chưa kiểm chứng)'],
   ['Đã có', 'Theo quy tắc 25/12: đã đo quy tắc trên giá quá khứ của 28 coin (25/3–25/12/2026) với tiêu chí ghi trước; kết quả ghi trong ô 🪜: chốt lời 89,0%, vào ngẫu nhiên cùng giờ 89,2%, trung bình −0,10 $ mỗi lệnh sau phí, chưa hơn vào ngẫu nhiên'],
   ['Đã có', 'Mã đèn đỏ không còn ghi “mạnh”: nhãn to là ⛔ Nên tránh; dòng “Tỷ lệ thắng” không tô xanh vì số đo thật trên 514 coin chưa cho thấy lãi sau phí; chi tiết ghi rõ “mạnh” là điểm cao, chưa phải thắng nhiều hơn'],
-  ['Tiếp theo', 'Theo dõi bơm, xả và lệnh lớn theo thời gian thực trên từng mã (khối lượng đột biến, mua bán chủ động, lệnh lớn, hợp đồng mở, funding, sổ lệnh). Chỉ hiển thị để tham khảo cho tới khi qua kiểm thử ngoài mẫu'],
+  ['Đã có', 'Ô 🔎 Bơm, xả và lệnh lớn trên sàn trong chi tiết mỗi mã và trang coin: khối lượng 5 phút và 1 giờ so với bình thường, mua/bán chủ động, cỡ lệnh trung bình, lệnh lớn vừa khớp, lệnh chờ trong sổ lệnh ±1%, hợp đồng mở 1 giờ và 4 giờ; bấm để tải, tự làm mới mỗi phút. Chỉ để xem, chưa đổi tín hiệu'],
+  ['Tiếp theo', 'Theo dõi bơm, xả và lệnh lớn: kiểm thử trên dữ liệu chưa dùng xem khối lượng đột biến, mua/bán chủ động và cỡ lệnh có giúp tín hiệu thắng hơn sau phí không. Chỉ khi qua kiểm thử mới dùng để đổi tín hiệu LONG/SHORT'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
@@ -2821,6 +2898,7 @@ $('board').addEventListener('click', async e => {
   const btn = e.target.closest('[data-act]');
   if (btn) {
     const id = btn.closest('.bd').dataset.id, g = signalOf(id); if (!g) return;
+    if (btn.dataset.act === 'pd') return loadPd(id, true);   // bản 21.20
     if (btn.dataset.act === 'chart') return openDetail(id, g.side);
     if (btn.dataset.act === 'dx') return openDx(id);
     if (btn.dataset.act === 'paper') return openPaper({ id, side: g.side });
@@ -2836,6 +2914,7 @@ $('board').addEventListener('click', async e => {
   const row = e.target.closest('.br:not(.is-none)');
   if (row) { expId = expId === row.dataset.id ? null : row.dataset.id; renderIdeas(); }
 });
+if ($('pkPd')) $('pkPd').addEventListener('click', e => { if (e.target.closest('[data-act="pd"]')) loadPd(selCoin, true); });   // bản 21.20
 $('board').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.br,[data-go]')) e.target.click(); });
 $('refresh').onclick = () => load();
 const ro = new ResizeObserver(() => { if (view === 'market') renderChart(); if (view === 'peak') renderPlan(); });
