@@ -1525,8 +1525,8 @@ function winP(g) {
 }
 const wp = g => g.w === undefined ? (g.w = winP(g)) : g.w;
 // Bản 21.19: số đo thật của các tín hiệu trên bảng (bài kiểm 514 coin, chạy lại trên Mac 25/12): con số tỷ lệ thắng chưa phải lợi thế đã kiểm chứng
-// Bản 21.22: số của cả 5 giai đoạn đã kiểm (vòng kiểm 7, 26/12/2026; cùng số với ghi chú 🧪 dưới tiêu đề bảng)
-const MEAS514 = 'bài kiểm 514 coin trên nến Binance thật ở 5 giai đoạn (3/2025–12/2026): tín hiệu LONG/SHORT trừ đèn đỏ thắng 70–73% số lệnh nhưng lỗ sau phí ở cả 5 giai đoạn (−0,10% tới −0,24% mỗi lệnh khi chốt lời +1,5%, cắt lỗ −4%) và không tốt hơn vào lệnh ngẫu nhiên cùng lúc';
+// Bản 21.22: số của cả 5 giai đoạn đã kiểm (vòng kiểm 7, 26/12/2026; cùng số với ghi chú 🧪 dưới tiêu đề bảng); 21.23: 413–514 coin tùy giai đoạn
+const MEAS514 = 'bài kiểm trên nến Binance thật ở 5 giai đoạn (3/2025–12/2026, 413–514 coin tùy giai đoạn): tín hiệu LONG/SHORT trừ đèn đỏ thắng 70–73% số lệnh nhưng lỗ sau phí ở cả 5 giai đoạn (−0,10% tới −0,24% mỗi lệnh khi chốt lời +1,5%, cắt lỗ −4%) và không tốt hơn vào lệnh ngẫu nhiên cùng lúc';
 const LV3NOTE = 'bài kiểm 514 coin trên nến Binance thật (20/8–16/12/2026) chưa thấy tín hiệu mức mạnh thắng nhiều hơn mức thường; riêng SHORT mạnh đã có nến xác nhận còn lỗ sau phí (trung bình −0,43% mỗi lệnh)';
 // Nhãn trên bảng Tín hiệu (bản 18): tỷ lệ thắng nếu vào lệnh theo hướng tín hiệu, cạnh mức cần vượt để hòa vốn sau phí.
 // Bản 21.19: không tô xanh khi ước tính cao hơn mức cần (số đo thật chưa cho thấy lãi sau phí); vẫn tô đỏ khi thấp hơn
@@ -1930,7 +1930,7 @@ const ROADMAP = [
   ['Đã có', 'Mã đèn đỏ không còn ghi “mạnh”: nhãn to là ⛔ Nên tránh; dòng “Tỷ lệ thắng” không tô xanh vì số đo thật trên 514 coin chưa cho thấy lãi sau phí; chi tiết ghi rõ “mạnh” là điểm cao, chưa phải thắng nhiều hơn'],
   ['Đã có', 'Ô 🔎 Bơm, xả và lệnh lớn trên sàn trong chi tiết mỗi mã và trang coin: khối lượng 5 phút và 1 giờ so với bình thường, mua/bán chủ động, cỡ lệnh trung bình, lệnh lớn vừa khớp, lệnh chờ trong sổ lệnh ±1%, hợp đồng mở 1 giờ và 4 giờ; bấm để tải, tự làm mới mỗi phút. Chỉ để xem, chưa đổi tín hiệu'],
   ['Đã có', 'Logo mới: chữ Q vàng với quỹ đạo và ngôi sao trên nền xanh đen, dùng chung cho đầu trang, biểu tượng trên màn hình chính và tab trình duyệt'],
-  ['Đã có', '🧪 Ghi chú độ tin cậy ngay dưới tiêu đề bảng tín hiệu: số đã kiểm trên 5 giai đoạn (514 coin, 3/2025–12/2026) cho thấy tín hiệu thắng 70–73% nhưng vẫn lỗ sau phí, giải thích vì sao, kèm số của đèn đỏ'],
+  ['Đã có', '🧪 Ghi chú độ tin cậy ngay dưới tiêu đề bảng tín hiệu: số đã kiểm trên 5 giai đoạn (3/2025–12/2026, 413–514 coin tùy giai đoạn) cho thấy tín hiệu thắng 70–73% nhưng vẫn lỗ sau phí, giải thích vì sao, kèm số của đèn đỏ'],
   ['Tiếp theo', 'Theo dõi bơm, xả và lệnh lớn: kiểm thử trên dữ liệu chưa dùng xem khối lượng đột biến, mua/bán chủ động và cỡ lệnh có giúp tín hiệu thắng hơn sau phí không. Chỉ khi qua kiểm thử mới dùng để đổi tín hiệu LONG/SHORT'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }

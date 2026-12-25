@@ -163,12 +163,13 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Chỉ đổi giao diện. Không đổi tín hiệu, điểm, màu đèn hay js/core.js.
 
 ## Ghi chú 🧪 độ tin cậy dưới tiêu đề bảng tín hiệu (từ bản 21.22)
-- Bản 21.22 (26/12/2026): ngay dưới dòng tóm tắt của bảng Tín hiệu có dòng "🧪 Đã kiểm 5 giai đoạn: thắng ~72% mà vẫn lỗ sau phí". Bấm vào để xem bảng số của 5 giai đoạn đã kiểm trên nến Binance thật của 514 coin (3/2025–12/2026): số lệnh, tỷ lệ thắng, lãi/lỗ mỗi lệnh sau phí và vào lệnh ngẫu nhiên cùng lúc. Cách đo: có tín hiệu (trừ đèn đỏ) là vào ngay, chốt lời +1,5%, cắt lỗ −4%, giữ tối đa 7 ngày, phí 0,1%.
+- Bản 21.22 (26/12/2026): ngay dưới dòng tóm tắt của bảng Tín hiệu có dòng "🧪 Đã kiểm 5 giai đoạn: thắng ~72% mà vẫn lỗ sau phí". Bấm vào để xem bảng số của 5 giai đoạn đã kiểm trên nến Binance thật (3/2025–12/2026; mỗi giai đoạn gồm 413 tới 514 coin, vì coin niêm yết sau chưa có ở giai đoạn sớm): số lệnh, tỷ lệ thắng, lãi/lỗ mỗi lệnh sau phí và vào lệnh ngẫu nhiên cùng lúc. Cách đo: có tín hiệu (trừ đèn đỏ) là vào ngay, chốt lời +1,5%, cắt lỗ −4%, giữ tối đa 7 ngày, phí 0,1%.
 - Kết quả: thắng 70–73% số lệnh nhưng lỗ sau phí ở cả 5 giai đoạn (−0,10% tới −0,24% mỗi lệnh) và kém vào lệnh ngẫu nhiên cùng lúc ở 4 trong 5 giai đoạn. Thắng nhiều mà vẫn lỗ vì một lần cắt lỗ mất bằng gần 3 lần chốt lời: cần thắng trên 74,5% mới hòa vốn.
 - Vòng kiểm thử 7 (tiêu chí đăng ký trước lúc 25/12 22:25, chạy 22:45–00:01): 9 cách đặt chốt lời/cắt lỗ trên 3 giai đoạn từ 11/2025 tới 12/2026 đều lỗ, kể cả khi chưa tính phí; 4 kiểu tín hiệu mới (đánh hồi khi giá căng quá xa EMA20, thêm funding, theo xu hướng 4 giờ có hồi về EMA20 hoặc quét đáy/đỉnh 24 giờ) đều lỗ; ứng viên đứng đầu phần chọn (bảng hiện tại với chốt lời 4%, cắt lỗ 2%) lỗ −0,21% mỗi lệnh ở phần kiểm 1/7–22/10/2025. Vì vậy cách tính tín hiệu không đổi.
 - Đèn đỏ cũng lỗ ở cả 5 giai đoạn (−0,003% tới −0,32% mỗi lệnh). LONG kém SHORT ở 4 trong 5 giai đoạn, chưa đủ điều kiện đã ghi trước (kém ở mọi giai đoạn) nên app chưa cảnh báo riêng một hướng.
 - Chú thích của dòng "Tỷ lệ thắng" và ô 🎯 trong chi tiết dùng cùng số 5 giai đoạn này, thay cho số của một giai đoạn trước đây.
 - Chỉ thêm chữ. Không đổi công thức tín hiệu, cách tính tỷ lệ thắng, đèn, bảng điểm hay js/core.js.
+- Bản 21.23 (26/12/2026): sửa chữ số coin của ghi chú này. Trước đây ghi "514 coin" cho cả 5 giai đoạn; đúng là 514, 505 và 473 coin ở ba giai đoạn gần nhất và 413 coin ở hai giai đoạn năm 2025 (coin niêm yết sau chưa có nến ở giai đoạn sớm). Số lệnh, tỷ lệ thắng và lãi/lỗ trong bảng không đổi; chỉ sửa chữ, không đổi tín hiệu hay js/core.js.
 
 ## Nguồn dữ liệu
 
