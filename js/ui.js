@@ -531,7 +531,7 @@ function capBox(id) {
     rows.push(`<div class="${n.days <= 7 && (n.pct ?? 0) >= 1 ? 'warn' : ''}"><span class="k">Mở khóa tiếp theo</span> <b>${fmtDay(n.at, 1)}</b> (${n.days < 1 ? 'trong vòng 24 giờ' : 'còn ' + Math.ceil(n.days) + ' ngày'}): ${fmtBig(n.amount)} ${unit}${n.usd ? ` ≈ ${fmtCap(n.usd)}` : ''}${n.pct != null ? `, bằng ${n.pct.toFixed(n.pct < 0.1 ? 2 : 1)}% lượng đang lưu hành` : ''}${cats.length ? `. Nhận: ${esc(cats.join(', '))}` : ''}.</div>`);
   } else if (u) rows.push(`<div><span class="k">Mở khóa tiếp theo</span> ${u.locked > 0 ? 'chưa có đợt mở khóa lớn nào được báo trước' : 'không còn token bị khóa'}.</div>`);
   else rows.push('<div><span class="k">Mở khóa tiếp theo</span> <span class="mute">chưa có dữ liệu cho mã này</span></div>');
-  if (u && u.perDay > 0 && u.circ) rows.push(`<div><span class="k">Mở dần mỗi ngày</span> khoảng ${fmtBig(u.perDay)} ${unit} (${(u.perDay / u.circ * 100).toFixed(3)}% lượng lưu hành)</div>`);
+  if (u && u.perDay > 0 && u.circ > 0) rows.push(`<div><span class="k">Mở dần mỗi ngày</span> khoảng ${fmtBig(u.perDay)} ${unit} (${(u.perDay / u.circ * 100).toFixed(3)}% lượng lưu hành)</div>`);
   const ut = Q.unlockData().t;
   rows.push(`<p class="small mute" style="margin:2px 0 0">Nguồn: vốn hóa và nguồn cung từ CoinGecko (làm mới mỗi 12 giờ, vốn hóa tính theo giá Binance lúc này); lịch mở khóa từ DefiLlama${ut ? ' ngày ' + fmtDay(ut, 1) : ''}. Đợt mở khóa lớn (từ 1% lượng lưu hành) thường tạo áp lực bán quanh ngày đó.</p>`);
   return `<div class="capbox">${rows.join('')}</div>`;
@@ -571,8 +571,10 @@ const hlRowName = k => k === 'h24' ? 'Hôm nay (24 giờ tới)' : HL_NAME[k] ? 
 const pctS = x => { const a = Math.abs(x); return a < 1 ? a.toFixed(2) : a < 10 ? a.toFixed(1) : a.toFixed(0); };
 // Nhãn hành động lớn trên thẻ gọn. ACT_WORD 'sig': "Tín hiệu LONG/SHORT"; 'nen': "NÊN LONG/NÊN SHORT" kèm dòng nhỏ
 const ACT_WORD = 'sig';
-function actLabel(g) {
+function actLabel(g, lt) {
   if (g.level >= 2) {
+    // Bản 21.19: đèn đỏ thì nhãn to là "Nên tránh" (trước đây "Tín hiệu SHORT mạnh" nằm ngay trên dòng "Nên tránh: thanh khoản thấp")
+    if (lt && lt.c === 'r') return { k: 'avoid', ic: '⛔', t: 'Nên tránh', sub: `đang có tín hiệu ${g.L ? 'LONG' : 'SHORT'}, nhưng đèn đỏ` };
     const d = g.L ? 'LONG' : 'SHORT', m = g.level === 3 ? ' mạnh' : '';
     return { k: g.L ? 'long' : 'short', ic: g.L ? '▲' : '▼', t: ACT_WORD === 'nen' ? `NÊN ${d}${m ? ' (mạnh)' : ''}` : `Tín hiệu ${d}${m}`, sub: ACT_WORD === 'nen' ? 'theo tín hiệu kỹ thuật, không phải lời khuyên' : '' };
   }
@@ -648,10 +650,12 @@ function signalOf(id) {
 const gateWhy = g => g.gate === 'stretch' ? `Điểm Short ${g.sc}/100 nhưng giá đã thấp hơn đường trung bình 20 nến (EMA20) khung 4 giờ từ ${Q.EXT_SHORT} lần mức dao động trung bình của một nến (ATR) trở lên, tức là đã rơi quá xa và dễ hồi lên. Đo 4 tháng trên 513 coin Binance: Short vào lúc như vậy chỉ thắng khoảng 62% với chốt lời 1.5% và cắt lỗ 4%, lỗ trung bình 0.7% mỗi lệnh sau phí, nên app ghi CHỜ.`
   : `Điểm ${g.L ? 'Long' : 'Short'} ${g.sc}/100 nhưng ${g.gate === 'against' ? `giá đang ở xu hướng ${g.L ? 'giảm' : 'tăng'}` : 'xu hướng chưa rõ'} trên khung 4 giờ (so với đường trung bình 50 và 200 nến). Đo 9 tháng trên 60 coin Binance: lệnh như vậy thua nhiều hơn thắng sau phí, nên app ghi CHỜ.`;
 const gateTag = g => `<small class="lean gate" title="${esc(gateWhy(g))}">${g.L ? 'Long' : 'Short'} ${g.gate === 'against' ? 'ngược xu hướng' : g.gate === 'stretch' ? 'khi giá đã rơi xa' : 'chưa rõ xu hướng'}</small>`;
-function sigLabel(g) {
+// Bản 21.19: đèn đỏ (nên tránh) thì không ghi "mạnh". lt = đèn đã tính sẵn; không truyền thì tự tính khi g là tín hiệu đầy đủ
+function sigLabel(g, lt) {
   if (!g.level) return 'CHỜ';
   if (g.level === 1) return 'Nghiêng ' + (g.L ? 'Long' : 'Short');
-  return (g.L ? 'LONG' : 'SHORT') + (g.level === 3 ? ' mạnh' : '');
+  const red = g.level === 3 && (lt || (g.id && g.plan && g.st ? lightOf(g) : null))?.c === 'r';
+  return (g.L ? 'LONG' : 'SHORT') + (g.level === 3 && !red ? ' mạnh' : '');
 }
 function topEvidence(a, L, n = 3) {
   const w = weights(), rows = [];
@@ -1365,7 +1369,7 @@ function digestData(all) {
   const okPick = g => g.level >= 2 && !g.plan.wide && !flagBad(g.id) && (g.st[0] === 'in' || g.st[0] === 'wait') && !isIdx(g.id) && (!D.live || (D.tick[g.id]?.qv || 0) >= 1e7) && lightOf(g).c !== 'r';
   const rank = g => (lightOf(g).c === 'g' ? 1 : 0) + (wp(g)?.model ? wp(g).ev : 0) * 3 + g.level * 0.2 + g.sc / 200 + (isBig(g.id) ? 0.2 : 0);
   const top = L => all.filter(g => g.L === L && okPick(g)).sort((x, y) => rank(y) - rank(x)).slice(0, 3);
-  const pick = g => { const p = g.plan, w = wp(g); return `${LT_ICON[lightOf(g).c]} ${sigLabel(g)} ${g.id} (${g.sc}/100, ${g.st[1].toLowerCase()}): vào ${fmtZ(p.eLo, p.eHi)}, cắt lỗ ${fmtP(p.sl)}, chốt lời ${fmtP(p.targets[0])}${w ? w.model ? `, tỷ lệ thắng ~${Math.round(w.p * 100)}% (cần trên ${Math.round(w.be * 100)}% mới có lãi)` : `, tỷ lệ chung ~${Math.round(w.p * 100)}% (chưa tính riêng mã này)` : ''}.`; };
+  const pick = g => { const p = g.plan, w = wp(g), lt = lightOf(g); return `${LT_ICON[lt.c]} ${sigLabel(g, lt)} ${g.id} (${g.sc}/100, ${g.st[1].toLowerCase()}): vào ${fmtZ(p.eLo, p.eHi)}, cắt lỗ ${fmtP(p.sl)}, chốt lời ${fmtP(p.targets[0])}${w ? w.model ? `, tỷ lệ thắng ~${Math.round(w.p * 100)}% (cần trên ${Math.round(w.be * 100)}% mới có lãi)` : `, tỷ lệ chung ~${Math.round(w.p * 100)}% (chưa tính riêng mã này)` : ''}.`; };
   const TL = top(true), TS = top(false);
   const ul = D.allIds.map(id => [id, unlockInfo(id)?.nx]).filter(([, n]) => n && n.days >= 0 && n.days <= 3 && (n.pct ?? 0) >= 0.5).sort((x, y) => y[1].pct - x[1].pct).slice(0, 5);
   const pl = pLive(), jo = jOpen(), pnl = pl.reduce((s, p) => s + (p.st === 'open' ? Q.paperOpenPnl(p, price(p.id)) : 0), 0);
@@ -1445,14 +1449,18 @@ function winP(g) {
   return { p, model, src: model || 'all', x, ef, rf, ...Q.evR(p, ef, g.plan.sl, tp, fee) };
 }
 const wp = g => g.w === undefined ? (g.w = winP(g)) : g.w;
-// Nhãn trên bảng Tín hiệu (bản 18): tỷ lệ thắng nếu vào lệnh theo hướng tín hiệu, cạnh mức cần vượt để hòa vốn sau phí
+// Bản 21.19: số đo thật của các tín hiệu trên bảng (bài kiểm 514 coin, chạy lại trên Mac 25/12): con số tỷ lệ thắng chưa phải lợi thế đã kiểm chứng
+const MEAS514 = 'bài kiểm 514 coin trên nến Binance thật (20/8–16/12/2026): tín hiệu LONG/SHORT chạm chốt lời 1 trước cắt lỗ 73,8% số lần, vào lệnh ngẫu nhiên cùng lúc 75,3%, lãi ròng sau phí gần 0';
+const LV3NOTE = 'bài kiểm 514 coin trên nến Binance thật (20/8–16/12/2026) chưa thấy tín hiệu mức mạnh thắng nhiều hơn mức thường; riêng SHORT mạnh đã có nến xác nhận còn lỗ sau phí (trung bình −0,43% mỗi lệnh)';
+// Nhãn trên bảng Tín hiệu (bản 18): tỷ lệ thắng nếu vào lệnh theo hướng tín hiệu, cạnh mức cần vượt để hòa vốn sau phí.
+// Bản 21.19: không tô xanh khi ước tính cao hơn mức cần (số đo thật chưa cho thấy lãi sau phí); vẫn tô đỏ khi thấp hơn
 function pwTag(g) {
   const w = g.w, P = Math.round(w.p * 100), BE = Math.round(w.be * 100), side = g.L ? 'LONG' : 'SHORT';
   const at = w.ef > 0 && w.rf > 0 ? `vào ở ${fmtP(w.ef)} (${g.st && g.st[0] === 'in' ? 'giá hiện tại' : 'mép vùng vào'}) thì R:R ${w.rf.toFixed(1)}` : '';
   if (!w.model) return `<small class="pw" title="Tỷ lệ chung: khả năng chạm chốt lời 1 trước cắt lỗ của mọi lệnh ${side} có tín hiệu trong quá khứ, chưa tính riêng R:R của mã này nên không dùng để bật đèn xanh. Với kế hoạch của mã này${at ? ', ' + at : ''}, cần thắng trên ${BE}% số lần mới có lãi sau phí."><span class="pwp">Tỷ lệ chung ~${P}%</span> <span class="pwbe">(chưa tính riêng mã này; cần trên ${BE}% mới có lãi)</span></small>`;
   const how = w.model === 'rr' ? `ước tính thận trọng theo R:R tại giá vào dự kiến, chỉ cộng phần lợi thế chắc chắn của các lệnh ${side} có tín hiệu trước đây` : 'mô hình học từ các lệnh quá khứ';
-  const tt = `Tỷ lệ thắng nếu vào lệnh ${side} theo tín hiệu: khả năng giá chạm chốt lời 1 trước khi chạm cắt lỗ, nếu giữ lệnh tới khi chạm một trong hai mức (${how}). ${at ? `Tính tại giá vào dự kiến: ${at}, cần` : 'Cần'} thắng trên ${BE}% số lần mới có lãi sau phí.`;
-  return `<small class="pw ${w.ev > 0.05 ? 'up' : w.ev < -0.05 ? 'dn' : ''}" title="${tt}"><span class="pwp">Tỷ lệ thắng ~${P}%</span> <span class="pwbe">(cần trên ${BE}% mới có lãi)</span></small>`;
+  const tt = `Tỷ lệ thắng nếu vào lệnh ${side} theo tín hiệu: khả năng giá chạm chốt lời 1 trước khi chạm cắt lỗ, nếu giữ lệnh tới khi chạm một trong hai mức (${how}). ${at ? `Tính tại giá vào dự kiến: ${at}, cần` : 'Cần'} thắng trên ${BE}% số lần mới có lãi sau phí. Chưa phải lợi thế đã kiểm chứng: ${MEAS514}.`;
+  return `<small class="pw ${w.ev < -0.05 ? 'dn' : ''}" title="${tt}"><span class="pwp">Tỷ lệ thắng ~${P}%</span> <span class="pwbe">(cần trên ${BE}% mới có lãi)</span></small>`;
 }
 // Vì sao bảng mới có tỷ lệ chung cho hướng L (bản 21)
 function allWhy(L) {
@@ -1486,7 +1494,7 @@ function winBox(g) {
     : `Ước tính từ ${nVi(lr.n)} lệnh quá khứ của ${S.score.ids.length} coin bằng ${w.model === 'ml' ? 'mô hình học máy (cây quyết định)' : 'hồi quy logistic'}; mô hình đã được kiểm tra trên giai đoạn mới mà nó chưa thấy.`;
   return `<div class="pwbox"><b>🎯 Tỷ lệ thắng nếu vào lệnh ${side} theo tín hiệu: khoảng ${P}%</b> ${def}. ${at}; với phí Binance cần trên ${BE}% mới có lãi, nên lệnh này <b class="${v[0]}">${v[1]} (${fmtR(w.ev)} mỗi lệnh)</b>.
     <span class="pwex" style="display:block;margin-top:4px">${ex100(w.p, w.win, w.loss, risk$(), v[0])}</span>
-    <span class="mute">${how} Vẫn là xác suất, không phải chắc chắn.</span></div>`;
+    <span class="mute">${how} Đo thật: ${MEAS514}, nên con số này chưa phải lợi thế đã kiểm chứng. Vẫn là xác suất, không phải chắc chắn.</span></div>`;
 }
 /* ---------- Bản 21.18: 🪜 kế hoạch nhồi lệnh 3 bậc theo quy tắc 25/12/2026 cho tín hiệu LONG/SHORT (tham khảo) ---------- */
 // Lệnh gốc ở cùng giá vào với ô 🎯 (giá hiện tại nếu đang trong vùng vào, nếu không thì mép vùng vào). Chỉ cho mã có hợp đồng vĩnh cửu USDT trên Futures
@@ -1520,7 +1528,8 @@ function dcaHtml(d, coin, where) {
     ${liqWarn}${cmp}
     <p class="small">Nếu giá đi ngẫu nhiên: khoảng ${pct(d.st[1].reach)} số lệnh phải nhồi ít nhất 1 bậc, ${pct(last.reach)} phải nhồi đủ 3 bậc, và ${pc1(d.pSl)} chạm cắt lỗ. Một lần cắt lỗ mất bằng khoảng ${isFinite(d.ratio) ? d.ratio.toFixed(0) : '—'} lần chốt lời của lệnh gốc.</p>
     <p class="warnbox small">⚠ Nhồi giá không làm tín hiệu đúng hướng hơn. Tỷ lệ chạm chốt lời cao vì chốt lời gần và có thêm chỗ nhồi, nhưng một lần cắt lỗ mất bằng nhiều lần chốt lời, nên mức cần thắng để có lãi cũng cao theo. Nếu giá đi ngẫu nhiên, nhồi hay không thì trung bình mỗi lệnh vẫn lỗ khoảng bằng phí.</p>
-    <p class="small mute">${ref} App chưa đo quy tắc này trên các lệnh quá khứ, nên các số ở đây tính theo giá đi ngẫu nhiên. Đây là xác suất kỹ thuật, không phải lời khuyên đầu tư.</p>
+    <p class="small dcahist"><b>Đo trên giá quá khứ</b> (28 coin của quy tắc, 25/3–25/12/2026, tối đa 6 coin cùng lúc, đã tính phí và funding): chốt lời 89,0% số lệnh khớp, vào ngẫu nhiên cùng giờ 89,2%; trung bình −0,10 $ mỗi lệnh, chưa hơn vào ngẫu nhiên; có lúc sụt 3.828 $ so với đỉnh. Bản kéo cắt lỗ vào trong giá thanh lý cho kết quả y hệt; giới hạn 3 hoặc 2 coin cùng lúc cũng chưa hơn vào ngẫu nhiên. Kiểm lại khoảng 22/1/2027.</p>
+    <p class="small mute">${ref} Các số trong bảng trên tính theo giá đi ngẫu nhiên. Đây là xác suất kỹ thuật, không phải lời khuyên đầu tư.</p>
   </details>`;
 }
 /* ---------- 🩺 Chẩn đoán khả năng thắng cho cả Long và Short (bản 17) ---------- */
@@ -1667,6 +1676,7 @@ function detail(g) {
     ${lightBox(g)}
     ${dxBtn(g)}
     <p class="small dkpi"><span><span class="k">Điểm tín hiệu</span> <b>${g.sc}/100</b> <span class="mute">(không phải % thắng)</span></span><span><span class="k">Lãi/Lỗ</span> <b>${g.plan.rr[0].toFixed(1)}x</b>${tipB('rr')}</span><span><span class="k">Vốn hóa</span> ${capCell(g.id)}</span><span><span class="k">24h tới</span> ${pB(g.f.median)} <b class="${cls(fc)}">${fmtPct(fc)}</b></span></p>
+    ${g.level === 3 && lightOf(g).c !== 'r' ? `<p class="small mute lv3n">Chữ “mạnh” nghĩa là điểm cao hơn, chưa phải thắng nhiều hơn: ${LV3NOTE}.</p>` : ''}
     ${flagBox(g.id)}${macBox()}${ckDetail(g)}
     ${winBox(g)}${dcaHtml(dcaOf(g), g.id, 'board')}
     <p style="margin:0">${explain(g)}</p>
@@ -1682,12 +1692,12 @@ function detail(g) {
 }
 function boardRow(g) {
   const pl = g.plan, f = g.f, fc = (f.median / g.price - 1) * 100, c24 = ch24(g.id), qv = D.tick[g.id]?.qv, x = ext(g.id, S.bdH);
-  const kind = g.level ? (g.L ? 'long' : 'short') : 'wait', open = expId === g.id, lt = lightOf(g), ac = actLabel(g);
+  const kind = g.level ? (g.L ? 'long' : 'short') : 'wait', open = expId === g.id, lt = lightOf(g), ac = actLabel(g, lt);
   return `<div class="br is-${kind} lv${g.level} lt-${lt.c}${pzOf(g.price, pl.eLo, pl.eHi, pl.sl, pl.targets[0], pl.targets[1], f.median, x && x.pHi, x && x.pLo)} ${open ? 'open' : ''}" data-id="${esc(g.id)}" tabindex="0" role="button" aria-expanded="${open}">
     <span class="c-top"><span class="c-m"><i class="lamp ${lt.c}" title="${esc(lt.label)}"></i><b>${esc(g.id)}</b>${rgIcon(g.id)}${S.watch.includes(g.id) ? '<i class="star" title="Đang theo dõi">★</i>' : ''}${futTag(g.id)}${flagTag(g.id)}${D.live && qv && qv < 2e6 ? '<em class="lowl">Thanh khoản thấp</em>' : ''}</span>
     <span class="c-p">${pB(g.price)} <b class="${cls(c24)}">${fmtPct(c24)}</b></span>
     <span class="c-cap" data-l="Vốn hóa">${capCell(g.id)}</span>
-    <span class="c-s"><b class="pill ${kind} l${g.level}">${sigLabel(g)}</b><span class="sc" title="Điểm tín hiệu từ 0 đến 100, không phải % thắng">${g.sc}<small> điểm</small></span>${g.level ? (g.conf ? '<small class="lean ok">đã xác nhận</small>' : '') : g.gate ? gateTag(g) : `<small class="lean">phía ${g.L ? 'Long' : 'Short'}</small>`}</span><span class="c-act ${ac.k}"><b>${ac.ic} ${ac.t}</b>${ac.sub ? `<small>${ac.sub}</small>` : ''}${!g.level && g.gate ? gateTag(g) : ''}</span></span>
+    <span class="c-s"><b class="pill ${kind} l${lt.c === 'r' ? Math.min(g.level, 2) : g.level}">${sigLabel(g, lt)}</b><span class="sc" title="Điểm tín hiệu từ 0 đến 100, không phải % thắng">${g.sc}<small> điểm</small></span>${g.level ? (g.conf ? '<small class="lean ok">đã xác nhận</small>' : '') : g.gate ? gateTag(g) : `<small class="lean">phía ${g.L ? 'Long' : 'Short'}</small>`}</span><span class="c-act ${ac.k}"><b>${ac.ic} ${ac.t}</b>${ac.sub ? `<small>${ac.sub}</small>` : ''}${!g.level && g.gate ? gateTag(g) : ''}</span></span>
     ${lt.c === 'r' ? `<span class="c-why">🔴 Nên tránh: ${esc(lt.why[0])}</span>` : ''}
     <span class="c-e" data-l="Vào">${zB(pl.eLo, pl.eHi)}</span>
     <span class="c-sl" data-l="Cắt lỗ">${pB(pl.sl)}${pl.wide ? volw(pl) : ''}</span>
@@ -1839,7 +1849,9 @@ const ROADMAP = [
   ['Đã có', '🪜 Kế hoạch nhồi lệnh 3 bậc theo quy tắc 25/12 cho mỗi tín hiệu LONG/SHORT có Futures (chi tiết mã và trang coin): giá các bậc nhồi, giá trung bình, chốt lời, cắt lỗ, tiền lãi và lỗ, giá thanh lý ước tính, và so với vào 1 lần: tỷ lệ chạm chốt lời và mức cần thắng để có lãi'],
   ['Tiếp theo', 'Theo quy tắc 25/12: lấy MMR bậc 1 và đòn bẩy tối đa của từng mã từ trang công khai của Binance, để ô 🪜 tính đúng giá thanh lý và tự loại mã không nhồi đủ 3 bậc'],
   ['Tiếp theo', 'Theo quy tắc 25/12: bảng các mã trong 28 coin lớn đang có nến 4h tăng hoặc giảm quá 2%, kèm từng bộ lọc đạt hay không và khung 20 phút đầu mỗi nến 4h (chỉ hiển thị, chưa kiểm chứng)'],
-  ['Tiếp theo', 'Theo quy tắc 25/12: đo quy tắc trên giá quá khứ với tiêu chí ghi trước (so với vào ngẫu nhiên cùng giờ, sau phí) rồi hiện kết quả trong app'],
+  ['Đã có', 'Theo quy tắc 25/12: đã đo quy tắc trên giá quá khứ của 28 coin (25/3–25/12/2026) với tiêu chí ghi trước; kết quả ghi trong ô 🪜: chốt lời 89,0%, vào ngẫu nhiên cùng giờ 89,2%, trung bình −0,10 $ mỗi lệnh sau phí, chưa hơn vào ngẫu nhiên'],
+  ['Đã có', 'Mã đèn đỏ không còn ghi “mạnh”: nhãn to là ⛔ Nên tránh; dòng “Tỷ lệ thắng” không tô xanh vì số đo thật trên 514 coin chưa cho thấy lãi sau phí; chi tiết ghi rõ “mạnh” là điểm cao, chưa phải thắng nhiều hơn'],
+  ['Tiếp theo', 'Theo dõi bơm, xả và lệnh lớn theo thời gian thực trên từng mã (khối lượng đột biến, mua bán chủ động, lệnh lớn, hợp đồng mở, funding, sổ lệnh). Chỉ hiển thị để tham khảo cho tới khi qua kiểm thử ngoài mẫu'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
 function renderBT() {
