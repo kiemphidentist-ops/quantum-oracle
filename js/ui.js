@@ -683,13 +683,13 @@ const sfFlat = r => r.every(x => Math.round(x.mid * 1e4) === 0);
 const sfOk = () => SF.h.every(z => { const c = z.cB || z.cA; return c && c[0] >= 0.75 && c[0] <= 0.85; });
 const sfLab = (z, i) => { const c = z.cB || z.cA; return sfOk() ? (i ? '5/10' : '8/10') : `Chứa giá ${c ? sfPct(c[i]) : '—'} số lần`; };
 // % dự kiến làm tròn 2 chữ số; 0.00% thì không dấu, không màu
-const sfMid = v => { const r = Math.round(v * 1e4) / 1e2; return r === 0 ? '<span>0.00%</span>' : `<span class="${cls(r)}">${fmtPct(r)}</span>`; };
+const sfMid = v => { const r = Math.round(v * 1e4) / 1e2; return r === 0 ? '<span>0.00%</span>' : `<span class="${cls(r)}">${fmtPct(r).replace('-', '−')}</span>`; };
 const SF_TIP = `⏱ Giá sau: khoảng giá ${sfOk() ? 'có 8 trên 10 khả năng chứa' : 'thường gặp của'} giá lúc hết 30 phút, 1 giờ, 4 giờ tới, tính từ biến động gần đây của chính coin này (cùng cách tính với bảng Cao nhất/Thấp nhất). Đã kiểm trên nến Binance thật: khoảng này chứa giá thật ${sfCovTxt()} số lần${SF.part === 'A' ? ` (${SF.nA} coin lớn)` : ` (${SF.nB} coin, ${SF.dB} ngày gần nhất)`}. ${sfAnyPass() ? 'Ô có ▲ hoặc ▼ là khả năng tăng hoặc giảm đo trên giá thật khi một dấu hiệu đã qua bài kiểm đang bật ở coin này; ô ghi 50/50 là chưa đoán được hướng.' : 'Hướng 50/50 nghĩa là chưa đoán được giá sẽ tăng hay giảm: 12 dấu hiệu nhận biết (nến vừa đóng, RSI, xu hướng 4 giờ, khối lượng, lệnh mua bán chủ động, BTC, râu nến, đỉnh đáy 24 giờ, chuỗi nến) đều đã đo, chưa cái nào đoán hướng tốt hơn đoán bừa một cách chắc chắn.'} Không phải giá chắc chắn tới.`;
 function sfRow(id) {
   const r = sfOf(id); if (!r) return '<span class="c-sf"></span>';
   const any = sfAnyPass(), cov = sfCovTxt();
   const cells = r.map(x => `<span class="sfc">${x.z.lab} <b>${sfRg(x.lo, x.hi)}</b>${any ? ' ' + sfDir(x.up) : ''}</span>`).join('<span class="sfd"> · </span>');
-  return `<span class="c-sf">⏱ Giá sau ${cells} <span class="k">(${sfOk() ? `8/10 khả năng${cov ? `, đo trên giá thật đúng ${cov}` : ''}` : `khoảng này chứa giá thật ${cov} số lần đo`}) · ${sfFlat(r) ? 'dự kiến đi ngang' : 'dự kiến ' + r.map(x => `${x.z.lab} ${fmtPct(Math.round(x.mid * 1e4) / 1e2)}`).join(', ')}${any ? '' : ', hướng 50/50'}</span>${tipB('sf')}</span>`;
+  return `<span class="c-sf">⏱ Giá sau ${cells} <span class="k">(${sfOk() ? `8/10 khả năng${cov ? `, đo trên giá thật đúng ${cov}` : ''}` : `khoảng này chứa giá thật ${cov} số lần đo`}) · ${sfFlat(r) ? 'dự kiến đi ngang' : 'dự kiến ' + r.map(x => `${x.z.lab} ${fmtPct(Math.round(x.mid * 1e4) / 1e2).replace('-', '−')}`).join(', ')}${any ? '' : ', hướng 50/50'}</span>${tipB('sf')}</span>`;
 }
 // nhãn số đo của một dấu hiệu ở 1 giờ, phần kiểm B
 function sfMeasTxt(k, v) {
@@ -2066,12 +2066,13 @@ const ROADMAP = [
   ['Đã có', 'Bảng 📈 tăng và 📉 giảm từ 5%: nếu app bị đóng hay tải lại trang khi bảng đang tải dở, lần mở sau app tải tiếp ngay phần còn thiếu thay vì để bảng thiếu mã tới 5 phút; mở app ở hai thẻ cùng lúc thì thẻ sau chờ thẻ đang tải và hiện bảng của thẻ đó; Binance vừa báo giới hạn lượt gọi thì app vẫn chờ đủ 5 phút dù mở lại (lỗi thấy khi đo trên giá thật ngày 24/12) (bản 21.16)'],
   ['Đã có', 'Form 🧪 Giao dịch thử ghi rõ cần thắng trên bao nhiêu % số lệnh như vậy mới có lãi (đã tính phí), tính từ chính giá vào, chốt lời và cắt lỗ bạn nhập, kèm “mỗi lần cắt lỗ mất bằng khoảng mấy lần chốt lời” khi cắt lỗ xa'],
   ['Đã có', '🪜 Kế hoạch nhồi lệnh 3 bậc theo quy tắc 25/12 cho mỗi tín hiệu LONG/SHORT có Futures (chi tiết mã và trang coin): giá các bậc nhồi, giá trung bình, chốt lời, cắt lỗ, tiền lãi và lỗ, giá thanh lý ước tính, và so với vào 1 lần: tỷ lệ chạm chốt lời và mức cần thắng để có lãi'],
-  ['Tiếp theo', 'Theo quy tắc 25/12: lấy MMR bậc 1 và đòn bẩy tối đa của từng mã từ trang công khai của Binance, để ô 🪜 tính đúng giá thanh lý và tự loại mã không nhồi đủ 3 bậc'],
+  ['Tiếp theo', 'Ô 🪜 trong chi tiết tín hiệu dùng đòn bẩy tối đa và MMR bậc 1 của từng mã (file Binance 26/12, bảng 📐 đã dùng từ bản 21.29) để tính đúng giá thanh lý và tự loại mã không nhồi đủ 3 bậc'],
   ['Đã có', 'Theo quy tắc 25/12: bảng 📐 dưới hai bảng 📈/📉 cho biết mã nào trong 28 coin của quy tắc đang có nến 4h tăng hoặc giảm quá 2%, kèm từng bộ lọc đạt hay không (chuỗi nến 1 giờ, khối lượng, giá Futures chênh giá chỉ số, funding, hợp đồng mở) và khung 20 phút đầu mỗi nến 4h (bản 21.24, chỉ hiển thị, chưa kiểm chứng)'],
   ['Đã có', 'Cảnh báo coin có phí funding cao (bản 21.25): bảng 💸 dưới bảng 📐 cho biết phe nào đang trả (funding dương: Long trả, âm: Short trả), chu kỳ thu của từng mã (1, 4 hoặc 8 giờ), funding quy về 8 giờ, phí ước tính cho lệnh $100 mỗi ngày và giờ thu tới; tín hiệu LONG/SHORT mà phe đó đang trả từ 0.1% mỗi 8 giờ có nhãn 💸. Chỉ để xem, không đổi tín hiệu, điểm hay màu đèn'],
   ['Đã có', 'Giao diện sáng ánh kim (bản 21.26): nền ngà, thẻ trắng, tiêu đề, viền và nút chính vàng ánh kim có vệt sáng, thanh trên cùng nâu đen giữ logo vàng; xanh/đỏ Long/Short và màu đèn giữ ý nghĩa, cảnh báo màu cam; ⚙️ Cài đặt › Giao diện đổi được sang Tối ánh kim hoặc Tối xanh như trước'],
   ['Đã có', 'Giao diện xanh navy vàng kim (bản 21.27, mặc định, theo bảng màu chủ app chọn): thanh trên cùng xanh navy bo tròn đáy, thẻ tóm tắt và thẻ danh mục vàng ánh kim có vệt sáng, nền xám xanh nhạt, thẻ trắng, nút chính xanh dương đậm, nút phụ xanh nhạt, nhãn nhỏ nền nhạt xanh lá / đỏ / vàng kem; ⚙️ Cài đặt › Giao diện chọn lại được Sáng ánh kim, Tối ánh kim hoặc Tối xanh'],
   ['Đã có', '⏱ Giá sau 30 phút, 1 giờ, 4 giờ trên từng tín hiệu (bản 21.28): khoảng giá có 8/10 khả năng chứa giá lúc hết thời gian, dự kiến, khả năng tăng, và 12 dấu hiệu nhận biết đang bật ở mỗi mã kèm số đã đo trên nến Binance thật (vòng kiểm thử 10). Hướng chỉ khác 50/50 khi có dấu hiệu qua được cả hai lần đo; Long/Short, điểm và đèn không đổi'],
+  ['Đã có', 'Quy tắc 26/12 (bản 21.29, theo tài liệu bina gửi chủ app): bảng 📐 có 4 tab: ⚡ Top 30 phút và 🕓 Top 4 giờ (mã tăng hay giảm mạnh nhất từ 2% trong đúng 30 phút hoặc 4 giờ gần nhất, lọc đòn bẩy tối đa, MMR bậc 1, khối lượng và funding theo chiều, kèm các mốc giá Cỡ A), 📐 28 coin (thêm đòn bẩy, MMR, funding theo chiều và mã khớp quy tắc mỗi chiều) và 📚 toàn bộ quy tắc cùng số nghiên cứu của bina (app chưa đo lại)'],
   ['Đã có', 'Theo quy tắc 25/12: đã đo quy tắc trên giá quá khứ của 28 coin (25/3–25/12/2026) với tiêu chí ghi trước; kết quả ghi trong ô 🪜: chốt lời 89.0%, vào ngẫu nhiên cùng giờ 89.2%, trung bình −$0.10 mỗi lệnh sau phí, chưa hơn vào ngẫu nhiên'],
   ['Đã có', 'Mã đèn đỏ không còn ghi “mạnh”: nhãn to là ⛔ Nên tránh; dòng “Tỷ lệ thắng” không tô xanh vì số đo thật trên 514 coin chưa cho thấy lãi sau phí; chi tiết ghi rõ “mạnh” là điểm cao, chưa phải thắng nhiều hơn'],
   ['Đã có', 'Ô 🔎 Bơm, xả và lệnh lớn trên sàn trong chi tiết mỗi mã và trang coin: khối lượng 5 phút và 1 giờ so với bình thường, mua/bán chủ động, cỡ lệnh trung bình, lệnh lớn vừa khớp, lệnh chờ trong sổ lệnh ±1%, hợp đồng mở 1 giờ và 4 giờ; bấm để tải, tự làm mới mỗi phút. Chỉ để xem, chưa đổi tín hiệu'],
@@ -3299,11 +3300,12 @@ const r25Win = now => { const t4 = Math.floor(now / R25.H4) * R25.H4; return { t
 // pi: { mark, index, r } từ premiumIndex; fh: số giờ giữa hai lần thu funding; cap: vốn hóa $ lúc này.
 function r25Row(kl, oi, pi, fh, now, cap) {
   const H = 36e5, t4 = Math.floor(now / R25.H4) * R25.H4, w0 = now - 24 * H;
-  const o = { ch4: NaN, up: 0, dn: 0, q24: NaN, oi1h: NaN, oiV: NaN, basis: NaN, f8: NaN, oimc: NaN, side: '' };
+  const o = { ch4: NaN, up: 0, dn: 0, q24: NaN, oi1h: NaN, oiV: NaN, basis: NaN, f8: NaN, oimc: NaN, side: '', r: NaN, fh: fh > 0 ? fh : 8, p: NaN };
   const k = (Array.isArray(kl) ? kl : []).map(x => ({ t: +x[0], o: +x[1], c: +x[4], q: +x[7], ct: +x[6] })).filter(x => x.t > 0 && x.o > 0 && x.c > 0).sort((a, b) => a.t - b.t);
   if (k.length) {
     const first = k.find(x => x.t >= t4 && x.t < t4 + H), last = k[k.length - 1];   // nến 1 giờ đầu của nến 4h đang chạy
     if (first) o.ch4 = last.c / first.o - 1;
+    o.p = last.c;   // bản 21.29: giá mới nhất, cho các mốc giá Cỡ A
     const closed = k.filter(x => x.ct < now);   // chuỗi nến cùng màu chỉ tính nến 1 giờ đã đóng
     for (let i = closed.length - 1; i >= 0; i--) { const x = closed[i]; if (x.c > x.o && !o.dn) o.up++; else if (x.c < x.o && !o.up) o.dn++; else break; }
     if (k[0].t <= w0) { let q = 0; for (const x of k) { const a = Math.max(x.t, w0), b = Math.min(x.t + H, now); if (b > a && x.q >= 0) q += x.q * (x.t < w0 ? (b - a) / H : 1); } o.q24 = q; }
@@ -3312,7 +3314,7 @@ function r25Row(kl, oi, pi, fh, now, cap) {
   if (h.length >= 2 && h[h.length - 1].t - h[0].t >= 55 * 60e3) o.oi1h = h[h.length - 1].n / h[0].n - 1;
   if (h.length) o.oiV = h[h.length - 1].v;
   if (pi && pi.mark > 0 && pi.index > 0) o.basis = pi.mark / pi.index - 1;
-  if (pi && isFinite(pi.r)) o.f8 = pi.r * 8 / (fh > 0 ? fh : 8);
+  if (pi && isFinite(pi.r)) { o.r = pi.r; o.f8 = pi.r * 8 / (fh > 0 ? fh : 8); }
   if (cap > 0 && o.oiV > 0) o.oimc = o.oiV / cap;
   o.side = o.ch4 > R25.MOVE ? 'S' : o.ch4 < -R25.MOVE ? 'L' : '';
   return o;
@@ -3324,9 +3326,10 @@ function r25Checks(o) {
     { k: 'run', ok: n < R25.RUN, t: n >= R25.RUN ? `Đã có ${n} nến 1 giờ ${col} liền (quy tắc bỏ ${sh ? 'Short' : 'Long'} từ ${R25.RUN} nến)` : `Chưa tới ${R25.RUN} nến 1 giờ ${col} liền (đang ${n})` },
     { k: 'vol', ok: fin(o.q24) ? o.q24 >= R25.VOL : null, t: `Khối lượng 24 giờ ${fin(o.q24) ? fmtUsd(o.q24) : 'chưa có'} (cần từ ${fmtUsd(R25.VOL)})` },
     { k: 'basis', ok: fin(o.basis) ? Math.abs(o.basis) <= R25.BASIS : null, t: `Giá Futures chênh giá chỉ số ${fin(o.basis) ? fmtPct(o.basis * 100) : 'chưa có'} (cần trong ±${r25K(R25.BASIS)})` },
-    { k: 'fund', ok: fin(o.f8) ? Math.abs(o.f8) <= R25.FUND : null, t: `Funding 8 giờ ${fin(o.f8) ? (o.f8 > 0 ? '+' : '') + (o.f8 * 100).toFixed(3) + '%' : 'chưa có'} (cần trong ±${r25K(R25.FUND)})` },
+    rlFund(sh, o.f8, o.r, o.fh),   // bản 21.29: funding theo chiều của quy tắc 26/12, thay cho ±0.5% của quy tắc 25/12
     { k: 'oi1h', ok: fin(o.oi1h) ? o.oi1h <= R25.OI1H : null, t: `Hợp đồng mở trong 1 giờ ${fin(o.oi1h) ? fmtPct(o.oi1h * 100) : 'chưa có'} (tăng tối đa ${r25K(R25.OI1H)})` },
     { k: 'oimc', ok: fin(o.oimc) ? o.oimc <= R25.OIMC : null, t: `Hợp đồng mở bằng ${fin(o.oimc) ? (o.oimc * 100).toFixed(1) + '%' : '—'} vốn hóa (tối đa ${r25K(R25.OIMC)})` },
+    rlLevCk(o.sym),   // bản 21.29: đòn bẩy tối đa từ 8x và MMR bậc 1 tới 2.5% (file Binance 26/12)
   ];
 }
 function r25Parts() {
@@ -3343,34 +3346,35 @@ function r25Inner() {
   if (!D.live) return '<p class="mute">Bảng này cần dữ liệu thật từ Binance (app đang dùng dữ liệu giả lập).</p>';
   const now = Date.now(), w = r25Win(now), left = pdStopLeft(), { R, hit, rest, bad } = r25Parts();
   const stopMsg = left > 0 ? `<p class="warn">Binance đang giới hạn số lượt gọi. App sẽ thử lại sau khoảng ${Math.max(1, Math.ceil(left / 60000))} phút.</p>` : '';
-  const intro = '<p>Theo quy tắc 25/12 của bạn: khi nến 4h đang chạy của một trong 28 coin <b class="up">tăng quá 2%</b> thì quy tắc xét <b>Short</b>, <b class="dn">giảm quá 2%</b> thì xét <b>Long</b>, nếu đạt đủ các bộ lọc bên dưới. Bảng chỉ cho biết từng điều kiện đang đạt hay không, không chọn lệnh giúp bạn.</p>';
+  const intro = '<p>Nguồn 2 của quy tắc 26/12 (28 coin CLASSIC, 2 chiều): khi nến 4h đang chạy của một trong 28 coin <b class="up">tăng quá 2%</b> thì quy tắc xét <b>Short</b>, <b class="dn">giảm quá 2%</b> thì xét <b>Long</b>, tối đa 1 Short và 1 Long mỗi lượt, nếu đạt đủ các bộ lọc bên dưới. Bảng áp dụng đúng quy tắc: cho biết từng điều kiện đang đạt hay không và tính sẵn các mốc giá theo Cỡ A cho mã khớp quy tắc, không đặt lệnh giúp bạn.</p>';
   const win = w.inWin
     ? `<p class="rlwin warnbox">⏱ Nến 4h này mở lúc ${r25Hm(w.t4)}. Đang trong 20 phút đầu: quy tắc không vào lệnh mới tới ${r25Hm(w.open)}.</p>`
     : `<p class="rlwin">⏱ Nến 4h này mở lúc ${r25Hm(w.t4)}, đóng lúc ${r25Hm(w.end)}. Đã qua 20 phút đầu (quy tắc chỉ xét vào lệnh từ ${r25Hm(w.open)}).</p>`;
   if (!R) return intro + win + (RLC.st === 'busy' ? '<p class="mute">Đang tải số liệu 28 coin từ Binance…</p>' : RLC.err ? `<p class="dn">Chưa tải được số liệu (${esc(RLC.err)}).</p>` : '') + stopMsg;
+  const okAll = x => r25Checks(x).every(z => z.ok === true);
+  const sS = hit.filter(x => x.side === 'S'), sL = hit.filter(x => x.side === 'L').reverse();   // Short: tăng nhiều nhất trước; Long: giảm nhiều nhất trước
+  const pk = { S: sS.find(okAll) || null, L: sL.find(okAll) || null };
   const card = x => {
-    const ck = r25Checks(x), fail = ck.filter(z => z.ok === false).length, miss = ck.filter(z => z.ok == null).length, sh = x.side === 'S';
+    const ck = r25Checks(x), fail = ck.filter(z => z.ok === false).length, miss = ck.filter(z => z.ok == null).length, sh = x.side === 'S', me = pk[x.side] === x;
     const v = fail ? `<p class="rlv dn">${fail} trong ${ck.length} bộ lọc chưa đạt: theo quy tắc thì chưa vào lệnh.</p>`
       : miss ? `<p class="rlv warn">${ck.length - miss} trong ${ck.length} bộ lọc đạt, ${miss} bộ lọc chưa có số liệu.</p>`
-      : `<p class="rlv">Đạt cả ${ck.length}/${ck.length} bộ lọc app kiểm được${w.inWin ? ', nhưng đang trong 20 phút đầu nến 4h' : ''}. Các điều kiện app chưa kiểm ghi ở cuối bảng.</p>`;
-    return `<div class="rlrow" data-rl="${esc(x.id)}"><p class="rlh"><b>${esc(x.id)}</b> <b class="${sh ? 'up' : 'dn'}">${fmtPct(x.ch4 * 100)}</b> trong nến 4h → quy tắc xét <b>${sh ? 'SHORT' : 'LONG'}</b></p>
-      <ul class="rlck">${ck.map(z => `<li class="${z.ok === false ? 'no' : z.ok ? 'ok' : 'na'}" data-k="${z.k}">${z.ok === false ? '✗' : z.ok ? '✓' : '?'} ${z.t}</li>`).join('')}</ul>${v}</div>`;
+      : `<p class="rlv">Đạt cả ${ck.length}/${ck.length} bộ lọc app kiểm được${w.inWin ? ', nhưng đang trong 20 phút đầu nến 4h' : ''}${me ? '' : `; ${esc(pk[x.side].id)} ${sh ? 'tăng' : 'giảm'} mạnh hơn nên là mã khớp quy tắc của chiều này`}.</p>`;
+    const tag = me ? ` <span class="rltag">${w.inWin ? 'Khớp quy tắc, chờ hết 20 phút đầu' : 'Khớp quy tắc'}</span>` : '';
+    return `<div class="rlrow${me ? ' rlpick' : ''}" data-rl="${esc(x.id)}"><p class="rlh"><b>${esc(x.id)}</b> <b class="${sh ? 'up' : 'dn'}">${fmtPct(x.ch4 * 100)}</b> trong nến 4h → quy tắc xét <b>${sh ? 'SHORT' : 'LONG'}</b>${tag}</p>
+      <ul class="rlck">${ck.map(z => `<li class="${z.ok === false ? 'no' : z.ok ? 'ok' : 'na'}" data-k="${z.k}">${z.ok === false ? '✗' : z.ok ? '✓' : '?'} ${z.t}</li>`).join('')}</ul>${v}${me ? rlLadder(x.p, !sh, (levOf(x.sym) || {}).mmr, x.id) : ''}</div>`;
   };
-  const list = hit.length ? hit.map(card).join('') : '<p class="rlnone">Lúc này chưa mã nào trong 28 coin có nến 4h tăng hoặc giảm quá 2%, nên theo quy tắc thì chưa có lệnh mới.</p>';
+  const grp = (a, sh) => a.length ? `<p class="rlst">${sh ? 'Xét <b>SHORT</b> (nến 4h tăng quá 2%)' : 'Xét <b>LONG</b> (nến 4h giảm quá 2%)'}</p>${a.map(card).join('')}` : '';
+  const list = hit.length ? grp(sS, true) + grp(sL, false) : '<p class="rlnone">Lúc này chưa mã nào trong 28 coin có nến 4h tăng hoặc giảm quá 2%, nên theo quy tắc thì chưa có lệnh mới.</p>';
   const others = rest.length ? `<p class="small mute rlrest">Còn lại (nến 4h trong khoảng ±2%): ${rest.map(x => `${esc(x.id)} ${fmtPct(x.ch4 * 100)}`).join(' · ')}</p>` : '';
   const fails = bad.length ? `<p class="small mute">Chưa tải được: ${bad.map(x => `${esc(x.id)}${x.err ? ` (${esc(x.err)})` : ''}`).join(', ')}</p>` : '';
   const busy = RLC.st === 'busy' ? ' · đang làm mới…' : '', lastErr = RLC.err ? ` · lần làm mới gần nhất chưa được (${esc(RLC.err)})` : '';
   return `${intro}${win}${list}${others}${fails}${stopMsg}
-    <p class="small mute">Chưa kiểm trong app: đòn bẩy tối đa của mã từ 8x, MMR bậc 1 tới 2.5% và giá thanh lý cách giá vào từ 10% (app chưa có MMR từng mã), chờ 4 giờ trước khi vào lại cùng mã, tối đa 6 coin và 3 Long cùng lúc, số dư trống từ $250 mỗi coin (cần tài khoản của bạn).</p>
+    <p class="small mute">Chưa kiểm trong app (cần tài khoản của bạn): số dư trống từ $250 trước khi mở mã mới, tối đa 20 mã cùng lúc, nghỉ 4 giờ sau khi đóng cùng mã. Đòn bẩy tối đa và MMR bậc 1 lấy từ file Binance ngày ${LEV26.at}.</p>
     <p class="small mute">Cách đọc: giá chỉ số là giá trung bình của coin trên các sàn Spot lớn, giá Futures chênh xa giá này là đang bị đẩy lệch; funding là phí phe Long và phe Short trả nhau, quy về mỗi 8 giờ; hợp đồng mở là tổng vị thế Futures đang mở; khối lượng 24 giờ ước tính từ nến 1 giờ.</p>
-    <p class="small warnbox">⚠ Quy tắc này đã được đo trên giá quá khứ (28 coin, 25/3–25/12/2026): chưa hơn vào lệnh ngẫu nhiên cùng giờ sau phí (xem ô 🪜 trong chi tiết tín hiệu). Bảng chỉ để xem, chưa kiểm chứng.</p>
-    <p class="small mute rlsrc">Nguồn: Binance Futures, số lúc ${pdT(R.at)}${busy}${lastErr}; tự làm mới mỗi phút khi bảng này đang mở. Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro.</p>`;
+    <p class="small warnbox">⚠ Nến 4h ±2% trên 28 coin (quy tắc 25/12) đã được app đo trên giá quá khứ (25/3–25/12/2026): chưa hơn vào lệnh ngẫu nhiên cùng giờ sau phí (xem ô 🪜 trong chi tiết tín hiệu). bina đo 60 ngày gần đây (27/10–26/12/2026) thấy lời +$1,029, app chưa đo lại (xem tab 📚).</p>
+    <p class="small mute rlsrc">Nguồn: Binance Futures, số lúc ${pdT(R.at)}${busy}${lastErr}; tự làm mới mỗi phút khi tab này đang mở. Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro.</p>`;
 }
-function r25Paint() {
-  const b = $('rlBox'), o = $('rlOut'), h = $('rlHead'); if (!b) return;
-  const hh = r25Head(); if (h && hh !== RLC.head) { RLC.head = hh; h.innerHTML = hh; }
-  if (o && b.open) { const x = r25Inner(); if (x !== RLC.html) { RLC.html = x; o.innerHTML = x; } }
-}
+function r25Paint() { rlPaint(); }   // bản 21.29: vẽ theo tab đang chọn của ô 📐
 async function r25Load() {
   const c = RLC;
   if (!D.live || c.st === 'busy' || pdStopLeft() > 0) return r25Paint();
@@ -3406,17 +3410,248 @@ async function r25Load() {
   c.st = 'idle'; r25Paint();
 }
 const r25Due = () => !RLC.tryAt || Date.now() - RLC.tryAt >= R25.EVERY - 2000;
-setInterval(() => {   // mỗi 5 giây: vẽ lại khung 20 phút; làm mới số mỗi phút khi bảng đang mở và app ở phía trước
+/* ---------- Bản 21.29: 📐 quy tắc 26/12, 4 nguồn tín hiệu (tài liệu của bina, chủ app gửi 26/12 15:48) ---------- */
+// Chủ app 26/12 15:48: "triển khai đầy đủ cả 4 hạng mục vào Quantum Oracle"; 16:16: "Bạn áp dụng tài liệu từ bina đưa lên Quantum Oracle nhé".
+// Chỉ để xem: không đặt lệnh, không đổi tín hiệu, điểm hay màu đèn của bảng. Số nghiên cứu trong tab 📚 là của bina, app chưa đo lại
+// (kiểm thử tạm dừng từ 26/12 16:15 theo yêu cầu của chủ app). Đòn bẩy tối đa và MMR bậc 1: file chủ app gửi 26/12 15:53 (944 mã USDT-M).
+// Tab Top 30 phút và Top 4 giờ dùng chung một lượt đo: ticker 24 giờ (40 trọng số), premiumIndex (10), rồi nến 5 phút (52 nến, 1 trọng số)
+// của mỗi mã đạt lọc cơ bản (khoảng 400 mã). Đo lại 15 giây sau mỗi lần nến 5 phút đóng, chỉ khi bảng đang mở ở một trong hai tab đó
+// và app ở phía trước. Binance báo 418/429: ghi giờ vào qo.upstop.v1 (dùng chung với 📈/📉, 🔎 và tab 28 coin), dừng 5 phút.
+const LEV26 = { at: '26/12/2026 15:53', n: 944, s: '0GUSDT:50:1.5,1000000BOBUSDT:10:5,1000000MOGUSDT:50:1.5,1000BONKUSDT:75:1,1000BTTCUSDT:25:1,1000CATUSDT:20:2.5,1000CHEEMSUSDT:25:2,1000FLOKIUSDT:75:1,1000LUNCUSDT:75:1,1000PEPEUSDT:75:0.65,1000RATSUSDT:40:2,1000SATSUSDT:25:2,1000SHIBUSDT:75:0.65,1000WHYUSDT:5:10,1000XECUSDT:75:1,1000XUSDT:10:5,1INCHUSDT:75:1,1MBABYDOGEUSDT:50:1.5,2ZUSDT:50:1.5,42USDT:10:5,4USDT:20:2.5,A2ZUSDT:10:5,AAOIUSDT:20:2.5,AAPLUSDT:25:2,AAVEUSDT:75:1,ABBVUSDT:20:2.5,ACEUSDT:20:2.5,ACHUSDT:50:1.5,ACNUSDT:20:2.5,ACTUSDT:10:5,ACUUSDT:10:5,ACXUSDT:20:4,ADAUSDT:75:0.5,ADBEUSDT:20:2.5,AEROUSDT:75:1,AEVOUSDT:50:1.5,AGIXUSDT:25:2,AGLDUSDT:25:2,AGPUUSDT:20:2.5,AGTUSDT:10:5,AI16ZUSDT:50:1.5,AIAUSDT:10:5,AIGENSYNUSDT:25:2,AINUSDT:10:5,AIOTUSDT:20:3,AIOUSDT:20:2.5,AIUSDT:10:5,AIXBTUSDT:50:1.5,AKAMUSDT:20:2.5,AKEUSDT:10:5,AKROUSDT:50:1.2,AKTUSDT:50:1.5,ALABUSDT:20:2.5,ALCHUSDT:10:5,ALGOUSDT:75:1,ALICEUSDT:25:2,ALLOUSDT:25:2,ALLUSDT:75:1,ALPACAUSDT:5:8,ALPHAUSDT:25:2,ALPINEUSDT:10:5,ALTUSDT:50:1.5,AMATUSDT:20:2.5,AMBUSDT:8:2.5,AMCUSDT:20:2.5,AMDLUSDT:20:2.5,AMDUSDT:25:2,AMGNUSDT:20:2.5,AMZNUSDT:20:2.5,ANCUSDT:25:1,ANDDUSDT:20:2.5,ANETUSDT:20:2.5,ANIMEUSDT:20:2.5,ANKRUSDT:50:1.5,ANTHROPICUSDT:20:2.5,ANTUSDT:20:2.5,ANUUUSDT:20:2.5,APEUSDT:50:1.5,API3USDT:50:1.5,APLDUSDT:20:2.5,APPUSDT:25:2,APRUSDT:25:2,APTUSDT:75:1,ARBUSDT:75:0.6,ARCUSDT:20:2.5,ARIAUSDT:10:5,ARKMUSDT:50:1.5,ARKUSDT:10:5,ARMUSDT:20:2.5,ARPAUSDT:50:1.5,ARTYUSDT:20:2.5,ARUSDT:75:1,ARXUSDT:20:2.5,ASEUSDT:20:2.5,ASMLUSDT:20:2.5,ASRUSDT:10:5,ASTERUSDT:75:1,ASTRUSDT:50:1.5,ASTSUSDT:20:2.5,ATAUSDT:10:5,ATHUSDT:50:1.5,ATOMUSDT:75:0.6,ATUSDT:50:1.5,AUCTIONUSDT:50:1.5,AUDIOUSDT:20:2,AUSDT:75:1,AVAAIUSDT:10:5,AVAUSDT:10:5,AVAXUSDT:75:0.5,AVGOUSDT:20:2.5,AVNTUSDT:50:1.5,AWEUSDT:10:5,AXLUSDT:50:1.5,AXSUSDT:75:1,AXTIUSDT:20:2.5,AZTECUSDT:25:2,B2USDT:20:2.5,B3USDT:10:5,BABAUSDT:20:2.5,BABYUSDT:50:1.5,BACUSDT:20:2.5,BADGERUSDT:10:1.5,BAKEUSDT:10:5,BALUSDT:10:1,BANANAS31USDT:25:2,BANANAUSDT:25:2,BANDUSDT:50:1.5,BANKUSDT:25:2,BANUSDT:25:2,BARDUSDT:25:2,BASEDUSDT:25:2,BASUSDT:10:5,BATUSDT:50:1.5,BBUSDT:25:2,BBXUSDT:20:2.5,BCHUSDT:75:0.5,BEAMXUSDT:50:1.5,BEATUSDT:10:5,BELUSDT:10:5,BERAUSDT:50:1.5,BEUSDT:25:2,BICOUSDT:10:5,BIDUSDT:10:5,BIGTIMEUSDT:50:1.5,BILLUSDT:20:2.5,BIOUSDT:50:1.5,BIRBUSDT:50:1.5,BITOUSDT:25:2,BLESSUSDT:40:2,BLUAIUSDT:10:5,BLUEBIRDUSDT:11:1,BLURUSDT:20:2.5,BLZUSDT:10:2.5,BMNRUSDT:25:2,BMTUSDT:20:2.5,BNBUSDT:75:0.5,BNCUSDT:10:5,BNTUSDT:50:1.5,BNXUSDT:5:5,BOBUSDT:10:5,BOMEUSDT:50:1.5,BONDUSDT:10:1.5,BOTUSDT:10:5,BRETTUSDT:50:1.5,BREVUSDT:50:1.5,BRKBUSDT:20:2.5,BROCCOLI714USDT:25:2,BROCCOLIF3BUSDT:10:5,BRUSDT:25:2,BSBUSDT:10:5,BSPUSDT:10:5,BSVUSDT:75:1,BSWUSDT:25:2,BTCDOMUSDT:20:1,BTCUSDT:150:0.4,BTRUSDT:10:5,BTSUSDT:50:1,BTTUSDT:25:1,BTWUSDT:10:5,BULLAUSDT:5:10,BUSDT:20:2.5,BWETUSDT:20:2.5,BXUSDT:20:2.5,BYDUSDT:20:2.5,BZRXUSDT:25:1,BZUSDT:100:0.5,C98USDT:25:2,CAKEUSDT:75:1,CAPUSDT:10:5,CARVUSDT:50:1.5,CATIUSDT:50:1.5,CATUSDT:25:2,CBRSUSDT:25:2,CCJUSDT:20:2.5,CCUSDT:75:1,CEGUSDT:20:2.5,CELOUSDT:50:1.5,CELRUSDT:25:2,CETUSUSDT:50:1.5,CFGUSDT:50:1.5,CFXUSDT:75:1,CGPTUSDT:50:1.5,CHESSUSDT:5:10,CHILLGUYUSDT:10:5,CHIPUSDT:50:1.5,CHRUSDT:25:2,CHZUSDT:75:1,CIENUSDT:20:2.5,CKBUSDT:50:1.5,CLANKERUSDT:25:2,CLOUSDT:10:5,CLUSDT:100:0.5,COAIUSDT:10:5,COCOSUSDT:8:2,COHRUSDT:25:2,COINUSDT:20:2.5,COLLECTUSDT:20:2.5,COMBOUSDT:7:2.5,COMMONUSDT:5:10,COMPUSDT:75:1,COOKIEUSDT:10:5,COPPERUSDT:100:0.5,COSTUSDT:20:2.5,COSUSDT:10:5,COTIUSDT:50:1.5,COWUSDT:50:1.5,CRCLUSDT:50:1,CRDOUSDT:20:2.5,CRMLUSDT:20:2.5,CRMUSDT:20:2.5,CROSSUSDT:40:2,CRVUSDT:75:0.65,CRWDUSDT:25:2,CRWVUSDT:25:2,CSCOUSDT:20:2.5,CSOPSAMSUNG2LUSDT:10:5,CSOPSKHYNIX2LUSDT:20:2.5,CTKUSDT:25:2,CTRUSDT:20:2.5,CTSIUSDT:50:1.5,CTUSDT:20:2.5,CUDISUSDT:5:10,CUSDT:50:1.5,CVCUSDT:25:2,CVNAUSDT:20:2.5,CVXUSDT:75:1,CXMTUSDT:20:2.5,CYBERUSDT:50:1.5,CYPHUSDT:20:2.5,CYSUSDT:10:5,DAMDUSDT:20:2.5,DAMUSDT:10:5,DARUSDT:50:1,DASHUSDT:75:1,DATAIPUSDT:20:2.5,DDOGUSDT:20:2.5,DEEPUSDT:50:1.5,DEFIUSDT:20:1,DEGENUSDT:10:5,DEGOUSDT:10:5,DELLUSDT:20:2.5,DENTUSDT:10:5,DEXEUSDT:20:2.5,DFUSDT:5:10,DGBUSDT:11:2,DIAUSDT:25:2,DISUSDT:20:2.5,DJTUSDT:20:2.5,DKNGUSDT:20:2.5,DMCUSDT:10:5,DODOUSDT:50:1,DODOXUSDT:20:2.5,DOGEUSDT:75:0.65,DOGSUSDT:50:1.5,DOLOUSDT:10:5,DOODUSDT:25:2,DOSUSDT:10:5,DOTECOUSDT:20:1.2,DOTUSDT:75:0.65,DRAMUSDT:50:1,DRIFTUSDT:10:5,DUSDT:10:5,DUSKUSDT:50:1.5,DYDXUSDT:75:1,DYMUSDT:10:5,EBAYUSDT:20:2.5,EDENUSDT:20:2.5,EDGEUSDT:50:1.5,EDUUSDT:50:1.5,EGLDUSDT:75:1,EIDOUSDT:20:2.5,EIGENUSDT:75:1,ELSAUSDT:20:2.5,ENAUSDT:75:1,ENJUSDT:50:1.5,ENSOUSDT:25:2,ENSUSDT:75:1,EOSUSDT:50:1.5,EPICUSDT:10:5,EPTUSDT:5:10,EQTUSDT:20:2.5,ERAUSDT:25:2,ESPORTSUSDT:10:5,ESPUSDT:25:2,ETCUSDT:75:0.5,ETHFIUSDT:75:1,ETHUSDT:150:0.4,ETHWUSDT:50:1.5,ETNUSDT:20:2.5,EULUSDT:25:2,EVAAUSDT:10:5,EWJUSDT:20:2.5,EWTUSDT:20:2.5,EWYUSDT:50:1,EWZSUSDT:20:2.5,EWZUSDT:20:2.5,FARTCOINUSDT:75:1,FETUSDT:75:1,FFUSDT:20:2.5,FHEUSDT:10:5,FIDAUSDT:25:2,FIGHTUSDT:20:2.5,FILUSDT:75:1,FIOUSDT:10:5,FISUSDT:10:5,FLEXUSDT:25:2,FLMUSDT:10:5,FLNCUSDT:20:2.5,FLOCKUSDT:50:1.5,FLOWUSDT:10:5,FLUIDUSDT:75:1,FLUXUSDT:50:1.5,FOGOUSDT:50:1.5,FOLKSUSDT:50:1.5,FOOTBALLUSDT:11:2,FORMUSDT:50:1.5,FORTHUSDT:20:4,FOXCONNUSDT:20:2.5,FRAXUSDT:50:1.5,FRHCUSDT:20:2.5,FRONTUSDT:21:1.5,FTMUSDT:10:0.6,FTNTUSDT:20:2.5,FTTUSDT:8:2.5,FUNUSDT:20:2.5,FUSDT:25:2,FWDIUSDT:10:5,FXSUSDT:10:5,GAIBUSDT:40:2,GALAUSDT:75:1,GALUSDT:11:2,GASUSDT:50:1.5,GDXUSDT:20:2.5,GENIUSUSDT:50:1.5,GEVUSDT:25:2,GHSTUSDT:5:10,GIGADEVUSDT:20:2.5,GIGGLEUSDT:50:1.5,GLMRUSDT:20:3,GLMUSDT:50:1.5,GLWUSDT:20:2.5,GMEUSDT:20:2.5,GMTUSDT:50:1.5,GMXUSDT:50:1.5,GOATUSDT:20:2.5,GOOGLUSDT:50:1,GPROUSDT:20:2.5,GPSUSDT:50:1.5,GRAMUSDT:50:1.5,GRASSUSDT:75:1,GRIFFAINUSDT:20:2.5,GRTUSDT:75:1,GRVTUSDT:25:2,GSUSDT:20:2.5,GTCUSDT:10:5,GTLBUSDT:20:2.5,GUAUSDT:10:8,GUNUSDT:10:5,GUSDT:50:1.5,GWEIUSDT:50:1.5,HAEDALUSDT:10:5,HANAUSDT:10:5,HANMIUSDT:20:2.5,HBARUSDT:75:1,HDUSDT:20:2.5,HEIUSDT:10:5,HEMIUSDT:20:2.5,HFTUSDT:10:5,HIFIUSDT:10:5,HIGHUSDT:10:5,HIMSUSDT:20:2.5,HIPPOUSDT:10:5,HIVEUSDT:25:2,HK0625USDT:20:2.5,HK0700USDT:25:2,HK0992USDT:20:2.5,HK1810USDT:25:2,HK1888USDT:20:2.5,HMSTRUSDT:10:5,HNTUSDT:10:2,HOLOUSDT:50:1.5,HOMEUSDT:50:1.5,HOODUSDT:20:2.5,HOOKUSDT:10:5,HOTUSDT:50:1.5,HPEUSDT:20:2.5,HUMAUSDT:25:2,HUSDT:10:5,HUTUSDT:20:2.5,HYPERUSDT:50:1.5,HYPEUSDT:75:1,HYUNDAIUSDT:25:2,IBITUSDT:20:2.5,IBKRUSDT:20:2.5,IBMUSDT:20:2.5,ICNTUSDT:50:1.5,ICPUSDT:75:1,ICXUSDT:10:5,IDEXUSDT:20:2,IDOLUSDT:20:2.5,IDUSDT:50:1.5,IGVUSDT:20:2.5,ILVUSDT:50:1.5,IMXUSDT:75:1,INITUSDT:25:2,INJUSDT:75:1,INTCUSDT:25:2,INTWUSDT:25:2,INUSDT:20:2.5,INXUSDT:20:2.5,IONQUSDT:20:2.5,IOSTUSDT:50:1.5,IOTAUSDT:75:1,IOTXUSDT:50:1.5,IOUSDT:50:1.5,IPUSDT:25:2,IRENUSDT:25:2,IRUSDT:10:5,IRYSUSDT:20:2.5,IVVUSDT:20:2.5,IWMUSDT:20:2.5,JASMYUSDT:50:1.5,JCTUSDT:20:4,JDUSDT:20:2.5,JELLYJELLYUSDT:20:2.5,JNJUSDT:20:2.5,JOEUSDT:25:2,JPMUSDT:20:2.5,JSTUSDT:75:1,JTOUSDT:75:1,JUPUSDT:75:1,KAIAUSDT:75:1,KAITOUSDT:75:1,KASUSDT:75:1,KATUSDT:25:2,KAVAUSDT:50:1.5,KDAUSDT:10:5,KEEPUSDT:25:1,KERNELUSDT:25:2,KEYUSDT:10:2,KGENUSDT:50:1.5,KITEUSDT:10:5,KLACUSDT:20:2.5,KLAYUSDT:50:1.5,KMNOUSDT:50:1.5,KNCUSDT:50:1.5,KODEX200USDT:20:2.5,KOMAUSDT:10:5,KORUUSDT:10:2,KOUSDT:20:2.5,KSMUSDT:50:1.5,KSTRUSDT:25:2,KUAISHOUUSDT:20:2.5,LABUSDT:10:5,LAUSDT:25:2,LAYERUSDT:50:1.5,LDOUSDT:75:0.6,LENDUSDT:50:1,LEVERUSDT:20:2.5,LGELECTRONICSUSDT:20:2.5,LIGHTUSDT:10:5,LINAUSDT:7:2.5,LINEAUSDT:50:1.5,LINKUSDT:75:0.5,LISTAUSDT:50:1.5,LITEUSDT:25:2,LITUSDT:75:1,LLYUSDT:20:2.5,LOKAUSDT:40:2,LOOMUSDT:10:3,LPTUSDT:50:1.5,LQTYUSDT:50:1.5,LRCUSDT:20:3,LRCXUSDT:20:2.5,LSKUSDT:20:2.5,LTCUSDT:75:0.5,LUMIAUSDT:10:5,LUNA2USDT:50:1.5,LUNAUSDT:8:1,LYNUSDT:5:10,LYTEUSDT:20:2.5,MAGICUSDT:50:1.5,MAGMAUSDT:20:2.5,MANAUSDT:75:1,MANTAUSDT:50:1.5,MANTRAUSDT:50:1.5,MARAUSDT:20:2.5,MARSCOINUSDT:20:2.5,MASKUSDT:50:1.5,MATICUSDT:51:0.6,MAVIAUSDT:10:5,MAVUSDT:10:5,MBLUSDT:21:1.5,MBOXUSDT:10:5,MCDUSDT:20:2.5,MDBUSDT:20:2.5,MDTUSDT:20:2.5,MEDIATEKUSDT:20:2.5,MEGAUSDT:50:1.5,MEITUANUSDT:20:2.5,MELANIAUSDT:75:1,MELIUSDT:20:2.5,MEMEFIUSDT:20:2.5,MEMEUSDT:50:1.5,MERLUSDT:50:1.5,METAUSDT:20:2.5,METISUSDT:50:1.5,METUSDT:50:1.5,MEUSDT:50:1.5,MEWUSDT:50:1.5,MILKUSDT:10:5,MINAUSDT:50:1.5,MINIMAXUSDT:25:2,MIRAUSDT:50:1.5,MITOUSDT:10:5,MKRUSDT:75:0.6,MLNUSDT:10:5,MMTUSDT:50:1.5,MOCAUSDT:50:1.5,MONUSDT:75:1,MOODENGUSDT:50:1.5,MOONSHOTUSDT:20:2.5,MORPHOUSDT:75:1,MOVEUSDT:10:5,MOVRUSDT:10:5,MPUSDT:20:2.5,MRKUSDT:20:2.5,MRNAUSDT:20:2.5,MRVLUSDT:50:1,MSFTUSDT:20:2.5,MSTRUSDT:50:1,MSTUUSDT:20:2.5,MTLUSDT:50:1.5,MUBARAKUSDT:25:2,MUSDT:10:5,MUUSDT:50:1,MUUUSDT:25:2,MVLLUSDT:20:2.5,MYROUSDT:10:5,MYXUSDT:10:5,NAORISUSDT:10:5,NATGASUSDT:100:0.5,NAVERUSDT:20:2.5,NBISUSDT:25:2,NEARUSDT:75:1,NEIROETHUSDT:5:10,NEIROUSDT:50:1.5,NEOUSDT:75:1,NETUSDT:20:2.5,NEWTUSDT:25:2,NFLXUSDT:20:2.5,NFPUSDT:5:10,NIGHTUSDT:50:1.5,NILUSDT:50:1.5,NIOUSDT:20:2.5,NKEUSDT:20:2.5,NKNUSDT:5:10,NMRUSDT:50:1.5,NOKUSDT:20:2.5,NOMUSDT:10:5,NOTUSDT:50:1.5,NOWUSDT:20:2.5,NTRNUSDT:10:5,NULSUSDT:10:1,NUUSDT:20:2.5,NVDAUSDT:50:1,NVDLUSDT:7:2.5,NVDUSDT:7:2.5,NVOUSDT:20:2.5,NXPCUSDT:50:1.5,OBOLUSDT:10:5,OCEANUSDT:25:2,OGNUSDT:25:2,OGUSDT:25:2,OKLOUSDT:20:2.5,OLUSDT:10:5,OMGUSDT:10:1.5,OMNIUSDT:75:1,OMUSDT:20:3,ONDOUSDT:75:1,ONDSUSDT:20:2.5,ONEUSDT:50:1.5,ONGUSDT:50:1.5,ONTUSDT:50:1.5,ONUSDT:50:1.5,OPENAIUSDT:20:2.5,OPENUSDT:75:1,OPGUSDT:20:2.5,OPNUSDT:20:2.5,OPUSDT:75:0.6,ORBSUSDT:10:1,ORCAUSDT:50:1.5,ORCLUSDT:20:2.5,ORDERUSDT:25:2,ORDIUSDT:50:1.5,OURAUSDT:20:2.5,OUSDT:10:5,OXTUSDT:20:3.5,OXYUSDT:20:2.5,PANWUSDT:25:2,PARTIUSDT:25:2,PATHUSDT:20:2.5,PAXGUSDT:75:1,PAYPUSDT:20:2.5,PDDUSDT:20:2.5,PENDLEUSDT:75:1,PENGUSDT:10:5,PENGUUSDT:75:1,PEOPLEUSDT:50:1.5,PERPUSDT:10:5,PFEUSDT:20:2.5,PHAROSUSDT:20:2.5,PHAUSDT:50:1.5,PHBUSDT:10:5,PIEVERSEUSDT:20:2.5,PIPPINUSDT:25:2,PIXELUSDT:25:2,PLAYUSDT:10:5,PLTRUSDT:20:2.5,PLUMEUSDT:75:1,PNUTUSDT:50:1.5,POLUSDT:75:1,POLYXUSDT:50:1.5,PONKEUSDT:10:5,PONSUSDT:20:2.5,POPCATUSDT:50:1.5,POPMARTUSDT:25:2,PORT3USDT:20:3,PORTALUSDT:10:5,POWERUSDT:20:2.5,POWRUSDT:50:1.5,PREDICTUSDT:25:2,PRLUSDT:20:2.5,PROMPTUSDT:20:4,PROMUSDT:50:1.5,PROVEUSDT:75:1,PTBUSDT:10:5,PUFFERUSDT:10:5,PUMPBTCUSDT:10:5,PUMPUSDT:75:1,PUNDIXUSDT:50:1.5,PYPLUSDT:20:2.5,PYTHUSDT:75:1,QCOMUSDT:20:2.5,QNTUSDT:75:1,QNTXUSDT:10:5,QQQUSDT:25:2,QTUMUSDT:75:1,QUICKUSDT:10:5,QUSDT:20:2.5,RADUSDT:20:2,RAMUSDT:20:2.5,RAREUSDT:10:5,RAVEUSDT:10:5,RAYSOLUSDT:75:1,RAYUSDT:25:1,RBLXUSDT:20:2.5,RDDTUSDT:20:2.5,RDNTUSDT:20:3,RDWUSDT:20:2.5,RECALLUSDT:20:2.5,REDUSDT:50:1.5,REEFUSDT:10:2,REIUSDT:10:5,RENDERUSDT:75:1,RENUSDT:16:1.5,RESOLVUSDT:10:5,REUSDT:50:1.5,REZUSDT:50:1.5,RIFUSDT:50:1.5,RIVERUSDT:50:1.5,RIVNUSDT:20:2.5,RKLBUSDT:20:2.5,RLCUSDT:50:1.5,RLSUSDT:10:5,RNDRUSDT:26:1.5,ROBOUSDT:20:2.5,RONINUSDT:50:1.5,ROSEUSDT:50:1.5,RPLUSDT:50:1.5,RSRUSDT:75:1,RUMUSDT:20:2.5,RUNEUSDT:75:1,RVNUSDT:50:1.5,RVVUSDT:5:10,SAFEUSDT:50:1.5,SAGAUSDT:20:2.5,SAHARAUSDT:25:2,SAMSUNGEMUSDT:20:2.5,SAMSUNGUSDT:25:2,SANDUSDT:75:1,SANTOSUSDT:10:5,SAPIENUSDT:25:2,SCRTUSDT:10:5,SCRUSDT:10:5,SCUSDT:50:1,SECZUSDT:20:2.5,SEIUSDT:75:1,SENTUSDT:75:1,SFPUSDT:75:1,SHAZUSDT:10:5,SHELLUSDT:10:5,SHOPUSDT:20:2.5,SIGNUSDT:25:2,SIRENUSDT:10:5,SKATEUSDT:10:5,SKDDUSDT:7:2.5,SKHYNIXUSDT:50:1,SKHYUSDT:50:1,SKLUSDT:50:1.5,SKRUSDT:20:2.5,SKUUUSDT:20:2.5,SKYAIUSDT:10:5,SKYUSDT:75:1,SLERFUSDT:5:10,SLPUSDT:50:1.5,SLXUSDT:25:2,SMCIUSDT:20:2.5,SMHUSDT:20:2.5,SMRUSDT:20:2.5,SNDKUSDT:75:0.65,SNOWUSDT:25:2,SNPSUSDT:20:2.5,SNTUSDT:21:1.5,SNXUSDT:75:1,SNXXUSDT:25:2,SOFIUSDT:25:2,SOLUSDT:100:0.5,SOLVUSDT:20:3,SOMIUSDT:50:1.5,SONICUSDT:10:5,SONYUSDT:20:2.5,SOONUSDT:50:1.5,SOPHUSDT:10:5,SOXLUSDT:11:1,SOXSUSDT:10:2,SOXXUSDT:20:2.5,SPACEUSDT:50:1.5,SPCXUSDT:75:0.65,SPELLUSDT:25:2,SPKUSDT:50:1.5,SPORTFUNUSDT:10:5,SPXUSDT:75:1,SPYUSDT:50:1,SQDUSDT:50:1.5,SQQQUSDT:20:2.5,SRMUSDT:8:2.5,SSVUSDT:50:1.5,STABLEUSDT:75:1,STARUSDT:10:5,STBLUSDT:25:2,STEEMUSDT:25:2,STGUSDT:20:4,STMUSDT:20:2.5,STMXUSDT:8:2.5,STORJUSDT:10:5,STOUSDT:20:2.5,STPTUSDT:21:1.5,STRAXUSDT:11:3,STRCUSDT:25:2,STRKUSDT:75:1,STXUSDT:50:1.5,STXXUSDT:20:2.5,SUIUSDT:75:1,SUNUSDT:50:1.5,SUPERUSDT:50:1.5,SUSDT:75:1,SUSHIUSDT:75:1,SWARMSUSDT:20:3,SWELLUSDT:10:5,SXTUSDT:25:2,SYNUSDT:10:5,SYRUPUSDT:25:2,SYSUSDT:10:5,TACUSDT:10:5,TAGUSDT:25:2,TAIKOUSDT:20:2.5,TAKEUSDT:10:5,TANSSIUSDT:10:5,TAOUSDT:75:1,TAUSDT:10:5,TBTUSDT:25:2,TEAMUSDT:20:2.5,TEMUSDT:20:2.5,TENCENTUSDT:25:2,TERUSDT:25:2,THETAUSDT:75:1,THEUSDT:10:5,TIAUSDT:75:1,TLMUSDT:10:5,TMFUSDT:25:2,TNSRUSDT:20:2.5,TOKENUSDT:10:5,TOMOUSDT:8:2.5,TONUSDT:75:1,TOSHIUSDT:50:1.5,TOWNSUSDT:10:5,TQQQUSDT:20:2.5,TRADOORUSDT:10:5,TRBUSDT:50:1.5,TREEUSDT:10:5,TRIAUSDT:20:2.5,TROYUSDT:10:1,TRUMPUSDT:75:1,TRUSTUSDT:10:5,TRUTHUSDT:20:2.5,TRUUSDT:10:5,TRXUSDT:75:0.65,TSLAUSDT:25:2,TSLLUSDT:20:2.5,TSMCUSDT:20:2.5,TSMUSDT:20:2.5,TSTUSDT:20:3,TTWOUSDT:25:2,TURBOUSDT:50:1.5,TURTLEUSDT:10:5,TUSDT:50:1.5,TUTUSDT:10:5,TWSTUSDT:20:2.5,TWTUSDT:75:1,TXNUSDT:25:2,TZAUSDT:25:2,UAIUSDT:20:2.5,UBERUSDT:20:2.5,UBUSDT:50:1.5,UMAUSDT:50:1.5,UNFIUSDT:11:2.5,UNHUSDT:20:2.5,UNITREEUSDT:20:2.5,UNIUSDT:75:0.6,URNMUSDT:20:2.5,USARUSDT:20:2.5,USDBRLUSDT:100:0.5,USDCUSDT:50:0.6,USDEXUSDT:20:2.5,USELESSUSDT:50:1.5,USTCUSDT:50:1.5,USUALUSDT:50:1.5,USUSDT:10:5,UVXYUSDT:20:2.5,UXLINKUSDT:5:10,VANAUSDT:50:1.5,VANRYUSDT:20:4,VELODROMEUSDT:10:5,VELVETUSDT:10:5,VETUSDT:75:0.6,VFYUSDT:5:10,VICUSDT:10:5,VIDTUSDT:7:2.5,VINEUSDT:20:4.5,VIRTUALUSDT:75:1,VKTXUSDT:20:2.5,VOXELUSDT:10:5,VRTUSDT:25:2,VSTUSDT:20:2.5,VTHOUSDT:50:1.5,VUSDT:20:2.5,VVVUSDT:25:2,WALUSDT:75:1,WAVESUSDT:21:1.5,WAXPUSDT:20:2.5,WCTUSDT:25:2,WDCUSDT:20:2.5,WENUSDT:20:2.5,WETUSDT:25:2,WIFUSDT:75:1,WLDUSDT:75:1,WLFIUSDT:10:1,WMTUSDT:20:2.5,WOOUSDT:50:1.5,WUSDT:50:1.5,XAGUSDT:100:0.5,XAIUSDT:25:2,XANUSDT:25:2,XAUTUSDT:75:1,XAUUSDT:100:0.5,XBIUSDT:25:2,XCNUSDT:10:5,XEMUSDT:10:2,XIAOMIUSDT:20:2.5,XLEUSDT:20:2.5,XLMUSDT:75:1,XMRUSDT:75:1,XNYUSDT:10:5,XOMUSDT:20:2.5,XPDUSDT:100:0.5,XPINUSDT:50:1.5,XPLUSDT:75:1,XPTUSDT:100:0.5,XRPUSDT:100:0.5,XTZUSDT:75:1,XVGUSDT:50:1.5,XVSUSDT:50:1.5,YALAUSDT:5:10,YBUSDT:20:2.5,YFIIUSDT:50:1,YFIUSDT:75:1,YGGUSDT:50:1.5,ZAMAUSDT:50:1.5,ZBTUSDT:50:1.5,ZCSHUSDT:20:2.5,ZECUSDT:75:1,ZENUSDT:75:1,ZEREBROUSDT:10:5,ZESTUSDT:10:5,ZETAUSDT:50:1.5,ZHIPUUSDT:25:2,ZHONGJIUSDT:20:2.5,ZILUSDT:25:2,ZKCUSDT:25:2,ZKJUSDT:10:5,ZKPUSDT:40:2,ZKUSDT:75:1,ZMUSDT:20:2.5,ZORAUSDT:50:1.5,ZRCUSDT:10:5,ZROUSDT:75:1,ZRXUSDT:50:1.5,ZSUSDT:20:2.5,哈基米USDT:3:16.67,币安人生USDT:10:5,我踏马来了USDT:20:3,牛来USDT:10:5,龙虾USDT:10:5' };
+let levM = null;
+function levOf(sym) {
+  if (!levM) { levM = new Map(); for (const x of LEV26.s.split(',')) { const [k, a, b] = x.split(':'); if (k && +a > 0 && +b >= 0) levM.set(k, { lev: +a, mmr: +b / 100 }); } }
+  return levM.get(sym) || null;
+}
+const R26 = {
+  MOVE: 0.02, VOL: 2e6, LEV: 8, MMR: 0.025, F8: 0.001, FPER: 0.0002, FH: 2, L0: 0.003, L0MIN: 30, K5: 300e3, LAG: 15e3, POOL: 6, TOP: 5, KEEP: 8,
+  EXCL: ['BTWUSDT', '龙虾USDT', 'FRAXUSDT'], WIN: { r30: { n: 6, t: '30 phút', src: 3 }, r4h: { n: 48, t: '4 giờ', src: 4 } }
+};
+const levPass = v => !!v && v.lev >= R26.LEV && v.mmr <= R26.MMR + 1e-9;
+const rlF = v => (v > 0 ? '+' : '') + (v * 100).toFixed(3) + '%';
+// Funding theo chiều vào lệnh (quy tắc 26/12): bỏ Short khi funding quy về 8 giờ dưới −0.1% (phe Short trả quá 0.1%), hoặc mã thu mỗi 2 giờ
+// hay nhanh hơn mà kỳ này phe Short trả quá 0.02%; Long ngược lại. f8: funding quy về 8 giờ; r: funding kỳ này; fh: số giờ giữa hai lần thu.
+function rlFund(sh, f8, r, fh) {
+  const h = fh > 0 ? fh : 8, side = sh ? 'Short' : 'Long';
+  if (f8 == null || !isFinite(f8)) return { k: 'fund', ok: null, t: 'Funding chưa có số liệu' };
+  const pay = sh ? -f8 : f8, payR = sh ? -r : r, fast = h <= R26.FH;
+  const bad = pay > R26.F8 + 1e-12 || (fast && isFinite(r) && payR > R26.FPER + 1e-12);
+  const who = f8 > 0 ? 'phe Long trả' : f8 < 0 ? 'phe Short trả' : 'không phe nào trả';
+  const rule = `bỏ ${side} khi phe ${side} trả quá ${pcV(R26.F8)} mỗi 8 giờ${fast ? ` hoặc quá ${pcV(R26.FPER)} mỗi kỳ` : ''}`;
+  return { k: 'fund', ok: !bad, t: `Funding 8 giờ ${rlF(f8)} (${who}, thu mỗi ${h} giờ${fast && isFinite(r) ? `, kỳ này ${rlF(r)}` : ''}; ${rule})` };
+}
+function rlLevCk(sym) {
+  const v = levOf(sym);
+  if (!v) return { k: 'lev', ok: null, t: `Chưa có đòn bẩy tối đa và MMR bậc 1 của mã này (file ngày ${LEV26.at.slice(0, 10)})` };
+  return { k: 'lev', ok: levPass(v), t: `Đòn bẩy tối đa ${v.lev}x, MMR bậc 1 ${pcV(v.mmr)} (cần từ ${R26.LEV}x và tới ${pcV(R26.MMR)})` };
+}
+// Các mốc giá theo Cỡ A cho một mã: L0 Limit ở giá lúc đo ±0.3%, 3 bậc nhồi, chốt lời từng bước, giá thanh lý từng bước, cắt lỗ −$180 khi đủ 4 phần.
+function rlLadder(p, L, mmr, id) {
+  const e = p * (L ? 1 - R26.L0 : 1 + R26.L0), d = p > 0 ? Q.dcaLadder(L, e, 0, 0, { mmr: mmr > 0 ? mmr : Q.DCA_RULE.mmr }) : null;
+  if (!d) return '<p class="small mute">Chưa tính được các mốc giá cho mã này.</p>';
+  const r = d.r, up = L ? '+' : '−', dn = L ? '−' : '+', s = L ? 1 : -1, room = s * (d.P[d.n - 1] - d.liq0) > 0;
+  const rows = d.st.map((x, j) => `<tr><td>${j ? `Nhồi bậc ${j}<small class="mute">Limit, ${dn}${pcV(r.lv[j - 1])} so với L0</small>` : `L0 Limit<small class="mute">giá lúc đo ${dn}${pcV(R26.L0)}; hủy nếu ${R26.L0MIN} phút chưa khớp</small>`}</td>`
+    + `<td><b>${fmtP(x.px)}</b><small class="mute">thanh lý ${fmtP(x.liq)}</small></td>`
+    + `<td><b class="up">${fmtP(x.tp)}</b><small class="mute">${j ? `giá trung bình ${fmtP(x.avg)} ${up} ${pcV(r.tpf)}` : `L0 ${up} ${pcV(r.tp0)}`}; lãi ròng +${fmtU(x.win)}</small></td></tr>`).join('');
+  return `<div class="dcat rllad"><table><thead><tr><th>Lệnh ${L ? 'LONG' : 'SHORT'}</th><th>Giá</th><th>Chốt lời lúc đó</th></tr></thead><tbody>${rows}
+    <tr><td>Cắt lỗ kế hoạch<small class="mute">Market theo giá Mark, khi đã khớp đủ 4 phần</small></td><td><b class="dn">${fmtP(d.sl)}</b></td><td class="dn">mất khoảng ${fmtU(d.loss)}<small class="mute">gồm ${fmtU(r.slUsd)} theo quy tắc và phí</small></td></tr></tbody></table></div>
+    <p class="small mute rlsz">Cỡ A: Isolated ${d.lev}x, mỗi phần ký quỹ ${fmtU(d.margin)} (giá trị khoảng ${fmtU(d.leg)}; L0 ≈ ${fmtQ(d.q[0])} ${esc(id)}), đủ 4 phần ký quỹ ${fmtU(d.margin * d.n)}. Trước khi khớp đủ 4 phần, cắt lỗ bảo vệ đặt sát ngay trong giá thanh lý của bước đang có, tính lại sau mỗi bậc nhồi. Giá thanh lý tính với MMR bậc 1 ${pcV(d.mmr)}.</p>
+    ${room ? '' : `<p class="warnbox small">⚠ Giá thanh lý của L0 (${fmtP(d.liq0)}) đến trước bậc nhồi 3 (${fmtP(d.P[d.n - 1])}): không đủ chỗ nhồi đủ 3 bậc.</p>`}`;
+}
+const RL = { st: 'idle', r: null, err: null, tryAt: 0, done: 0, total: 0, open: new Set() };
+const rlSlot = t => Math.floor((t - R26.LAG) / R26.K5);
+const rlNext = t => (rlSlot(t) + 1) * R26.K5 + R26.LAG;
+try { const c = JSON.parse(localStorage.getItem('qo.rl26.v1') || 'null'); if (c && c.v === 1 && c.w && c.t > Date.now() - 864e5) RL.r = c; } catch {}
+// Một mã: nến 5 phút Binance Futures [mở lúc, o, h, l, đóng, KL, đóng lúc, …]. Chỉ dùng nến đã đóng; giá cách đó đúng 30 phút và 4 giờ
+// tìm theo giờ mở nến (6 và 48 nến trước nến cuối), không theo vị trí trong mảng.
+function rlMove(kl, now) {
+  const k = (Array.isArray(kl) ? kl : []).map(x => ({ t: +x[0], c: +x[4], ct: +x[6] })).filter(x => x.t > 0 && x.c > 0 && x.ct < now);
+  if (!k.length) return null;
+  const last = k.reduce((a, b) => b.t > a.t ? b : a), by = new Map(k.map(x => [x.t, x.c]));
+  const back = n => { const c = by.get(last.t - n * R26.K5); return c > 0 ? last.c / c - 1 : NaN; };
+  return { at: last.ct + 1, p: last.c, r30: back(R26.WIN.r30.n), r4h: back(R26.WIN.r4h.n) };
+}
+const rlGet = async u => { try { return await Q.getJSON(u, 10000); } catch (e) { if (/HTTP (418|429)/.test(e && e.message)) e.limit = true; throw e; } };
+async function rlFi(now) {   // chu kỳ thu funding từng mã: tải 1 lần mỗi giờ, dùng chung với tab 28 coin
+  const c = RLC; if (c.fi && now - c.fiAt <= 36e5) return c.fi;
+  try { const fi = await rlGet(`${R25.FAPI}/fapi/v1/fundingInfo`), m = {}; for (const x of Array.isArray(fi) ? fi : []) if (x && x.symbol && +x.fundingIntervalHours > 0) m[x.symbol] = +x.fundingIntervalHours; c.fi = m; c.fiAt = now; }
+  catch (e) { if (e && e.limit) throw e; c.fi = c.fi || {}; }
+  return c.fi;
+}
+function rlBuild(uni, now, cnt, bad) {
+  const keep = x => ({ sym: x.sym, id: x.id, p: x.p, q24: x.q24, lev: x.lev, mmr: x.mmr, r: x.r, fh: x.fh, f8: x.f8 }), w = {};
+  for (const k of Object.keys(R26.WIN)) {
+    const rows = uni.filter(x => isFinite(x[k])), by = s => (a, b) => s * (b[k] - a[k]) || (a.sym < b.sym ? -1 : a.sym > b.sym ? 1 : 0);
+    w[k] = { n: rows.length, up: rows.slice().sort(by(1)).slice(0, R26.KEEP).map(x => ({ ...keep(x), ch: x[k] })), dn: rows.slice().sort(by(-1)).slice(0, R26.KEEP).map(x => ({ ...keep(x), ch: x[k] })) };
+  }
+  return { v: 1, t: now, at: uni.reduce((a, x) => Math.max(a, x.at || 0), 0), n: uni.length, cnt, bad, w };
+}
+async function rlScan() {
+  const c = RL;
+  if (!D.live || c.st === 'busy' || pdStopLeft() > 0) return rlPaint();
+  c.st = 'busy'; c.tryAt = Date.now(); c.done = 0; c.total = 0; rlPaint();
+  const F = R25.FAPI;
+  try {
+    const now = Date.now(), fi = await rlFi(now);
+    const [syms, tk, pi] = await Promise.all([Q.t4Syms(), rlGet(`${F}/fapi/v1/ticker/24hr`), rlGet(`${F}/fapi/v1/premiumIndex`)]);
+    const V = new Map(), P = new Map(), cnt = { all: 0, ex: 0, nolev: 0, lev: 0, vol: 0 }, uni = [];
+    for (const t of Array.isArray(tk) ? tk : []) if (t && t.symbol) V.set(t.symbol, +t.quoteVolume);
+    for (const x of Array.isArray(pi) ? pi : []) if (x && x.symbol) P.set(x.symbol, x.lastFundingRate === '' || x.lastFundingRate == null ? NaN : +x.lastFundingRate);
+    for (const sym of syms) {
+      cnt.all++;
+      if (R26.EXCL.includes(sym)) { cnt.ex++; continue; }
+      const v = levOf(sym); if (!v) { cnt.nolev++; continue; } if (!levPass(v)) { cnt.lev++; continue; }
+      const q = V.get(sym); if (!(q >= R26.VOL)) { cnt.vol++; continue; }
+      const r = P.has(sym) ? P.get(sym) : NaN, fh = fi[sym] || 8;
+      uni.push({ sym, id: sym.slice(0, -4), q24: q, lev: v.lev, mmr: v.mmr, r, fh, f8: isFinite(r) ? r * 8 / fh : NaN });
+    }
+    c.total = uni.length; rlPaint();
+    let k = 0, lim = null, bad = 0;
+    const one = async x => {
+      try { const m = rlMove(await rlGet(`${F}/fapi/v1/klines?symbol=${encodeURIComponent(x.sym)}&interval=5m&limit=52`), Date.now()); if (m) Object.assign(x, m); else bad++; }
+      catch (e) { if (e && e.limit) lim = e; else bad++; }
+      c.done++; if (c.done % 40 === 0) rlPaint();
+    };
+    const work = async () => { while (k < uni.length && !lim) await one(uni[k++]); };
+    await Promise.all(Array.from({ length: R26.POOL }, work));
+    if (lim) throw lim;
+    c.r = rlBuild(uni, now, cnt, bad); c.err = null;
+    try { localStorage.setItem('qo.rl26.v1', JSON.stringify(c.r)); } catch {}
+  } catch (e) {
+    const limit = !!(e && e.limit) || /HTTP (418|429)/.test(String(e && e.message));
+    if (limit) try { localStorage.setItem('qo.upstop.v1', String(Date.now())); } catch {}
+    c.err = limit ? 'Binance báo giới hạn số lượt gọi' : String((e && e.message) || e).slice(0, 60);
+  }
+  c.st = 'idle'; RLC.html = ''; rlPaint();
+}
+// Mã khớp quy tắc ở một phía: mã mạnh nhất vượt ngưỡng mà đạt bộ lọc funding theo chiều (khối lượng, đòn bẩy và MMR đã lọc từ đầu)
+const rlHits = (W, sh) => W[sh ? 'up' : 'dn'].filter(x => sh ? x.ch >= R26.MOVE - 1e-12 : x.ch <= -R26.MOVE + 1e-12).slice(0, R26.TOP);
+const rlPick = (W, sh) => rlHits(W, sh).find(x => rlFund(sh, x.f8, x.r, x.fh).ok === true) || null;
+function rlSide(W, k, sh) {
+  const L = !sh, win = R26.WIN[k].t, all = W[sh ? 'up' : 'dn'], hit = rlHits(W, sh), pk = rlPick(W, sh), cl = sh ? 'up' : 'dn';
+  const ttl = `<p class="rlst">${sh ? `<b class="up">Tăng mạnh nhất</b> trong ${win} → quy tắc xét <b>SHORT</b>` : `<b class="dn">Giảm mạnh nhất</b> trong ${win} → quy tắc xét <b>LONG</b>`}</p>`;
+  if (!hit.length) { const b = all[0]; return `<div class="rlside" data-sd="${sh ? 'S' : 'L'}">${ttl}<p class="rlnone">Chưa mã nào ${sh ? 'tăng' : 'giảm'} từ 2% trong ${win}${b ? `; mạnh nhất lúc này ${esc(b.id)} ${fmtPct(b.ch * 100)}` : ''}, nên theo quy tắc chưa có lệnh ${sh ? 'Short' : 'Long'} mới.</p></div>`; }
+  const ck = x => [{ k: 'vol', ok: true, t: `Khối lượng 24 giờ ${fmtUsd(x.q24)} (cần từ ${fmtUsd(R26.VOL)})` }, rlLevCk(x.sym), rlFund(sh, x.f8, x.r, x.fh)];
+  const li = z => `<li class="${z.ok === false ? 'no' : z.ok ? 'ok' : 'na'}" data-k="${z.k}">${z.ok === false ? '✗' : z.ok ? '✓' : '?'} ${z.t}</li>`;
+  const skip = pk ? hit.slice(0, hit.indexOf(pk)) : hit;
+  const note = !pk ? `<p class="rlv dn">${hit.length} mã vượt 2% nhưng chưa mã nào đạt bộ lọc funding, nên theo quy tắc chưa có lệnh ${sh ? 'Short' : 'Long'} mới.</p>`
+    : skip.length ? `<p class="small rlskip">${skip.map(x => esc(x.id)).join(', ')} mạnh hơn nhưng không đạt bộ lọc funding, nên mã đầu tiên đạt lọc là ${esc(pk.id)}.</p>` : '';
+  const rows = hit.map(x => {
+    const c = ck(x), h = `<b>${esc(x.id)}</b> <b class="${cl}">${fmtPct(x.ch * 100)}</b> trong ${win} · giá lúc đo ${fmtP(x.p)}`;
+    if (x === pk) return `<div class="rlrow rlpick" data-rl="${esc(x.id)}"><p class="rlh">${h} <span class="rltag">Khớp quy tắc</span></p><ul class="rlck">${c.map(li).join('')}</ul>${rlLadder(x.p, L, x.mmr, x.id)}</div>`;
+    const key = `${k}:${sh ? 'S' : 'L'}:${x.sym}`, f = c[2];
+    return `<details class="rlmore" data-rk="${esc(key)}"${RL.open.has(key) ? ' open' : ''}><summary><span class="rlsum">${h} · <span class="${f.ok === false ? 'dn' : 'mute'}">${f.ok === false ? '✗ funding không đạt' : f.ok ? (pk && hit.indexOf(x) > hit.indexOf(pk) ? 'mã kế tiếp' : 'đạt lọc') : '? chưa có funding'}</span></span></summary><ul class="rlck">${c.map(li).join('')}</ul>${rlLadder(x.p, L, x.mmr, x.id)}</details>`;
+  }).join('');
+  return `<div class="rlside" data-sd="${sh ? 'S' : 'L'}">${ttl}${note}${rows}</div>`;
+}
+const RL_HEAD0 = 'Top 30 phút, Top 4 giờ, 28 coin và số nghiên cứu · mở bảng để tải từ Binance';
+function rlWinHead(k) {
+  if (!D.live) return 'Cần dữ liệu thật từ Binance';
+  const R = RL.r, win = R26.WIN[k].t, prog = RL.total ? `${RL.done}/${RL.total} mã` : 'danh sách mã';
+  if (!R) return RL.st === 'busy' ? `Đang đo ${prog}…` : RL.err ? `Chưa tải được (${esc(RL.err)})` : RL_HEAD0;
+  const W = R.w[k], one = sh => { const x = rlPick(W, sh); return x ? `<b class="${sh ? 'up' : 'dn'}">${esc(x.id)} ${fmtPct(x.ch * 100)}</b> → ${sh ? 'Short' : 'Long'}` : ''; };
+  const a = [one(true), one(false)].filter(Boolean);
+  return `Top ${win}: ${a.length ? a.join(' · ') : 'chưa mã nào khớp quy tắc'} · số lúc ${r25Hm(R.at || R.t)}${RL.st === 'busy' ? ` · đang đo lại ${prog}…` : ''}`;
+}
+function rlWinInner(k) {
+  if (!D.live) return '<p class="mute">Bảng này cần dữ liệu thật từ Binance (app đang dùng dữ liệu giả lập).</p>';
+  const R = RL.r, left = pdStopLeft(), K = R26.WIN[k], win = K.t;
+  const intro = `<p>Nguồn ${K.src} của quy tắc 26/12: so giá lúc này với giá đúng ${win} trước (${K.n} nến 5 phút đã đóng) trên mọi mã đạt lọc cơ bản. Mã <b class="up">tăng mạnh nhất, từ 2% trở lên</b> thì quy tắc xét <b>Short</b>; mã <b class="dn">giảm mạnh nhất, từ 2% trở lên</b> thì xét <b>Long</b>. Nguồn này chạy cả ngày, không chờ 20 phút đầu nến 4h. Bảng áp dụng đúng quy tắc và tính sẵn các mốc giá theo Cỡ A, không đặt lệnh giúp bạn.</p>`;
+  const stopMsg = left > 0 ? `<p class="warn">Binance đang giới hạn số lượt gọi. App sẽ thử lại sau khoảng ${Math.max(1, Math.ceil(left / 60000))} phút.</p>` : '';
+  const prog = RL.st === 'busy' ? `<p class="mute rlprog">Đang đo ${RL.total ? `${RL.done}/${RL.total} mã` : 'danh sách mã'} từ Binance…</p>` : '';
+  if (!R) return intro + prog + (RL.err && RL.st !== 'busy' ? `<p class="dn">Chưa tải được số liệu (${esc(RL.err)}).</p>` : '') + stopMsg;
+  const W = R.w[k], c = R.cnt || {};
+  const base = `<p class="small mute rlbase">Lọc cơ bản: ${R.n} mã đạt (đòn bẩy tối đa từ ${R26.LEV}x và MMR bậc 1 tới ${pcV(R26.MMR)} theo file Binance ngày ${LEV26.at}, khối lượng 24 giờ từ ${fmtUsd(R26.VOL)}). Đã bỏ ${c.lev || 0} mã không đạt đòn bẩy hoặc MMR, ${c.vol || 0} mã khối lượng thấp, ${c.ex || 0} mã quy tắc loại riêng (BTW, 龙虾, FRAX)${c.nolev ? `, ${c.nolev} mã chưa có trong file đòn bẩy` : ''}${R.bad ? `; ${R.bad} mã chưa tải được nến` : ''}. Chỉ xét hợp đồng coin, không xét cổ phiếu, vàng hay ngoại tệ.</p>`;
+  const busy = RL.st === 'busy' ? ' · đang đo lại…' : '', lastErr = RL.err ? ` · lần đo gần nhất chưa được (${esc(RL.err)})` : '';
+  return `${intro}${prog}<div class="rlsides">${rlSide(W, k, true)}${rlSide(W, k, false)}</div>${base}${stopMsg}
+    <p class="small mute">Chưa kiểm trong app (cần tài khoản của bạn): số dư trống từ $250 trước khi mở mã mới, tối đa 20 mã cùng lúc, nghỉ 4 giờ sau khi đóng cùng mã, mã đang có lệnh.</p>
+    <p class="small warnbox">⚠ Thắng ${k === 'r30' ? '91.47%' : '90.05%'} và lời ${k === 'r30' ? '+$3,134.61' : '+$1,710.68'} trong 54 ngày là số bina đo cho phía Short, app chưa đo lại; phía Long chưa được đo (xem tab 📚).</p>
+    <p class="small mute rlsrc">Nguồn: Binance Futures, đo lúc ${pdT(R.at || R.t)} trên nến 5 phút đã đóng${busy}${lastErr}; tự đo lại lúc ${r25Hm(rlNext(Date.now()))} nếu bảng này đang mở. Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro.</p>`;
+}
+// Tab 📚: quy tắc 26/12, Cỡ A, bộ lọc an toàn, số đo của bina (ghi rõ app chưa đo lại) và số app đã tự đo trước khi tạm dừng kiểm thử.
+const RL_DOC_HEAD = 'Quy tắc 26/12, Cỡ A, bộ lọc an toàn và số nghiên cứu của bina';
+const RL_LB = [   // bảng 11 mốc của bina: mốc, lệnh đóng (chốt lời / cắt lỗ), thắng, lời ròng, sụt tối đa, PF, nửa đầu, nửa sau
+  ['15 phút', '586 (517 / 69)', '88.23%', '−$1,274.34', '$2,152.65', '0.90', '−$224 (88.3%)', '−$1,051 (88.1%)'],
+  ['30 phút', '539 (493 / 46)', '91.47%', '+$3,134.61', '$551.46', '1.38', '+$1,233 (91.3%)', '+$1,901 (91.6%)', 1],
+  ['1 giờ', '504 (439 / 65)', '87.10%', '−$1,292.29', '$2,255.96', '0.89', '−$100 (88.4%)', '−$1,192 (85.9%)'],
+  ['2 giờ', '645 (564 / 81)', '87.44%', '−$2,559.57', '$3,395.05', '0.83', '−$322 (89.3%)', '−$2,237 (86.4%)'],
+  ['3 giờ', '578 (525 / 53)', '90.83%', '+$1,594.70', '$1,031.07', '1.17', '−$313 (89.3%)', '+$1,908 (91.9%)'],
+  ['4 giờ', '643 (579 / 64)', '90.05%', '+$1,710.68', '$1,144.36', '1.15', '+$165 (89.1%)', '+$1,546 (90.9%)', 1],
+  ['6 giờ', '696 (619 / 77)', '88.94%', '−$452.41', '$2,658.14', '0.97', '+$210 (89.6%)', '−$662 (88.5%)'],
+  ['8 giờ', '692 (615 / 77)', '88.87%', '−$308.98', '$1,966.57', '0.98', '+$134 (88.8%)', '−$443 (88.9%)'],
+  ['12 giờ', '559 (505 / 54)', '90.34%', '+$439.80', '$2,284.33', '1.05', '−$319 (89.2%)', '+$759 (91.4%)'],
+  ['24 giờ', '596 (529 / 67)', '88.76%', '−$1,471.50', '$3,087.59', '0.88', '−$520 (89.1%)', '−$951 (88.5%)'],
+  ['Nến 4h cố định (để so)', '602 (530 / 72)', '88.04%', '−$1,786.39', '$2,982.78', '0.86', '−$1,774 (87.1%)', '−$12 (88.8%)']
+];
+function rlDoc() {
+  const w = r25Win(Date.now()), sgn = v => /^[−-]/.test(v) ? 'dn' : /^\+/.test(v) ? 'up' : '';
+  const td = v => `<td class="${sgn(v)}">${esc(v)}</td>`;
+  const lb = RL_LB.map(r => `<tr${r[8] ? ' class="rlbest"' : ''}><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td>${td(r[3])}<td>${esc(r[4])}</td><td>${esc(r[5])}</td>${td(r[6])}${td(r[7])}</tr>`).join('');
+  return `<div class="rldoc">
+    <h4>Quy tắc 26/12 (theo tài liệu của bina, chủ app gửi lúc 15:48 ngày 26/12/2026)</h4>
+    <p>Bốn nguồn tín hiệu chạy song song, quét mỗi 5 phút, cả ngày:</p>
+    <ol>
+      <li><b>Bảng Tín hiệu của app</b> (bên dưới): chỉ dùng nhãn “Tín hiệu SHORT mạnh” và “Tín hiệu LONG mạnh” có chấm xanh hoặc vàng; bỏ tín hiệu thường, “Nghiêng”, “Chờ”, chấm đỏ và mã có khối lượng dưới $2 triệu mỗi ngày. Không mở lệnh mới trong 20 phút đầu nến 4h (${w.inWin ? `<b class="warn">lúc này đang trong 20 phút đầu, tới ${r25Hm(w.open)}</b>` : `lúc này đã qua 20 phút đầu của nến 4h mở lúc ${r25Hm(w.t4)}`}).</li>
+      <li><b>28 coin CLASSIC, 2 chiều</b> (tab 📐 28 coin): nến 4h đang chạy tăng quá 2% thì xét Short, giảm quá 2% thì xét Long, tối đa 1 Short và 1 Long mỗi lượt; khối lượng 24 giờ từ $10 triệu; bỏ khi đã có từ 5 nến 1 giờ cùng màu liền nhau; giá Futures chênh giá chỉ số trong ±1.5%; hợp đồng mở trong 1 giờ tăng tối đa 15%; hợp đồng mở tối đa 30% vốn hóa. Không mở lệnh mới trong 20 phút đầu nến 4h.</li>
+      <li><b>Top 30 phút, 2 chiều</b> (tab ⚡): so giá lúc này với đúng 30 phút trước (6 nến 5 phút). Mã tăng mạnh nhất, từ 2% trở lên, thì xét Short; mã giảm mạnh nhất, từ 2% trở lên, thì xét Long. Không chờ 20 phút đầu nến 4h.</li>
+      <li><b>Top 4 giờ, 2 chiều</b> (tab 🕓): như nguồn 3 nhưng so với đúng 4 giờ trước (48 nến 5 phút).</li>
+    </ol>
+    <p><b>Cỡ A</b> (giống quy tắc 25/12): One-way, Isolated 8x, mỗi phần ký quỹ $60 (giá trị khoảng $480), tối đa 4 phần ($240 mỗi mã). L0 là lệnh Limit ở giá × 1.003 với Short, giá × 0.997 với Long, hủy nếu 30 phút chưa khớp. 3 bậc nhồi Limit cách L0 5.625%, 7.5% và 9.375% (Short ở trên, Long ở dưới). Chốt lời Limit: 2.5% từ L0 khi chưa nhồi (lãi ròng khoảng +$11.81), 3.5% từ giá trung bình sau khi khớp ít nhất 1 bậc. Cắt lỗ Market theo giá Mark, đóng cả vị thế: −$180 khi đủ 4 phần; trước đó đặt cắt lỗ bảo vệ sát ngay trong giá thanh lý (phía ngoài bậc nhồi 3), tính lại sau mỗi bậc nhồi.</p>
+    <p><b>Bộ lọc an toàn:</b> tối đa 20 mã cùng lúc; số dư trống từ $250 trước khi mở mã mới; đòn bẩy tối đa từ 8x và MMR bậc 1 tới 2.5% (đủ chỗ nhồi 3 bậc trước giá thanh lý); funding theo chiều: bỏ Short khi funding 8 giờ dưới −0.10%, bỏ Long khi trên +0.10%, hoặc mã thu funding mỗi 2 giờ hay nhanh hơn mà phí phải trả quá 0.02% mỗi kỳ; nghỉ 4 giờ sau khi đóng cùng mã; loại BTWUSDT, 龙虾USDT, FRAXUSDT.</p>
+    <p class="small mute">App kiểm được: nến, khối lượng, funding, hợp đồng mở, đòn bẩy tối đa và MMR bậc 1 (file Binance ngày ${LEV26.at}, ${LEV26.n} mã USDT-M; mã niêm yết sau ngày này chưa có số nên chưa xét). App không kiểm được vì cần tài khoản của bạn: số dư trống, số mã đang mở, giờ đóng lệnh gần nhất của từng mã.</p>
+    <h4>Số do bina đo (app chưa đo lại)</h4>
+    <p class="small">So sánh 11 mốc đo, 2/11 07:05 tới 26/12 13:30 (54 ngày), 418 coin đạt lọc, chỉ đo phía Short mã tăng mạnh nhất từ 2%, tối đa 2 lệnh cùng lúc, Cỡ A, đã trừ phí (Limit 0.02%, Market 0.05%) và funding. PF là tổng lãi chia tổng lỗ, trên 1 là có lãi.</p>
+    <div class="rlscroll"><table><thead><tr><th>Mốc</th><th>Lệnh đóng (chốt lời / cắt lỗ)</th><th>Thắng</th><th>Lời ròng</th><th>Sụt tối đa</th><th>PF</th><th>Nửa đầu</th><th>Nửa sau</th></tr></thead><tbody>${lb}</tbody></table></div>
+    <p class="small">Theo bina, chỉ hai mốc 30 phút và 4 giờ có lãi ở cả hai nửa kỳ, và chủ app đã duyệt dùng cả hai mốc theo 2 chiều.</p>
+    <p class="small"><b>28 coin CLASSIC, 2 chiều, 60 ngày</b> (27/10 tới 26/12/2026): 272 lệnh khớp, 243 chốt lời và 23 cắt lỗ, thắng 91.4%, lời ròng +$1,029, sụt tối đa $870. Nửa đầu thắng 88.9%, −$135; nửa sau 93.6%, +$1,164. Short 174 lệnh thắng 94.3%, +$1,472; Long 92 lệnh thắng 85.9%, −$443. Ngưỡng thử thêm: Short 2.5% / Long 3%: 267 lệnh, thắng 93.2%, +$1,869, sụt tối đa $692; Short 3% / Long 2.5%: 238 lệnh, thắng 93.1%, +$1,652, sụt tối đa $549. Quy tắc hiện tại vẫn dùng 2% cho cả hai chiều.</p>
+    <p class="small"><b>bina kiểm bảng Tín hiệu của app</b> (bản 21.26, 99 coin, 60% đầu để chọn, 40% sau để kiểm, phí 0.10% hai chiều): Short từ $5 triệu: phần kiểm 278 lệnh, thắng 77.70%, +0.186% mỗi lệnh; Short từ $10 triệu: 209 lệnh, 77.99%, +0.189%; Long: 157 lệnh, 70.70%, −0.211%; cách S4 (ATR 2.0× / 1.5×): 243 lệnh, 56.38%, +0.578%. Trên 89 lệnh thật: 28.1% đi ngược quá 0.5% trong 5 phút đầu; trong 30 phút đầu, 58.4% đi ngược quá 0.5% và 30.3% quá 1% (giữa là 0.59%).</p>
+    <p class="small warnbox">⚠ Cách đọc số của bina: (1) app chưa đo lại vì chủ app tạm dừng kiểm thử từ 26/12 16:15; (2) bảng 11 mốc chỉ đo phía Short, phía Long của nguồn 3 và 4 chưa được đo; (3) mốc 30 phút là mốc tốt nhất trong 11 mốc thử trên cùng 54 ngày, mà chọn mốc tốt nhất sau khi xem kết quả thì kết quả sau này thường thấp hơn; (4) thắng khoảng 90% vì chốt lời gần và có chỗ nhồi, còn mỗi lần cắt lỗ đủ 4 phần mất khoảng $180 cộng phí, bằng khoảng 15 lần chốt lời L0.</p>
+    <h4>Số app tự đo (xong trước khi tạm dừng kiểm thử)</h4>
+    <ul class="small">
+      <li>Bảng Tín hiệu (dòng 🧪 dưới tiêu đề bảng): 9 giai đoạn từ 7/2023 tới 12/2026, thắng 70–73.5%, cần trên 74.5% mới có lãi sau phí, nên cả 9 giai đoạn đều lỗ sau phí.</li>
+      <li>Nến 4h ±2% trên 28 coin (quy tắc 25/12, 25/3–25/12/2026, tối đa 6 coin cùng lúc): chốt lời 89.0% số lệnh khớp, vào ngẫu nhiên cùng giờ 89.2%, trung bình −$0.10 mỗi lệnh.</li>
+      <li>9 vòng thử cách vào lệnh khác (25 và 26/12, trên dữ liệu chưa dùng): chưa cách nào đạt đủ tiêu chí ghi trước (có lãi sau phí, hơn vào lệnh ngẫu nhiên và hơn cách đang dùng).</li>
+      <li>⏱ Giá sau 30 phút, 1 giờ, 4 giờ: khoảng 8/10 chứa giá thật 81–83% số lần (28 coin và 486 coin).</li>
+    </ul>
+    <p class="small mute">Hai bên đo ở các kỳ khác nhau và theo cách khác nhau, nên số có thể khác nhau. Khi chủ app cho chạy kiểm thử lại, app có thể đo riêng nguồn 3 và 4 trên dữ liệu chưa dùng. Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro.</p>
+  </div>`;
+}
+const RL_TABS = ['r30', 'r4h', 'c28', 'doc'];
+const rlTab = () => RL_TABS.includes(S.rlTab) ? S.rlTab : 'r30';
+function rlPaint() {
+  const b = $('rlBox'), o = $('rlBody'), h = $('rlHead'); if (!b) return;
+  const t = rlTab();
+  for (const x of document.querySelectorAll('#rlTabs [data-rt]')) { const on = x.dataset.rt === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); }
+  const hh = t === 'c28' ? r25Head() : t === 'doc' ? RL_DOC_HEAD : rlWinHead(t);
+  if (h && hh !== RLC.head) { RLC.head = hh; h.innerHTML = hh; }
+  if (o && b.open) { const x = t === 'c28' ? r25Inner() : t === 'doc' ? rlDoc() : rlWinInner(t); if (x !== RLC.html) { RLC.html = x; o.innerHTML = x; } }
+}
+const rlDue = () => (!RL.r || rlSlot(RL.r.t) !== rlSlot(Date.now())) && (!RL.tryAt || Date.now() - RL.tryAt >= 60e3);
+function rlTick() {   // mỗi 5 giây: vẽ lại; tab 28 coin làm mới mỗi phút, tab Top 30 phút / 4 giờ đo lại mỗi 5 phút, chỉ khi bảng mở và app ở phía trước
   const b = $('rlBox'); if (!b) return;
-  if (!b.open || document.hidden) return r25Paint();   // bảng đóng: chỉ cập nhật dòng phụ (không gọi mạng)
-  if (D.live && RLC.st !== 'busy' && pdStopLeft() <= 0 && r25Due()) r25Load(); else r25Paint();
-}, 5000);
+  if (!b.open || document.hidden) return rlPaint();
+  const t = rlTab();
+  if (D.live && pdStopLeft() <= 0) {
+    if (t === 'c28' && RLC.st !== 'busy' && r25Due()) return r25Load();
+    if ((t === 'r30' || t === 'r4h') && RL.st !== 'busy' && rlDue()) return rlScan();
+  }
+  rlPaint();
+}
+setInterval(rlTick, 5000);
 $('rlBox').open = !!S.rlOpen;
 $('rlBox').addEventListener('toggle', () => {
   const o = $('rlBox').open; if (!!S.rlOpen !== o) { S.rlOpen = o; save(); }
-  if (o) { RLC.html = ''; r25Paint(); if (D.live && RLC.st !== 'busy' && r25Due()) r25Load(); }
+  if (o) { RLC.html = ''; rlTick(); }
 });
-r25Paint();
+$('rlTabs').addEventListener('click', e => {
+  const x = e.target.closest('[data-rt]'); if (!x || !RL_TABS.includes(x.dataset.rt)) return;
+  if (S.rlTab !== x.dataset.rt) { S.rlTab = x.dataset.rt; save(); }
+  RLC.html = ''; RLC.head = ''; rlTick();
+});
+$('rlBody').addEventListener('toggle', e => {   // nhớ các dòng đang mở để lần vẽ lại sau không đóng mất
+  const d = e.target; if (d && d.matches && d.matches('details[data-rk]')) { if (d.open) RL.open.add(d.dataset.rk); else RL.open.delete(d.dataset.rk); }
+}, true);
+rlPaint();
 /* ---------- Bản 21.25: 💸 coin có phí funding cao: phe nào đang trả, chu kỳ thu từng mã, phí ước tính (chỉ để xem) ---------- */
 // Chủ app 26/12 09:04: "cảnh báo những coin trả phí cao funding cao". Không đổi tín hiệu, điểm hay màu đèn (đèn vẫn dùng FUND ở trên).
 // Mỗi lượt: premiumIndex toàn sàn (10 trọng số); fundingInfo 1 lần mỗi giờ (mã nào thu mỗi 1, 4 hay 8 giờ; mã không có trong fundingInfo thu mỗi 8 giờ).
@@ -3469,7 +3704,7 @@ function fwInner() {
   const left = pdStopLeft(), { R, L, S } = fwParts();
   const stopMsg = left > 0 ? `<p class="warn">Binance đang giới hạn số lượt gọi. App sẽ thử lại sau khoảng ${Math.max(1, Math.ceil(left / 60000))} phút.</p>` : '';
   const intro = '<p>Funding là phí mà phe Long và phe Short trả cho nhau trên Binance Futures (sàn không thu khoản này). <b>Funding dương: phe Long trả</b> cho phe Short. <b>Funding âm: phe Short trả</b> cho phe Long. Mức thường gặp là 0.010% mỗi 8 giờ.</p>'
-    + '<p>Bảng liệt kê các hợp đồng USDT có funding quy về 8 giờ từ ±0.100% (gấp 10 lần mức thường) trở lên. Từ ±0.500% mỗi 8 giờ ghi là <b class="dn">rất cao</b>; đây cũng là giới hạn funding trong quy tắc 25/12 của bạn (bảng 📐).</p>';
+    + '<p>Bảng liệt kê các hợp đồng USDT có funding quy về 8 giờ từ ±0.100% (gấp 10 lần mức thường) trở lên. Từ ±0.500% mỗi 8 giờ ghi là <b class="dn">rất cao</b>. Quy tắc 26/12 (bảng 📐) chặt hơn với phe phải trả: bỏ Short khi funding 8 giờ dưới −0.100%, bỏ Long khi trên +0.100%.</p>';
   if (!R) return intro + (FWC.st === 'busy' ? '<p class="mute">Đang tải funding toàn sàn từ Binance…</p>' : FWC.err ? `<p class="dn">Chưa tải được số liệu (${esc(FWC.err)}).</p>` : '') + stopMsg;
   const cnt = {}; for (const x of R.list) cnt[x.h] = (cnt[x.h] || 0) + 1;
   const hs = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || a - b);

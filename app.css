@@ -483,6 +483,32 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .rlck li.na{color:var(--mute)}
 .rlv{font-weight:600}
 @media(max-width:420px){.rlout{font-size:13.5px}.rlck li{font-size:12.5px;padding:2px 6px}}
+/* Bản 21.29: ô 📐 quy tắc 26/12, 4 tab (Top 30 phút, Top 4 giờ, 28 coin, 📚) */
+.rltabs{margin:2px 0 6px}
+.rlsides{display:grid;gap:2px 18px}
+@media(min-width:1100px){.rlsides{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.rlside{min-width:0}
+.rlout .rlst{margin:10px 0 2px;font-weight:600}
+.rlpick{border:1px solid var(--acc);border-radius:10px;padding:8px 10px;margin:6px 0;background:var(--panel2)}
+.rlpick.rlrow{border-top:1px solid var(--acc)}
+.rltag{display:inline-block;padding:0 8px;border:1px solid var(--acc);border-radius:99px;color:var(--acc);font-size:12px;font-weight:700;line-height:1.5;white-space:nowrap}
+.rlmore{border-top:1px solid var(--line);padding:2px 0}
+/* ô .t4box đặt mọi summary bên trong thành lưới và tô chữ đậm con trực tiếp: dòng phụ có thể mở ra dùng khối thường, chữ bọc trong span */
+.t4box .rlmore>summary{display:block;cursor:pointer;padding:6px 0;min-height:32px}
+.rlmore>summary::before{content:"▸ ";color:var(--mute)}
+.rlmore[open]>summary::before{content:"▾ "}
+.rlmore[open]>summary{padding-bottom:4px}
+.rllad table{font-size:13px}
+.rlout .rlsz{margin-top:4px}
+.rldoc h4{margin:14px 0 4px;font-size:15px}
+.rldoc ol,.rldoc ul{margin:4px 0;padding-left:22px}
+.rldoc li{margin:4px 0}
+.rlscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px 0;border:1px solid var(--line);border-radius:8px}
+.rlscroll table{border-collapse:collapse;font-size:13px;min-width:660px;width:100%}
+.rlscroll th,.rlscroll td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.rlscroll th{font-weight:500;color:var(--mute)}
+.rlscroll th:first-child,.rlscroll td:first-child{text-align:left}
+.rlscroll tr.rlbest td{font-weight:700;background:var(--panel2)}
 .t4head .t4i{white-space:nowrap}
 .t4out{margin-top:8px}
 .t4out table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
