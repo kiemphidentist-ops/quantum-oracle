@@ -664,3 +664,117 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 :root[data-skin=light] .jbar i.now{background:#d99a00}
 :root[data-skin=light] .pdbox{border-color:var(--line)}
 @media (prefers-reduced-motion:reduce){:root[data-skin=light] .logo .lt2,:root[data-skin=light] button.pri::after{animation:none}:root[data-skin=light] button.pri::after{display:none}}
+/* Bản 21.27: giao diện "Xanh navy vàng kim" (mặc định), theo bảng màu trong ảnh mẫu chủ app chọn: thanh trên cùng xanh navy bo tròn đáy, ánh xanh dương ở góc phải;
+   thẻ tóm tắt màn hình tín hiệu và thẻ Danh mục vàng ánh kim có vệt sáng, chữ nâu đen; nền xám xanh rất nhạt, thẻ trắng bo tròn;
+   nút chính xanh dương đậm, nút phụ xanh nhạt; nhãn nhỏ nền nhạt: xanh lá (Long, đạt), đỏ (Short, lỗi), vàng kem (chờ, cảnh báo).
+   Chữ xanh lá chỉ dành cho Long, lãi và điều tốt; đỏ cho Short và lỗ. Ba màu đèn giữ nguyên.
+   Cài đặt › Giao diện để đổi sang Sáng ánh kim (bản 21.26), Tối ánh kim hoặc Tối xanh (như trước). */
+:root[data-skin=navy]{--bg:#f3f5fa;--panel:#fff;--panel2:#edf1f8;--line:#e1e6ef;--ink:#10182b;--mute:#55607a;--up:#12613a;--dn:#a32a1c;--flat:#5f6b82;--acc:#17408f;--warn:#8a5a00;--g1:#fff3cf;--g2:#f2dc95;--g3:#c7a13b;--g4:#8a6420;--gline:#e6eaf2;--gtint:#e9eef8;--cv-grid:#e4e9f1;--cv-text:#55607a;--cv-e20:#c98a00;--cv-e50:#2f6fe0;--cv-e200:#8a5cd6;--cv-entry:#d97706;--cv-sl:#c42841;--cv-tp:#00754d;--cv-last:#17408f;--cv-price:#10182b;--cv-med:#c98a00;--cv-poc:#8f6300;--cv-pocl:rgba(176,120,0,.8);--cv-cvdp:#6b7891;--cv-track:#e6ebf3;--cv-zk:.55}
+:root[data-skin=navy],:root[data-skin=navy][data-theme]{color-scheme:light}
+:root[data-skin=navy] body{background:var(--bg)}
+/* thanh trên cùng: xanh navy, sáng dần về góc phải trên, bo tròn đáy; nút trong thanh là ô trắng mờ; biến màu tối chỉ trong thanh này */
+:root[data-skin=navy] header{--ink:#eef2fb;--mute:#aab6cf;--line:#2c3d68;--panel:#0f2350;--panel2:#16295a;--acc:#e2b84f;--up:#6ff0b4;--dn:#ff6b7a;--warn:#ffb020;--lgap:#091530;color-scheme:dark;color:var(--ink);background:radial-gradient(360px 150px at 100% 0,rgba(45,98,200,.5),rgba(45,98,200,0) 72%),linear-gradient(200deg,#1a4596 0%,#11306d 35%,#0a1a3d 70%,#070e21 100%);border-bottom-color:transparent;border-radius:0 0 22px 22px;box-shadow:0 12px 26px -16px rgba(7,14,33,.6)}
+:root[data-skin=navy] header .chip,:root[data-skin=navy] header button.ghost{background:rgba(255,255,255,.1);border-color:transparent}
+:root[data-skin=navy] .simbar{border-radius:0 0 22px 22px}
+:root[data-skin=navy] .logo svg{filter:drop-shadow(0 0 9px rgba(243,210,124,.45))}
+:root[data-skin=navy] .logo .lt1{color:#e6d2a4}
+:root[data-skin=navy] .logo .lt2{background:linear-gradient(100deg,#c2913a 0%,#f3d27c 32%,#fff4cf 46%,#f3d27c 60%,#c2913a 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;animation:qoGlint 7s linear infinite}
+/* thanh dưới: trắng, mục đang mở xanh dương đậm */
+:root[data-skin=navy] nav.tabs{background:rgba(255,255,255,.97);border-top:1px solid #e3e8f0;box-shadow:0 -8px 24px -18px rgba(16,24,43,.3)}
+:root[data-skin=navy] nav.tabs a{color:#55607a}
+:root[data-skin=navy] nav.tabs a.on{color:#17408f;font-weight:600}
+:root[data-skin=navy] nav.tabs a.on svg{color:#17408f}
+/* dòng lưu ý cuối trang: vàng kem, chữ nâu */
+:root[data-skin=navy] .disc{background:#f8ebc4;color:#5a4300;border-top:1px solid #ecd9a0}
+:root[data-skin=navy] .disc .dx{color:#5a4300}
+:root[data-skin=navy] .discbtn{background:#f8ebc4;color:#5a4300;border-color:#ecd9a0;box-shadow:0 2px 8px rgba(16,24,43,.15)}
+/* thẻ: trắng, bo tròn, viền rất nhạt, bóng mềm */
+:root[data-skin=navy] .card{background:#fff;border-color:#e6eaf2;border-radius:16px;box-shadow:0 1px 2px rgba(16,24,43,.04),0 10px 26px -20px rgba(16,24,43,.32)}
+:root[data-skin=navy] h2,:root[data-skin=navy] .t4box summary>b{color:#10182b}
+:root[data-skin=navy] h3{color:#17408f}
+/* thẻ tóm tắt đầu màn hình tín hiệu: vàng ánh kim, vệt sáng lướt qua; LONG, SHORT, xu hướng BTC và số trong vùng vào thành nhãn nhỏ nền nhạt */
+:root[data-skin=navy] .sumbar{position:relative;isolation:isolate;overflow:hidden;padding:8px 11px;border-radius:16px;background:linear-gradient(120deg,#c7a13b 0%,#e0c26a 18%,#f3df9b 34%,#e2c56c 52%,#efd88f 70%,#d8b451 88%,#c9a23e 100%);border:1px solid #c29c3e;box-shadow:inset 0 1px 0 rgba(255,250,225,.7),0 10px 22px -12px rgba(140,100,20,.55);color:#221a03}
+:root[data-skin=navy] .sumbar::after{content:'';position:absolute;top:0;bottom:0;left:-35%;width:28%;background:linear-gradient(105deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.55) 50%,rgba(255,255,255,0) 100%);transform:skewX(-18deg);animation:qoSweep 8s ease-in-out infinite;pointer-events:none;z-index:-1}
+@keyframes qoSweep{0%,70%{transform:skewX(-18deg) translateX(0)}100%{transform:skewX(-18deg) translateX(560%)}}
+:root[data-skin=navy] .sumbar b.up,:root[data-skin=navy] .sumbar b.dn,:root[data-skin=navy] .sumbar b.warn{display:inline;padding:1px 7px;border-radius:99px;white-space:nowrap;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+:root[data-skin=navy] .sumbar b.up{background:#dff1e6;color:#12613a}
+:root[data-skin=navy] .sumbar b.dn{background:#fbe0db;color:#8f2316}
+:root[data-skin=navy] .sumbar b.warn{background:#f8ebc4;color:#6b4f00}
+:root[data-skin=navy] .sumbar .mute{color:#4a3810}
+:root[data-skin=navy] .sumbar #gdBtn{background:rgba(255,255,255,.72);border-color:transparent;color:#17408f}
+:root[data-skin=navy] .sumbar #dxOpen{background:#17408f;border-color:#17408f;color:#fff;box-shadow:0 6px 14px -8px rgba(7,14,33,.7)}
+/* màn hình thị trường: thẻ đầu xanh navy như thanh trên cùng (tiêu đề vàng), thẻ danh mục vàng ánh kim */
+:root[data-skin=navy] .hero .card:first-child{--ink:#eef2fb;--mute:#b4c0d8;--line:#2c3d68;--panel:#0f2350;--panel2:#16295a;--acc:#e2b84f;--up:#2bd68a;--dn:#ff6b7a;--warn:#ffb020;--flat:#a9b6cc;color:var(--ink);background:radial-gradient(320px 170px at 100% 0,rgba(45,98,200,.5),rgba(45,98,200,0) 72%),linear-gradient(200deg,#1a4596 0%,#11306d 35%,#0a1a3d 70%,#070e21 100%);border-color:#0a1a3d;box-shadow:0 14px 30px -18px rgba(7,14,33,.7)}
+:root[data-skin=navy] .hero .card:first-child h3{color:#f3d27c}
+:root[data-skin=navy] .hero .card:nth-child(2){--ink:#221a03;--mute:#4a3810;--line:#c29c3e;--panel2:#fbf3d6;--up:#0b3d24;--dn:#6e1408;--warn:#4a3500;--flat:#4a3e22;--acc:#4a3500;color:var(--ink);position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(120deg,#c7a13b 0%,#e0c26a 18%,#f3df9b 34%,#e2c56c 52%,#efd88f 70%,#d8b451 88%,#c9a23e 100%);border-color:#c29c3e;box-shadow:inset 0 1px 0 rgba(255,250,225,.7),0 12px 26px -16px rgba(140,100,20,.55)}
+:root[data-skin=navy] .hero .card:nth-child(2)::after{content:'';position:absolute;top:0;bottom:0;left:-35%;width:28%;background:linear-gradient(105deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.5) 50%,rgba(255,255,255,0) 100%);transform:skewX(-18deg);animation:qoSweep 9s ease-in-out infinite;pointer-events:none;z-index:-1}
+:root[data-skin=navy] .hero .card:nth-child(2) h3{color:#3d2c00}
+/* nút: chính xanh dương đậm chữ trắng; phụ nền xanh nhạt chữ xanh dương, không viền */
+:root[data-skin=navy] button.pri{background:#17408f;border-color:#17408f;color:#fff;box-shadow:0 6px 14px -8px rgba(23,64,143,.6)}
+:root[data-skin=navy] :where(main,dialog) button:where(:not(.pri):not(.ghost):not(.on)){color:#17408f;border-color:transparent}
+:root[data-skin=navy] .seg button{color:var(--mute)}
+:root[data-skin=navy] .seg button.on{background:#17408f;color:#fff}
+/* nút chọn đang bật: xanh dương đậm, chữ trắng; chữ màu bên trong đổi sang màu sáng */
+:root[data-skin=navy] .chips button.on,:root[data-skin=navy] .upTabs button.on,:root[data-skin=navy] .coinpick button.on,:root[data-skin=navy] #gdBtn.on,:root[data-skin=navy] #bdTlBtn.on{--ink:#fff;--mute:#dbe5fb;--up:#8ff0c4;--dn:#ffd3d9;--warn:#ffd591;--acc:#fff;background:#17408f;border-color:#17408f;color:#fff;box-shadow:0 4px 12px -6px rgba(23,64,143,.55)}
+:root[data-skin=navy] #bdTlBtn .tlk{background:#e6c65c;color:#221a03}
+:root[data-skin=navy] input,:root[data-skin=navy] select,:root[data-skin=navy] textarea{background:#fff;border-color:#d7deea}
+:root[data-skin=navy] .spec,:root[data-skin=navy] .bar,:root[data-skin=navy] .fcbar,:root[data-skin=navy] .scanbar{background:#e9eef8}
+:root[data-skin=navy] .gdbox{background:#f7f9fd}
+:root[data-skin=navy] .scanbar i{background:linear-gradient(90deg,#17408f,#2f63c4)}
+:root[data-skin=navy] .fcbar s{background:#2b3550}
+:root[data-skin=navy] .fcbar u{background:#e6c65c}
+:root[data-skin=navy] .lr.en{background:#f8ebc4}
+:root[data-skin=navy] .br:hover{background:#f6f8fc}
+/* tín hiệu đang chờ: bớt độ đậm màu thay vì làm mờ cả chữ, để số vẫn đủ tương phản trên nền sáng */
+:root[data-skin=navy] .is-wait .c-e,:root[data-skin=navy] .is-wait .c-sl,:root[data-skin=navy] .is-wait .c-tp,:root[data-skin=navy] .is-wait .c-rr{opacity:1;filter:saturate(.4)}
+:root[data-skin=navy] .ext tr.on td{background:#17408f12}
+/* nhãn Long xanh lá, Short đỏ: nền nhạt, chữ đậm (nhãn mạnh: nền đậm, chữ trắng) */
+:root[data-skin=navy] .pill.long{background:#dff1e6;color:#12613a}
+:root[data-skin=navy] .pill.short{background:#fbe0db;color:#8f2316}
+:root[data-skin=navy] .pill.long.l3{background:var(--up);color:#fff}
+:root[data-skin=navy] .pill.short.l3{background:var(--dn);color:#fff}
+:root[data-skin=navy] .pill.wait{background:#edf1f8}
+:root[data-skin=navy] .badge.confirmed{color:#fff}
+:root[data-skin=navy] .br.lv3 .c-act.long b{color:#fff}
+:root[data-skin=navy] .c-act.avoid b{color:#8f2316;border-color:#a32a1c}
+:root[data-skin=navy] .c-why,:root[data-skin=navy] .fwout .fwvh{color:#8f2316}
+:root[data-skin=navy] .futtag{color:#6d43b3;border-color:#6d43b355}
+:root[data-skin=navy] .futtag.idx{color:#12613a;border-color:#12613a55}
+:root[data-skin=navy] .rgi.squeeze,:root[data-skin=navy] .rgc.squeeze{color:#6d43b3}
+:root[data-skin=navy] .br.is-none{border-left-color:#8a5cd666}
+:root[data-skin=navy] .c-cap b.bigcap,:root[data-skin=navy] .bigcap{color:#6b4f00}
+:root[data-skin=navy] .bigtag{color:#6b4f00;border-color:#c7a13b88}
+:root[data-skin=navy] .badge.super{border-color:#c7a13b99}
+/* ba màu đèn: viền tối mảnh để nổi trên nền sáng; đèn vàng có quầng sáng */
+:root[data-skin=navy] .lamp{box-shadow:0 0 0 2px rgba(16,24,43,.3)}
+:root[data-skin=navy] .lamp:not(.g):not(.r){background:#f6c22e;box-shadow:0 0 0 2px rgba(120,80,0,.45),0 0 7px rgba(246,194,46,.65)}
+:root[data-skin=navy] .lamp.g{background:#12b76a}
+:root[data-skin=navy] .lamp.r{background:#e5384f}
+/* hộp và hàng: đạt xanh lá nhạt, lỗi đỏ nhạt */
+:root[data-skin=navy] .cctab tr.rec td,:root[data-skin=navy] .xtab tr.best td{background:#dff1e6}
+:root[data-skin=navy] .okbox{border-color:#12613a33;background:#dff1e6;color:#12613a}
+:root[data-skin=navy] .livebar{background:#dff1e6;border-color:#12613a33}
+:root[data-skin=navy] .badbox{border-color:#a32a1c40;background:#fbe0db;color:#8f2316}
+:root[data-skin=navy] .cklist li.bad>div{color:#8f2316}
+:root[data-skin=navy] .rlck li.no{border-color:#a32a1c55;color:#8f2316}
+:root[data-skin=navy] .btcbar.hit{border-color:#a32a1c66;background:#fbe0db}
+/* nhãn nhỏ: rất cao, bị loại đỏ nhạt; theo dõi, phí funding, mở khóa vàng kem */
+:root[data-skin=navy] .flg.del,:root[data-skin=navy] .flg.fwt.vh{color:#8f2316;border-color:transparent;background:#fbe0db}
+:root[data-skin=navy] .ulk,:root[data-skin=navy] .flg.mon,:root[data-skin=navy] .flg.fwt:not(.vh){color:#6b4f00;border-color:transparent;background:#f8ebc4}
+/* cảnh báo: vàng kem, chữ nâu (như ô "cần xem lại" trong ảnh mẫu) */
+:root[data-skin=navy] .relnote,:root[data-skin=navy] .warnbox{border-color:#ecd9a0;background:#f8ebc4;color:#5a4300}
+:root[data-skin=navy] .macbar{border-color:#ecd9a0;background:#faf0d2}
+:root[data-skin=navy] .livebar.wait{background:#f8ebc4;border-color:#ecd9a0}
+:root[data-skin=navy] .lqbox{border-left-color:#c7a13b}
+/* còn lại */
+:root[data-skin=navy] .tip{background:#e9eef8;color:#17408f;border-color:#d3ddef}
+:root[data-skin=navy] .tippop{background:#fff;border-color:#b8c6e2;box-shadow:0 12px 32px -8px rgba(7,14,33,.35),0 0 0 1px rgba(23,64,143,.1)}
+:root[data-skin=navy] .toast{background:#fff;border-color:#d3ddef;box-shadow:0 12px 30px -8px rgba(7,14,33,.35)}
+:root[data-skin=navy] dialog::backdrop{background:rgba(7,14,33,.5)}
+:root[data-skin=navy] .dxbtn{border-color:#c9d5ec;background:#e9eef8}
+:root[data-skin=navy] .dxbar{background:rgba(16,24,43,.08)}
+:root[data-skin=navy] .cvdsvg{background:rgba(16,24,43,.03)}
+:root[data-skin=navy] .jbar{background:linear-gradient(90deg,var(--dn),#c3d0ea 50%,var(--up))}
+:root[data-skin=navy] .jbar i.now{background:#e6c65c}
+:root[data-skin=navy] .pdbox{border-color:var(--line)}
+@media (prefers-reduced-motion:reduce){:root[data-skin=navy] .logo .lt2,:root[data-skin=navy] .sumbar::after,:root[data-skin=navy] .hero .card:nth-child(2)::after{animation:none}:root[data-skin=navy] .sumbar::after,:root[data-skin=navy] .hero .card:nth-child(2)::after{display:none}}

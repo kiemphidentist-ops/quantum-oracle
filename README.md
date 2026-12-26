@@ -193,6 +193,13 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - ⚙️ Cài đặt › Giao diện có ba lựa chọn: Sáng ánh kim (mặc định), Tối ánh kim (nền tối, tiêu đề và nút vàng), Tối xanh (giống hệt trước bản 21.26). App nhớ lựa chọn trên máy và đặt giao diện trước khi vẽ trang, nên không nháy màu cũ. Máy bật giảm chuyển động thì tắt vệt sáng và lấp lánh.
 - Không đổi tín hiệu, tỷ lệ thắng, đèn hay js/core.js.
 
+## Giao diện xanh navy vàng kim (từ bản 21.27)
+- Bản 21.27 (26/12/2026): giao diện mặc định đổi sang "Xanh navy vàng kim", theo bảng màu trong ảnh mẫu chủ app chọn: thanh trên cùng xanh navy bo tròn đáy, sáng dần sang xanh dương ở góc phải; thẻ tóm tắt đầu màn hình tín hiệu và thẻ Danh mục của bạn màu vàng ánh kim có vệt sáng lướt qua, chữ nâu đen; thẻ đầu màn hình Thị trường xanh navy như thanh trên cùng, tiêu đề vàng; nền xám xanh rất nhạt, thẻ trắng bo tròn; nút chính xanh dương đậm, nút phụ nền xanh nhạt chữ xanh dương.
+- Nhãn nhỏ nền nhạt theo ý nghĩa: xanh lá cho Long và điều tốt, đỏ cho Short và lỗi, vàng kem cho đang chờ và cảnh báo (trong thẻ vàng, số LONG, SHORT, xu hướng BTC và số trong vùng vào cũng là nhãn như vậy). Chữ xanh lá chỉ dành cho Long và lãi, đỏ cho Short và lỗ; ba màu đèn giữ nguyên. Ô cảnh báo và dòng lưu ý cuối trang màu vàng kem, chữ nâu.
+- Mọi dòng chữ đạt tỷ lệ tương phản 4.5:1 theo WCAG (chữ to 3:1), đo ở 7 màn hình, ngăn Bản tin & Hướng dẫn và 6 hộp thoại; nền chuyển màu được đo ở điểm màu khó đọc nhất. Biểu đồ nến dùng lưới xám xanh và nhãn giá hiện tại xanh dương đậm.
+- ⚙️ Cài đặt › Giao diện có bốn lựa chọn: Xanh navy vàng kim (mặc định), Sáng ánh kim (nền ngà, như bản 21.26), Tối ánh kim, Tối xanh (như trước bản 21.26). Ba giao diện cũ giữ đúng từng màu như bản 21.26. Bản 21.26 tự lưu "Sáng ánh kim" cho mọi máy, nên máy chưa tự chọn sẽ chuyển sang giao diện mới; máy đã chọn Tối ánh kim hoặc Tối xanh giữ nguyên lựa chọn.
+- Không đổi tín hiệu, tỷ lệ thắng, đèn hay js/core.js.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

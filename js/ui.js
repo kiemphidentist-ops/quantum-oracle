@@ -24,7 +24,7 @@ const COLORS = ['#f7931a', '#8c9eff', '#14f195', '#f3ba2f', '#23a6e0', '#c2a633'
 /* ---------- Lưu trữ ---------- */
 const KEY = 'qo.v1';
 const DEF = { watch: ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'AVAX', 'LINK'], trades: [], journal: [], priceAlerts: [], log: [], fired: {}, btWeights: null, btInfo: null, bdH: 1, bdCapFirst: true, bdNewbie: false, paper: { start: 0, list: [] }, score: null,
-  settings: { mode: 'auto', every: 120, account: 10000, risk: 1, atrMult: 0.5, useBT: true, useJ: true, alLevel: true, alScore: 70, alCollapse: true, loss1: -15, loss2: -25, tgToken: '', tgChat: '', scanMax: 0, scanEvery: 30, sigOn: true, sigScore: 60, dayLoss: 3, dayStreak: 3, alJ: true, liveTick: true, dgOn: true, dgHour: 7, skin: 'light' } };
+  settings: { mode: 'auto', every: 120, account: 10000, risk: 1, atrMult: 0.5, useBT: true, useJ: true, alLevel: true, alScore: 70, alCollapse: true, loss1: -15, loss2: -25, tgToken: '', tgChat: '', scanMax: 0, scanEvery: 30, sigOn: true, sigScore: 60, dayLoss: 3, dayStreak: 3, alJ: true, liveTick: true, dgOn: true, dgHour: 7, skin: 'navy' } };
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { S = {}; }
 S = { ...structuredClone(DEF), ...S, settings: { ...DEF.settings, ...(S.settings || {}) } };
@@ -1932,7 +1932,8 @@ const ROADMAP = [
   ['Tiếp theo', 'Theo quy tắc 25/12: lấy MMR bậc 1 và đòn bẩy tối đa của từng mã từ trang công khai của Binance, để ô 🪜 tính đúng giá thanh lý và tự loại mã không nhồi đủ 3 bậc'],
   ['Đã có', 'Theo quy tắc 25/12: bảng 📐 dưới hai bảng 📈/📉 cho biết mã nào trong 28 coin của quy tắc đang có nến 4h tăng hoặc giảm quá 2%, kèm từng bộ lọc đạt hay không (chuỗi nến 1 giờ, khối lượng, giá Futures chênh giá chỉ số, funding, hợp đồng mở) và khung 20 phút đầu mỗi nến 4h (bản 21.24, chỉ hiển thị, chưa kiểm chứng)'],
   ['Đã có', 'Cảnh báo coin có phí funding cao (bản 21.25): bảng 💸 dưới bảng 📐 cho biết phe nào đang trả (funding dương: Long trả, âm: Short trả), chu kỳ thu của từng mã (1, 4 hoặc 8 giờ), funding quy về 8 giờ, phí ước tính cho lệnh $100 mỗi ngày và giờ thu tới; tín hiệu LONG/SHORT mà phe đó đang trả từ 0.1% mỗi 8 giờ có nhãn 💸. Chỉ để xem, không đổi tín hiệu, điểm hay màu đèn'],
-  ['Đã có', 'Giao diện sáng ánh kim (bản 21.26, mặc định): nền ngà, thẻ trắng, tiêu đề, viền và nút chính vàng ánh kim có vệt sáng, thanh trên cùng nâu đen giữ logo vàng; xanh/đỏ Long/Short và màu đèn giữ ý nghĩa, cảnh báo màu cam; ⚙️ Cài đặt › Giao diện đổi được sang Tối ánh kim hoặc Tối xanh như trước'],
+  ['Đã có', 'Giao diện sáng ánh kim (bản 21.26): nền ngà, thẻ trắng, tiêu đề, viền và nút chính vàng ánh kim có vệt sáng, thanh trên cùng nâu đen giữ logo vàng; xanh/đỏ Long/Short và màu đèn giữ ý nghĩa, cảnh báo màu cam; ⚙️ Cài đặt › Giao diện đổi được sang Tối ánh kim hoặc Tối xanh như trước'],
+  ['Đã có', 'Giao diện xanh navy vàng kim (bản 21.27, mặc định, theo bảng màu chủ app chọn): thanh trên cùng xanh navy bo tròn đáy, thẻ tóm tắt và thẻ danh mục vàng ánh kim có vệt sáng, nền xám xanh nhạt, thẻ trắng, nút chính xanh dương đậm, nút phụ xanh nhạt, nhãn nhỏ nền nhạt xanh lá / đỏ / vàng kem; ⚙️ Cài đặt › Giao diện chọn lại được Sáng ánh kim, Tối ánh kim hoặc Tối xanh'],
   ['Đã có', 'Theo quy tắc 25/12: đã đo quy tắc trên giá quá khứ của 28 coin (25/3–25/12/2026) với tiêu chí ghi trước; kết quả ghi trong ô 🪜: chốt lời 89.0%, vào ngẫu nhiên cùng giờ 89.2%, trung bình −$0.10 mỗi lệnh sau phí, chưa hơn vào ngẫu nhiên'],
   ['Đã có', 'Mã đèn đỏ không còn ghi “mạnh”: nhãn to là ⛔ Nên tránh; dòng “Tỷ lệ thắng” không tô xanh vì số đo thật trên 514 coin chưa cho thấy lãi sau phí; chi tiết ghi rõ “mạnh” là điểm cao, chưa phải thắng nhiều hơn'],
   ['Đã có', 'Ô 🔎 Bơm, xả và lệnh lớn trên sàn trong chi tiết mỗi mã và trang coin: khối lượng 5 phút và 1 giờ so với bình thường, mua/bán chủ động, cỡ lệnh trung bình, lệnh lớn vừa khớp, lệnh chờ trong sổ lệnh ±1%, hợp đồng mở 1 giờ và 4 giờ; bấm để tải, tự làm mới mỗi phút. Chỉ để xem, chưa đổi tín hiệu'],
@@ -2583,7 +2584,7 @@ function renderAlerts() {
 for (const [id, key, num] of [['alLevel', 'alLevel'], ['alScore', 'alScore', 1], ['alCollapse', 'alCollapse'], ['alLoss1', 'loss1', 1], ['alLoss2', 'loss2', 1], ['tgToken', 'tgToken'], ['tgChat', 'tgChat'], ['alSig', 'sigOn'], ['alSigScore', 'sigScore', 1], ['alJ', 'alJ'], ['alDg', 'dgOn'], ['alDgH', 'dgHour', 1], ['cfLive', 'liveTick'], ['cfLiq', 'liqOn'], ['cfScanMax', 'scanMax', 1], ['cfScanEvery', 'scanEvery', 1],
   ['cfSkin', 'skin'], ['cfMode', 'mode'], ['cfDayLoss', 'dayLoss', 1], ['cfDayStreak', 'dayStreak', 1], ['cfEvery', 'every', 1], ['cfAcc', 'account', 1], ['cfRisk', 'risk', 1], ['cfAtr', 'atrMult', 1], ['cfUseBT', 'useBT'], ['cfUseJ', 'useJ'], ['plAcc', 'account', 1], ['plRisk', 'risk', 1]]) {
   $(id).addEventListener('change', e => {
-    const el = e.target; S.settings[key] = el.type === 'checkbox' ? el.checked : num ? +el.value : el.value.trim(); save();
+    const el = e.target; S.settings[key] = el.type === 'checkbox' ? el.checked : num ? +el.value : el.value.trim(); if (key === 'skin') S.settings.skinSet = 1; save();
     if (key === 'skin') skinApply(); else if (key === 'mode') load(); else if (key === 'liveTick' || key === 'liqOn') liveSync(); else if (key === 'every') schedule(); else if (key === 'scanMax') scan(); else if (key === 'useBT' || key === 'useJ') { analyze(); }
     if (view === 'peak') renderPlan();
     if (view === 'ideas') renderIdeas();
@@ -2769,9 +2770,10 @@ $('jList').addEventListener('click', ev => {
 });
 
 /* ---------- Cài đặt ---------- */
-// Bản 21.26: giao diện sáng ánh kim (mặc định), tối ánh kim, hoặc tối xanh như trước; dòng script đầu index.html đặt sẵn trước khi vẽ (không nháy màu), hàm này đổi ngay khi chọn lại
-function skinOf() { const k = S.settings.skin; return k === 'gold' || k === 'classic' ? k : 'light'; }
-function skinApply() { const k = skinOf(); document.documentElement.dataset.skin = k; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = k === 'light' ? '#1a140c' : '#0a0e13'; }
+// Bản 21.26: giao diện sáng ánh kim, tối ánh kim, hoặc tối xanh như trước; dòng script đầu index.html đặt sẵn trước khi vẽ (không nháy màu), hàm này đổi ngay khi chọn lại
+// Bản 21.27: thêm xanh navy vàng kim, làm mặc định. Bản 21.26 lưu sẵn 'light' cho mọi người (lấy từ mặc định), nên 'light' chỉ được giữ khi đã tự chọn (skinSet)
+function skinOf() { const s = S.settings, k = s.skin; if (k === 'light' && !s.skinSet) return 'navy'; return k === 'light' || k === 'gold' || k === 'classic' ? k : 'navy'; }
+function skinApply() { const k = skinOf(); document.documentElement.dataset.skin = k; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = k === 'navy' ? '#0b1633' : k === 'light' ? '#1a140c' : '#0a0e13'; }
 // màu biểu đồ theo giao diện: đọc biến CSS --cv-*, không có thì dùng đúng màu cũ
 function cvc(n, d) { const v = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return v || d; }
 function renderConfig() {
