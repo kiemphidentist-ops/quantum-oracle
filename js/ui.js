@@ -126,7 +126,7 @@ async function scan() {
     if (by['4h'] && by['4h'].length >= 60 && !watch.has(id)) {
       delete D.skip[id];
       try {
-        const a = Q.analyzeCoin(by, null, w, !live); a.scanned = true; a.hlv = Q.hlVol(by);
+        const a = Q.analyzeCoin(by, null, w, !live); a.scanned = true; a.hlv = Q.hlVol(by); a.fsf = sfFeatOf(id, by);
         // giữ bộ nhớ nhẹ: khung 1H chỉ cần bằng chứng
         if (a.tfs['1h']) { const t = a.tfs['1h']; a.tfs['1h'] = { ev: t.ev, evL: t.evL, collapsed: t.collapsed, confirmedL: t.confirmedL }; }
         D.analysis[id] = a;
@@ -149,7 +149,7 @@ function analyze() {
   for (const c of CL()) {
     const by = { '1h': D.candles[c.id + '1h'], '4h': D.candles[c.id + '4h'], '1d': D.candles[c.id + '1d'] };
     if (!by['4h']) continue;
-    const a = Q.analyzeCoin(by, D.derivs[c.id], w, !!by['4h'].sim); a.hlv = Q.hlVol(by); D.analysis[c.id] = a;
+    const a = Q.analyzeCoin(by, D.derivs[c.id], w, !!by['4h'].sim); a.hlv = Q.hlVol(by); a.fsf = sfFeatOf(c.id, by); D.analysis[c.id] = a;
   }
 }
 const price = id => (D.live && D.tick[id]?.price) || D.market[id]?.price || D.tick[id]?.price || D.candles[id + '1h']?.at(-1)?.c || D.analysis[id]?.tfs['4h']?.c?.at(-1);
@@ -583,9 +583,144 @@ function actLabel(g, lt) {
   return { k: 'wait', ic: '⚪', t: g.level === 1 ? `Nghiêng ${g.L ? 'Long' : 'Short'}, chưa nên vào` : 'CHỜ, chưa nên vào', sub: '' };
 }
 const HLC = Q.HL_CHECK;
+/* ---------- Bản 21.28: dự báo giá sau 30 phút, 1 giờ, 4 giờ và 12 dấu hiệu nhận biết (vòng kiểm thử 10, PREREG-LAB10 sha256 04675792…) ----------
+   Chỉ để xem: không đổi hướng Long/Short, điểm, đèn hay js/core.js. Khoảng giá dùng cùng biến động σ (hlVol().s1) với bảng Cao nhất/Thấp nhất 1 giờ, 4 giờ.
+   SF: mốc chia khoảng (q10, q25, q50, q75, q90 theo đơn vị σ√giờ) và số đo trên giá Binance thật, chép từ kết quả vòng 10 (outL10-mac-joined.json).
+   h[]: { k, lab, H (giờ), q, cB, cA ([tỷ lệ 8/10, tỷ lệ 5/10] chứa giá thật ở phần kiểm B, A), pass (dấu hiệu ĐẠT, tốt nhất trước), best ([dấu hiệu, tỷ lệ] tốt nhất ở phần kiểm B) }
+   f[k][h] = [chiều s, tỷ lệ đúng cân bằng phần kiểm B, phần kiểm A, khả năng tăng khi dấu hiệu = 1, khi = −1 (gộp A + B), lãi sau phí % phần A, phần B, ĐẠT 1/0] */
+const SF = {"v":"lab10","prereg":"04675792","part":"AB","nA":28,"mA":10,"nB":486,"dB":26,"h":[{"k":"30p","lab":"30 phút","H":0.5,"q":[-1.0689,-0.5227,0,0.5143,1.0727],"cB":[0.8227,0.5375],"cA":[0.8108,0.5174],"pass":["str"],"best":["str",0.522]},{"k":"1g","lab":"1 giờ","H":1,"q":[-1.0723,-0.5155,0,0.508,1.0646],"cB":[0.8208,0.5267],"cA":[0.8072,0.5064],"pass":["str"],"best":["str",0.5346]},{"k":"4g","lab":"4 giờ","H":4,"q":[-1.1292,-0.5274,-0.0037,0.5073,1.0818],"cB":[0.825,0.5227],"cA":[0.8075,0.5063],"pass":["vsp"],"best":["vsp",0.5398]}],"f":{"m1":[[-1,0.503,0.5114,0.4805,0.4932,-0.0976,-0.1143,0],[-1,0.5075,0.514,0.4761,0.4964,-0.0919,-0.1094,0],[-1,0.5178,0.5128,0.4662,0.4978,-0.0813,-0.0797,0]],"m4":[[-1,0.5104,0.5099,0.4766,0.4969,-0.1006,-0.1068,0],[-1,0.5179,0.5144,0.4696,0.5025,-0.0961,-0.0966,0],[-1,0.5124,0.515,0.4681,0.495,-0.0853,-0.1263,0]],"m24":[[-1,0.4974,0.5085,0.4849,0.4887,-0.1003,-0.1161,0],[-1,0.4966,0.5102,0.4841,0.4883,-0.0999,-0.1309,0],[-1,0.4985,0.517,0.4757,0.4876,-0.0858,-0.1873,0]],"big24":[[-1,0.4962,0.5147,0.4826,0.4833,-0.0995,-0.1351,0],[-1,0.4937,0.5208,0.4785,0.4782,-0.096,-0.1623,0],[-1,0.5097,0.5397,0.4653,0.4985,-0.0398,-0.2396,0]],"rsi":[[-1,0.5057,0.5253,0.4733,0.4967,-0.089,-0.1584,0],[-1,0.5102,0.5359,0.4598,0.4965,-0.0726,-0.1849,0],[-1,0.5257,0.5534,0.4457,0.5142,-0.0092,-0.2368,0]],"tr4":[[1,0.5035,0.502,0.4942,0.4844,-0.0966,-0.0969,0],[1,0.4998,0.5021,0.4916,0.4848,-0.093,-0.0943,0],[-1,0.5061,0.497,0.4838,0.4819,-0.1274,-0.1243,0]],"vsp":[[-1,0.5006,0.5044,0.4839,0.4883,-0.1109,-0.144,0],[-1,0.5021,0.5017,0.4782,0.483,-0.1189,-0.1485,0],[-1,0.5398,0.532,0.4408,0.5164,-0.0162,0.0453,1]],"tb":[[-1,0.5054,0.51,0.4805,0.494,-0.102,-0.1076,0],[-1,0.5086,0.5091,0.4761,0.4939,-0.1017,-0.1092,0],[-1,0.5124,0.5092,0.4715,0.4948,-0.1095,-0.0884,0]],"btc":[[-1,0.4919,0.5065,0.489,0.4844,-0.1022,-0.1316,0],[-1,0.4932,0.5117,0.4857,0.4867,-0.0987,-0.1403,0],[-1,0.5016,0.5153,0.4748,0.4888,-0.0734,-0.1385,0]],"wick":[[-1,0.5074,0.5007,0.4777,0.4849,-0.0989,-0.089,0],[-1,0.4985,0.4985,0.4842,0.4795,-0.0987,-0.0914,0],[-1,0.4819,0.5032,0.4857,0.465,-0.0867,-0.1682,0]],"pos24":[[-1,0.5081,0.5281,0.4789,0.509,-0.0935,-0.1361,0],[-1,0.5108,0.5344,0.4718,0.5098,-0.0893,-0.1807,0],[-1,0.4865,0.5324,0.4818,0.4891,-0.0761,-0.4449,0]],"str":[[-1,0.522,0.5326,0.4676,0.5196,-0.0738,-0.0871,1],[-1,0.5346,0.5421,0.4503,0.5251,-0.0534,-0.0875,1],[-1,0.5202,0.5323,0.4603,0.5103,-0.0523,-0.2266,0]]}};
+// Vòng 10 (PREREG-LAB10.md): 12 dấu hiệu nhận biết cho dự báo ngắn 30 phút, 1 giờ, 4 giờ, viết theo đúng cách app tính.
+// Bản này được chép nguyên vào js/ui.js của app (bài thử so từng ký tự), để số trên app và số đã đo trên giá thật là một.
+// k1: nến 1 giờ ĐÃ ĐÓNG {t,o,h,l,c,v,tb} (tb = khối lượng mua chủ động), cũ → mới; c4: giá đóng các nến 4 giờ ĐÃ ĐÓNG, cũ → mới;
+// P: giá lúc này; kb: nến 1 giờ đã đóng của BTC (null cho chính BTC). Mỗi dấu hiệu trả 1, −1 hoặc 0 (không bật).
+const FS_KEYS = ['m1', 'm4', 'm24', 'big24', 'rsi', 'tr4', 'vsp', 'tb', 'btc', 'wick', 'pos24', 'str'];
+function fsEma(a, n) { const k = 2 / (n + 1); let e = a[0]; for (let i = 1; i < a.length; i++) e = a[i] * k + e * (1 - k); return e; }
+function fsRsi(c, n = 14) {   // giống rsi() của core.js: trung bình đơn 14 nến đầu rồi làm mượt Wilder; trả giá trị ở nến cuối
+  if (c.length <= n) return NaN; let g = 0, l = 0, r = NaN;
+  for (let i = 1; i < c.length; i++) {
+    const d = c[i] - c[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+    if (i <= n) { g += up / n; l += dn / n; if (i === n) r = 100 - 100 / (1 + g / (l || 1e-12)); }
+    else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; r = 100 - 100 / (1 + g / (l || 1e-12)); }
+  }
+  return r;
+}
+function fsFeat(k1, c4, P, kb) {
+  const o = {}; for (const k of FS_KEYS) o[k] = 0;
+  const n = k1 ? k1.length : 0; if (n < 26 || !(P > 0)) return o;
+  const L = k1[n - 1], sg = x => x > 0 ? 1 : x < 0 ? -1 : 0;
+  o.m1 = sg(L.c / L.o - 1);
+  o.m4 = sg(L.c / k1[n - 5].c - 1);
+  const x24 = L.c / k1[n - 25].c - 1; o.m24 = sg(x24); o.big24 = x24 >= 0.05 ? 1 : x24 <= -0.05 ? -1 : 0;
+  const r = fsRsi(k1.slice(Math.max(0, n - 159)).map(b => b.c)); o.rsi = r > 70 ? 1 : r < 30 ? -1 : 0;
+  if (c4 && c4.length >= 259) {   // xu hướng 4 giờ như trend4h của app: 259 nến đã đóng + nến đang chạy ở giá P
+    const s = c4.slice(c4.length - 259).concat([P]), e50 = fsEma(s, 50), e200 = fsEma(s, 200);
+    o.tr4 = P > e200 && e50 > e200 ? 1 : P < e200 && e50 < e200 ? -1 : 0;
+  }
+  const vs = k1.slice(n - 25, n - 1).map(b => b.v).sort((a, b) => a - b), med = (vs[11] + vs[12]) / 2;
+  o.vsp = med > 0 && L.v >= 3 * med ? sg(L.c - L.o) : 0;
+  if (L.v > 0 && L.tb >= 0) { const q = L.tb / L.v; o.tb = q >= 0.6 ? 1 : q <= 0.4 ? -1 : 0; }
+  if (kb && kb.length) { const B = kb[kb.length - 1]; o.btc = sg(B.c / B.o - 1); }
+  const R = L.h - L.l, body = Math.abs(L.c - L.o), lw = Math.min(L.o, L.c) - L.l, uw = L.h - Math.max(L.o, L.c);
+  if (R > 0) o.wick = lw >= 0.6 * R && lw >= 2 * body ? 1 : uw >= 0.6 * R && uw >= 2 * body ? -1 : 0;
+  let H = -Infinity, Lo = Infinity; for (let i = n - 24; i < n; i++) { if (k1[i].h > H) H = k1[i].h; if (k1[i].l < Lo) Lo = k1[i].l; }
+  if (H > Lo) { const x = (L.c - Lo) / (H - Lo); o.pos24 = x >= 0.9 ? 1 : x <= 0.1 ? -1 : 0; }
+  let g = 0, d = 0; for (let i = n - 1; i >= 0 && k1[i].c > k1[i].o; i--) g++; for (let i = n - 1; i >= 0 && k1[i].c < k1[i].o; i--) d++;
+  o.str = g >= 5 ? 1 : d >= 5 ? -1 : 0;
+  return o;
+}
+// Biến động mỗi giờ như hlVol().s1 của app: √(0,8·P24² + 0,2·(S4/2)²); P24 Parkinson của 24 nến 1 giờ đã đóng (≥ 20 nến hợp lệ),
+// S4 độ lệch chuẩn tối đa 258 lợi suất log nến 4 giờ đã đóng (≥ 20)
+function fsVol(k1, c4) {
+  const n = k1 ? k1.length : 0, m = c4 ? c4.length : 0; if (n < 24 || m < 21) return NaN;
+  let q = 0, z = 0; for (let i = n - 24; i < n; i++) { const x = k1[i]; if (x.h > 0 && x.l > 0 && x.h >= x.l) { const v = Math.log(x.h / x.l); q += v * v; z++; } }
+  if (z < 20) return NaN; const pk = Math.sqrt(q / z / (4 * Math.LN2));
+  const r = []; for (let i = Math.max(1, m - 258); i < m; i++) { const x = Math.log(c4[i] / c4[i - 1]); if (isFinite(x)) r.push(x); }
+  if (r.length < 20) return NaN; const mu = r.reduce((s, x) => s + x, 0) / r.length, s4 = Math.sqrt(r.reduce((s, x) => s + (x - mu) ** 2, 0) / (r.length - 1));
+  return pk > 0 && s4 > 0 ? Math.sqrt(0.8 * pk * pk + 0.2 * (s4 / 2) ** 2) : NaN;
+}
+// Dấu hiệu dựa trên khối lượng: đo trên nến Futures, nên chỉ dùng để đoán hướng ở mã app đang tải nến Futures (mã chỉ có trên Futures)
+const SF_VOL = new Set(['vsp', 'tb']);
+const SF_TXT = {
+  m1: ['Nến 1 giờ vừa đóng tăng', 'Nến 1 giờ vừa đóng giảm'], m4: ['Giá cao hơn 4 giờ trước', 'Giá thấp hơn 4 giờ trước'],
+  m24: ['Giá cao hơn 24 giờ trước', 'Giá thấp hơn 24 giờ trước'], big24: ['24 giờ qua tăng từ 5% trở lên', '24 giờ qua giảm từ 5% trở lên'],
+  rsi: ['RSI 1 giờ trên 70 (mua dồn dập)', 'RSI 1 giờ dưới 30 (bán dồn dập)'], tr4: ['Xu hướng 4 giờ tăng (EMA50 trên EMA200)', 'Xu hướng 4 giờ giảm (EMA50 dưới EMA200)'],
+  vsp: ['Khối lượng nến 1 giờ gấp 3 lần thường, nến tăng', 'Khối lượng nến 1 giờ gấp 3 lần thường, nến giảm'], tb: ['Lệnh mua chủ động chiếm từ 60%', 'Lệnh bán chủ động chiếm từ 60%'],
+  btc: ['BTC: nến 1 giờ vừa đóng tăng', 'BTC: nến 1 giờ vừa đóng giảm'], wick: ['Râu nến dưới dài (giá bị đẩy lên lại)', 'Râu nến trên dài (giá bị đạp xuống lại)'],
+  pos24: ['Giá sát đỉnh 24 giờ', 'Giá sát đáy 24 giờ'], str: ['Từ 5 nến 1 giờ tăng liền nhau', 'Từ 5 nến 1 giờ giảm liền nhau']
+};
+const sfPct = x => (x * 100).toFixed(0) + '%';
+// Tính 12 dấu hiệu lúc quét hoặc lúc phân tích (khung 1 giờ của mã quét được cắt gọn ngay sau đó): chỉ nến đã đóng, giá lúc này = giá đóng nến 1 giờ mới nhất
+function sfFeatOf(id, by) {
+  const k1 = by && by['1h'], k4 = by && by['4h']; if (!k1 || !k4 || !k1.length || !k4.length) return null;
+  const cl = k => k.filter(b => b.closed !== false), kb = id === 'BTC' ? null : D.candles['BTC1h'] ? cl(D.candles['BTC1h']) : null;
+  try { return fsFeat(cl(k1), cl(k4).map(b => b.c), k1[k1.length - 1].c, kb); } catch { return null; }
+}
+// Khoảng giá sau 30 phút, 1 giờ, 4 giờ của một mã; hướng chỉ khác 50% khi có dấu hiệu ĐẠT đang bật ở mã đó
+function sfOf(id) {
+  const a = D.analysis[id], s1 = a && a.hlv ? a.hlv.s1 : NaN, p = price(id);
+  if (!(s1 > 0) || !(p > 0) || !isFinite(p)) return null;
+  const f = a.fsf || null, fut = !!Q.makeCoin(id).fut;
+  return SF.h.map((z, h) => {
+    const sd = s1 * Math.sqrt(z.H), x = i => Math.exp(z.q[i] * sd) - 1;
+    let up = null, by = null;
+    for (const k of z.pass) { const v = f ? f[k] : 0; if (!v || (SF_VOL.has(k) && !fut)) continue; const r = SF.f[k][h]; up = v > 0 ? r[3] : r[4]; by = k; break; }
+    return { z, h, p, lo: x(0), lo5: x(1), mid: x(2), hi5: x(3), hi: x(4), up, by };
+  });
+}
+// Trên thẻ: "±0.4%" khi hai đầu bằng nhau sau khi làm tròn (1 chữ số thập phân, dưới 0.1% thì 2 chữ số), không thì "−0.4/+0.5%"; trong chi tiết ghi đủ 2 chữ số
+const sfN = x => { const a = Math.abs(x) * 100; return a < 0.1 ? a.toFixed(2) : a < 10 ? a.toFixed(1) : a.toFixed(0); };
+const sfRg = (lo, hi) => { const a = sfN(lo), b = sfN(hi); return a === b ? `±${a}%` : `−${a}/+${b}%`; };
+const sfRgD = (lo, hi) => `${fmtPct(lo * 100).replace('-', '−')} … ${fmtPct(hi * 100)}`;
+const sfDir = u => u == null ? '<span class="mute">50/50</span>' : u >= 0.5 ? `<b class="up">▲${sfPct(u)}</b>` : `<b class="dn">▼${sfPct(1 - u)}</b>`;
+const sfAnyPass = () => SF.h.some(z => z.pass.length > 0);
+// tỷ lệ 8/10 chứa giá thật ở phần kiểm B (hoặc A nếu B không đủ), gộp 3 khung: "80%" hoặc "79–81%"
+function sfCovTxt() {
+  const v = SF.h.map(z => (z.cB || z.cA || [null])[0]).filter(x => x != null).map(x => Math.round(x * 100));
+  if (!v.length) return ''; const a = Math.min(...v), b = Math.max(...v); return a === b ? a + '%' : a + '–' + b + '%';
+}
+const sfFlat = r => r.every(x => Math.round(x.mid * 1e4) === 0);
+// Khoảng 8/10 chỉ được gọi là "8/10" khi đo trên giá thật chứa giá 75–85% số lần ở cả 3 khung (README vòng 10, ghi trước khi có số); không thì ghi thẳng số đo
+const sfOk = () => SF.h.every(z => { const c = z.cB || z.cA; return c && c[0] >= 0.75 && c[0] <= 0.85; });
+const sfLab = (z, i) => { const c = z.cB || z.cA; return sfOk() ? (i ? '5/10' : '8/10') : `Chứa giá ${c ? sfPct(c[i]) : '—'} số lần`; };
+// % dự kiến làm tròn 2 chữ số; 0.00% thì không dấu, không màu
+const sfMid = v => { const r = Math.round(v * 1e4) / 1e2; return r === 0 ? '<span>0.00%</span>' : `<span class="${cls(r)}">${fmtPct(r)}</span>`; };
+const SF_TIP = `⏱ Giá sau: khoảng giá ${sfOk() ? 'có 8 trên 10 khả năng chứa' : 'thường gặp của'} giá lúc hết 30 phút, 1 giờ, 4 giờ tới, tính từ biến động gần đây của chính coin này (cùng cách tính với bảng Cao nhất/Thấp nhất). Đã kiểm trên nến Binance thật: khoảng này chứa giá thật ${sfCovTxt()} số lần${SF.part === 'A' ? ` (${SF.nA} coin lớn)` : ` (${SF.nB} coin, ${SF.dB} ngày gần nhất)`}. ${sfAnyPass() ? 'Ô có ▲ hoặc ▼ là khả năng tăng hoặc giảm đo trên giá thật khi một dấu hiệu đã qua bài kiểm đang bật ở coin này; ô ghi 50/50 là chưa đoán được hướng.' : 'Hướng 50/50 nghĩa là chưa đoán được giá sẽ tăng hay giảm: 12 dấu hiệu nhận biết (nến vừa đóng, RSI, xu hướng 4 giờ, khối lượng, lệnh mua bán chủ động, BTC, râu nến, đỉnh đáy 24 giờ, chuỗi nến) đều đã đo, chưa cái nào đoán hướng tốt hơn đoán bừa một cách chắc chắn.'} Không phải giá chắc chắn tới.`;
+function sfRow(id) {
+  const r = sfOf(id); if (!r) return '<span class="c-sf"></span>';
+  const any = sfAnyPass(), cov = sfCovTxt();
+  const cells = r.map(x => `<span class="sfc">${x.z.lab} <b>${sfRg(x.lo, x.hi)}</b>${any ? ' ' + sfDir(x.up) : ''}</span>`).join('<span class="sfd"> · </span>');
+  return `<span class="c-sf">⏱ Giá sau ${cells} <span class="k">(${sfOk() ? `8/10 khả năng${cov ? `, đo trên giá thật đúng ${cov}` : ''}` : `khoảng này chứa giá thật ${cov} số lần đo`}) · ${sfFlat(r) ? 'dự kiến đi ngang' : 'dự kiến ' + r.map(x => `${x.z.lab} ${fmtPct(Math.round(x.mid * 1e4) / 1e2)}`).join(', ')}${any ? '' : ', hướng 50/50'}</span>${tipB('sf')}</span>`;
+}
+// nhãn số đo của một dấu hiệu ở 1 giờ, phần kiểm B
+function sfMeasTxt(k, v) {
+  const r = SF.f[k] && SF.f[k][1], b = r ? (r[1] != null ? r[1] : r[2]) : null; if (b == null) return 'chưa đo được';
+  const w = r[7] ? 'đạt chuẩn kiểm thử' : b >= 0.48 && b <= 0.52 ? 'gần như đoán bừa' : b < 0.48 ? 'kém hơn đoán bừa' : 'chưa đạt chuẩn kiểm thử';
+  return `đoán 1 giờ tới ${r[0] * v > 0 ? 'tăng' : 'giảm'} thì đúng ${(b * 100).toFixed(1)}% số lần trên giá thật, ${w}`;
+}
+function sfBox(id) {
+  const r = sfOf(id); if (!r) return '';
+  const a = D.analysis[id], f = a && a.fsf, fut = !!Q.makeCoin(id).fut, any = sfAnyPass();
+  const on = f ? FS_KEYS.filter(k => f[k]) : [];
+  const nB = SF.nB, nA = SF.nA, cv = c => c ? `${sfPct(c[0])}` : '—';
+  const src = SF.part === 'A' ? `đo trên ${nA} coin lớn` : `đo trên ${nB} coin, ${SF.dB} ngày gần nhất${SF.part === 'AB' ? ` và ${nA} coin lớn, ${SF.mA} tháng` : ''}`;
+  const why = any ? r.filter(x => x.by).map(x => { const m = SF.f[x.by][x.h], fee = [m[5], m[6]].some(v => v != null && v <= 0); return `${x.z.lab}: theo dấu hiệu “${SF_TXT[x.by][f[x.by] > 0 ? 0 : 1]}”${fee ? ', đúng hướng nhưng chưa đủ bù phí' : ''}`; }) : [];
+  const best = SF.h.map(z => z.best ? `${z.lab} ${(z.best[1] * 100).toFixed(1)}%` : null).filter(Boolean).join(', ');
+  return `<div class="sfbox"><div class="sfh"><b>⏱ Giá sau 30 phút, 1 giờ, 4 giờ</b>${tipB('sf')}</div>
+    <div class="fcm sfm">${r.map(x => `<div><span class="k">${x.z.lab} tới</span> <b>${fmtP(x.p * (1 + x.mid))}</b> ${sfMid(x.mid)}
+      <br><span class="k">Khả năng tăng:</span> ${x.up == null ? 'khoảng 50%, chưa đoán được hướng' : `<b class="${x.up >= 0.5 ? 'up' : 'dn'}">${sfPct(x.up)}</b>`}
+      <br><span class="k">${sfLab(x.z, 0)}:</span> ${fmtP(x.p * (1 + x.lo))} – ${fmtP(x.p * (1 + x.hi))} <small>(${sfRgD(x.lo, x.hi)})</small>
+      <br><span class="k">${sfLab(x.z, 1)}:</span> ${fmtP(x.p * (1 + x.lo5))} – ${fmtP(x.p * (1 + x.hi5))} <small>(${sfRgD(x.lo5, x.hi5)})</small>
+      <br><span class="k">Đo trên giá thật:</span> khoảng ${sfOk() ? '8/10 ' : 'đầu '}chứa giá ${cv(x.z.cB || x.z.cA)} số lần${x.z.cB && x.z.cA ? ` (coin lớn ${cv(x.z.cA)})` : ''}</div>`).join('')}</div>
+    <p class="small mute">Đây là giá lúc hết 30 phút, 1 giờ, 4 giờ (${src}). Bảng Cao nhất/Thấp nhất ở trên là mức giá chạm tới lúc nào đó trong khoảng thời gian, nên rộng hơn.</p>
+    <p class="small">${any ? `Hướng: dùng dấu hiệu đã đạt chuẩn kiểm thử trên giá thật (đúng từ 52% ở cả hai lần đo).${why.length ? ' ' + why.join('; ') + '.' : ' Lúc này mã này không có dấu hiệu đạt chuẩn nào đang bật, nên khả năng tăng khoảng 50%.'}` : `Hướng: đã đo 12 dấu hiệu nhận biết trên giá thật, chưa dấu hiệu nào đoán hướng tốt hơn đoán bừa một cách chắc chắn (cần đúng từ 52% ở cả hai lần đo), nên app ghi khả năng tăng khoảng 50%.${best ? ` Tốt nhất đo được: ${best}.` : ''}`}</p>
+    <div class="sfsig"><b>Dấu hiệu lúc này</b>${on.length ? `<ul>${on.map(k => `<li>${SF_TXT[k][f[k] > 0 ? 0 : 1]}: <span class="mute">${sfMeasTxt(k, f[k])}${SF_VOL.has(k) && !fut ? ' (đo trên nến Futures, mã này app tải nến Spot)' : ''}</span></li>`).join('')}</ul>` : '<p class="small mute" style="margin:2px 0 0">Không có dấu hiệu nào đang bật.</p>'}</div>
+    <p class="small mute" style="margin:0">Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro.</p></div>`;
+}
+
 const TIPS = {
   lt: '🟢 Đèn xanh: tín hiệu LONG/SHORT đủ mạnh, lãi/lỗ từ 1.5x, giá ở gần vùng vào, cùng chiều xu hướng BTC, tỷ lệ thắng cao hơn mức cần để có lãi. 🟡 Đèn vàng: còn thiếu ít nhất một điều kiện, nên chờ. 🔴 Đèn đỏ: nên tránh (thanh khoản thấp, sắp hủy niêm yết, cắt lỗ quá xa, sắp mở khóa nhiều token). Bấm một màu để lọc, bấm lại để bỏ lọc; dùng chung được với LONG, SHORT, Trong vùng vào. Đèn xanh không phải lời khuyên vào lệnh.',
   rg: `Biên độ dự kiến: giá có khoảng 5 trên 10 khả năng lên chạm mức +% và khoảng 5 trên 10 khả năng xuống chạm mức −% trong 1 giờ, 4 giờ, 24 giờ tới, tính từ biến động gần đây của chính coin này. Kiểm chứng trên nến Binance thật: mức 1 giờ và 4 giờ được chạm ${HLC.h1[0]}–${HLC.h1[1]}% số lần, 24 giờ ${HLC.h24[0]}–${HLC.h24[1]}% tùy giai đoạn thị trường tăng hay giảm. Không phải giá chắc chắn tới.`,
+  sf: SF_TIP,
   rr: 'Lãi/Lỗ (còn gọi là R:R): nếu chạm Chốt lời 1 thì lãi gấp bao nhiêu lần số tiền mất khi chạm Cắt lỗ. Ví dụ 0.8x: lãi 0.8 đồng cho mỗi 1 đồng rủi ro. Dưới 1.5x app không bật đèn xanh.',
   nb: 'Chế độ người mới: chỉ hiện coin vốn hóa trên 1 tỷ $, giao dịch trên 10 triệu $ mỗi ngày, bỏ mã có điểm cắt lỗ quá xa; mã đèn xanh xếp lên đầu.',
   cmp: 'Thẻ gọn (màn hình điện thoại và máy tính bảng): mặt trước chỉ hiện nhãn, giá, vùng vào, chốt lời, cắt lỗ, tỷ lệ thắng và biên độ dự kiến. Mã CHỜ chỉ hiện nhãn và biên độ. Bấm vào thẻ để xem điểm số, lãi/lỗ, vốn hóa, bảng 1 giờ đến 6 tháng và các chi tiết khác.',
@@ -1531,7 +1666,8 @@ const wp = g => g.w === undefined ? (g.w = winP(g)) : g.w;
 // Bản 21.19: số đo thật của các tín hiệu trên bảng (bài kiểm 514 coin, chạy lại trên Mac 25/12): con số tỷ lệ thắng chưa phải lợi thế đã kiểm chứng
 // Bản 21.22: số của cả 5 giai đoạn đã kiểm (vòng kiểm 7, 26/12/2026; cùng số với ghi chú 🧪 dưới tiêu đề bảng); 21.23: 413–514 coin tùy giai đoạn
 // Bản 21.25: 7 giai đoạn (thêm 1/7–23/10/2024 và 1/11/2024–21/2/2025 của vòng kiểm 8, 26/12/2026)
-const MEAS514 = 'bài kiểm trên nến Binance thật ở 7 giai đoạn (7/2024–12/2026, 238–514 coin tùy giai đoạn): tín hiệu LONG/SHORT trừ đèn đỏ thắng 70–73.5% số lệnh nhưng lỗ sau phí ở cả 7 giai đoạn (−0.06% tới −0.24% mỗi lệnh khi chốt lời +1.5%, cắt lỗ −4%) và kém vào lệnh ngẫu nhiên cùng lúc ở 5 trong 7 giai đoạn';
+// Bản 21.28: 9 giai đoạn (thêm 1/7–30/11/2023 và 8/12/2023–3/6/2024 của vòng kiểm 9, 26/12/2026)
+const MEAS514 = 'bài kiểm trên nến Binance thật ở 9 giai đoạn (7/2023–12/2026, 183–514 coin tùy giai đoạn): tín hiệu LONG/SHORT trừ đèn đỏ thắng 70–73.5% số lệnh nhưng lỗ sau phí ở cả 9 giai đoạn (−0.06% tới −0.24% mỗi lệnh khi chốt lời +1.5%, cắt lỗ −4%) và kém vào lệnh ngẫu nhiên cùng lúc ở 6 trong 9 giai đoạn';
 const LV3NOTE = 'bài kiểm 514 coin trên nến Binance thật (20/8–16/12/2026) chưa thấy tín hiệu mức mạnh thắng nhiều hơn mức thường; riêng SHORT mạnh đã có nến xác nhận còn lỗ sau phí (trung bình −0.43% mỗi lệnh)';
 // Nhãn trên bảng Tín hiệu (bản 18): tỷ lệ thắng nếu vào lệnh theo hướng tín hiệu, cạnh mức cần vượt để hòa vốn sau phí.
 // Bản 21.19: không tô xanh khi ước tính cao hơn mức cần (số đo thật chưa cho thấy lãi sau phí); vẫn tô đỏ khi thấp hơn
@@ -1764,6 +1900,7 @@ function detail(g) {
     <div class="sides">${['long', 'short'].map(sd => sideBox(g.a, g.id, sd, sd === g.side && g.level > 0)).join('')}</div>
     ${capBox(g.id)}
     ${extTable(g.id)}
+    ${sfBox(g.id)}
     <div class="fcm">${g.F.map(([lab, f]) => `<div><span class="k">${lab} tới</span> <b>${fmtP(f.median)}</b> <span class="${cls(f.median - f.price)}">${fmtPct((f.median / f.price - 1) * 100)}</span><br><span class="k">80%:</span> ${fmtP(f.r80[0])} – ${fmtP(f.r80[1])}</div>`).join('')}</div>
     ${b ? `<p class="small" style="margin:0">${betaWords(g.id, b)}.</p>` : ''}
     ${flowLines(g)}
@@ -1789,7 +1926,7 @@ function boardRow(g) {
     <span class="c-fc" data-l="24h tới">${pB(f.median)} <b class="${cls(fc)}">${fc >= 0 ? '▲' : '▼'}${Math.abs(fc).toFixed(1)}%</b></span>
     <span class="c-hi" data-l="Cao nhất ${hlName(S.bdH)}">${x ? `${pB(x.pHi)} <b class="up">+${pctS(x.upPct)}%</b>` : '—'}</span>
     <span class="c-lo" data-l="Thấp nhất ${hlName(S.bdH)}">${x ? `${pB(x.pLo)} <b class="dn">−${pctS(x.dnPct)}%</b>` : '—'}</span>
-    ${rgRow(g.id)}
+    ${rgRow(g.id)}${sfRow(g.id)}
   </div>${open ? detail(g) : ''}`;
 }
 function infoRow(id) {
@@ -1934,11 +2071,12 @@ const ROADMAP = [
   ['Đã có', 'Cảnh báo coin có phí funding cao (bản 21.25): bảng 💸 dưới bảng 📐 cho biết phe nào đang trả (funding dương: Long trả, âm: Short trả), chu kỳ thu của từng mã (1, 4 hoặc 8 giờ), funding quy về 8 giờ, phí ước tính cho lệnh $100 mỗi ngày và giờ thu tới; tín hiệu LONG/SHORT mà phe đó đang trả từ 0.1% mỗi 8 giờ có nhãn 💸. Chỉ để xem, không đổi tín hiệu, điểm hay màu đèn'],
   ['Đã có', 'Giao diện sáng ánh kim (bản 21.26): nền ngà, thẻ trắng, tiêu đề, viền và nút chính vàng ánh kim có vệt sáng, thanh trên cùng nâu đen giữ logo vàng; xanh/đỏ Long/Short và màu đèn giữ ý nghĩa, cảnh báo màu cam; ⚙️ Cài đặt › Giao diện đổi được sang Tối ánh kim hoặc Tối xanh như trước'],
   ['Đã có', 'Giao diện xanh navy vàng kim (bản 21.27, mặc định, theo bảng màu chủ app chọn): thanh trên cùng xanh navy bo tròn đáy, thẻ tóm tắt và thẻ danh mục vàng ánh kim có vệt sáng, nền xám xanh nhạt, thẻ trắng, nút chính xanh dương đậm, nút phụ xanh nhạt, nhãn nhỏ nền nhạt xanh lá / đỏ / vàng kem; ⚙️ Cài đặt › Giao diện chọn lại được Sáng ánh kim, Tối ánh kim hoặc Tối xanh'],
+  ['Đã có', '⏱ Giá sau 30 phút, 1 giờ, 4 giờ trên từng tín hiệu (bản 21.28): khoảng giá có 8/10 khả năng chứa giá lúc hết thời gian, dự kiến, khả năng tăng, và 12 dấu hiệu nhận biết đang bật ở mỗi mã kèm số đã đo trên nến Binance thật (vòng kiểm thử 10). Hướng chỉ khác 50/50 khi có dấu hiệu qua được cả hai lần đo; Long/Short, điểm và đèn không đổi'],
   ['Đã có', 'Theo quy tắc 25/12: đã đo quy tắc trên giá quá khứ của 28 coin (25/3–25/12/2026) với tiêu chí ghi trước; kết quả ghi trong ô 🪜: chốt lời 89.0%, vào ngẫu nhiên cùng giờ 89.2%, trung bình −$0.10 mỗi lệnh sau phí, chưa hơn vào ngẫu nhiên'],
   ['Đã có', 'Mã đèn đỏ không còn ghi “mạnh”: nhãn to là ⛔ Nên tránh; dòng “Tỷ lệ thắng” không tô xanh vì số đo thật trên 514 coin chưa cho thấy lãi sau phí; chi tiết ghi rõ “mạnh” là điểm cao, chưa phải thắng nhiều hơn'],
   ['Đã có', 'Ô 🔎 Bơm, xả và lệnh lớn trên sàn trong chi tiết mỗi mã và trang coin: khối lượng 5 phút và 1 giờ so với bình thường, mua/bán chủ động, cỡ lệnh trung bình, lệnh lớn vừa khớp, lệnh chờ trong sổ lệnh ±1%, hợp đồng mở 1 giờ và 4 giờ; bấm để tải, tự làm mới mỗi phút. Chỉ để xem, chưa đổi tín hiệu'],
   ['Đã có', 'Logo mới: chữ Q vàng với quỹ đạo và ngôi sao trên nền xanh đen, dùng chung cho đầu trang, biểu tượng trên màn hình chính và tab trình duyệt'],
-  ['Đã có', '🧪 Ghi chú độ tin cậy ngay dưới tiêu đề bảng tín hiệu: số đã kiểm trên 7 giai đoạn (7/2024–12/2026, 238–514 coin tùy giai đoạn) cho thấy tín hiệu thắng 70–73.5%, cần trên 74.5% mới có lãi, nên vẫn lỗ sau phí, giải thích vì sao, kèm số của đèn đỏ'],
+  ['Đã có', '🧪 Ghi chú độ tin cậy ngay dưới tiêu đề bảng tín hiệu: số đã kiểm trên 9 giai đoạn (7/2023–12/2026, 183–514 coin tùy giai đoạn) cho thấy tín hiệu thắng 70–73.5%, cần trên 74.5% mới có lãi, nên vẫn lỗ sau phí, giải thích vì sao, kèm số của đèn đỏ'],
   ['Tiếp theo', 'Theo dõi bơm, xả và lệnh lớn: kiểm thử trên dữ liệu chưa dùng xem khối lượng đột biến, mua/bán chủ động và cỡ lệnh có giúp tín hiệu thắng hơn sau phí không. Chỉ khi qua kiểm thử mới dùng để đổi tín hiệu LONG/SHORT'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }

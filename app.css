@@ -778,3 +778,19 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 :root[data-skin=navy] .jbar i.now{background:#e6c65c}
 :root[data-skin=navy] .pdbox{border-color:var(--line)}
 @media (prefers-reduced-motion:reduce){:root[data-skin=navy] .logo .lt2,:root[data-skin=navy] .sumbar::after,:root[data-skin=navy] .hero .card:nth-child(2)::after{animation:none}:root[data-skin=navy] .sumbar::after,:root[data-skin=navy] .hero .card:nth-child(2)::after{display:none}}
+/* bản 21.28: dòng ⏱ giá sau 30 phút, 1 giờ, 4 giờ cuối mỗi thẻ tín hiệu (mọi kiểu bảng) và ô trong chi tiết mã */
+.br .c-sf{grid-column:1/-1;display:block;font-size:12.5px;line-height:1.45;border-top:1px dashed var(--line);padding-top:4px;min-width:0}
+.br .c-sf:empty{display:none}
+.c-sf .sfc{white-space:nowrap}
+.c-sf .sfc b{font-weight:650}
+.c-sf .k,.c-sf .sfd{color:var(--mute);font-size:12px}
+.c-sf .tip{width:18px;height:18px;font-size:11px}
+@media(max-width:1279px){.board.cmp .br{contain-intrinsic-size:auto 250px}.board.cmp .br.lv0,.board.cmp .br.lv1{contain-intrinsic-size:auto 180px}}
+@media(max-width:359px){.br .c-sf{font-size:12px}.c-sf .k,.c-sf .sfd{font-size:11.5px}}
+@media(min-width:1280px){.br .c-sf{padding-top:3px;margin-top:1px}.br,.board.cmp .br{contain-intrinsic-size:auto 76px}}
+.sfbox{display:grid;gap:6px}
+.sfbox p{margin:0}
+.sfh{display:flex;align-items:center;font-size:14.5px}
+.sfm small{font-size:12px;color:var(--mute)}
+.sfsig{font-size:13.5px}
+.sfsig ul{margin:4px 0 0;padding-left:18px;line-height:1.45}

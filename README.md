@@ -200,6 +200,18 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - ⚙️ Cài đặt › Giao diện có bốn lựa chọn: Xanh navy vàng kim (mặc định), Sáng ánh kim (nền ngà, như bản 21.26), Tối ánh kim, Tối xanh (như trước bản 21.26). Ba giao diện cũ giữ đúng từng màu như bản 21.26. Bản 21.26 tự lưu "Sáng ánh kim" cho mọi máy, nên máy chưa tự chọn sẽ chuyển sang giao diện mới; máy đã chọn Tối ánh kim hoặc Tối xanh giữ nguyên lựa chọn.
 - Không đổi tín hiệu, tỷ lệ thắng, đèn hay js/core.js.
 
+## ⏱ Giá sau 30 phút, 1 giờ, 4 giờ (từ bản 21.28)
+- Bản 21.28 (26/12/2026): cuối mỗi thẻ tín hiệu có dòng ⏱ “Giá sau”: khoảng giá có 8/10 khả năng chứa giá lúc hết 30 phút, 1 giờ, 4 giờ tới, dự kiến và hướng. Chi tiết mã có ô ⏱ với 3 khung (dự kiến, khả năng tăng, khoảng 8/10 và 5/10 bằng $ và %, số đo thật) và mục “Dấu hiệu lúc này” (dấu hiệu nào đang bật, mỗi cái đoán đúng hướng 1 giờ tới bao nhiêu % trên giá thật).
+- Cách tính: biến động σ mỗi giờ giống bảng Cao nhất/Thấp nhất (hlVol().s1); khoảng = e^(q·σ·√giờ) − 1 với 5 mốc q đo trên 28 coin lớn (10/5/2025–1/3/2026). 12 dấu hiệu tính từ nến 1 giờ, 4 giờ đã đóng, bằng đúng đoạn code đã đo (fs10.js của vòng kiểm thử 10, chép nguyên vào js/ui.js).
+- Đã kiểm trên nến Binance thật (vòng kiểm thử 10, tiêu chí ghi trước khi có số, PREREG-LAB10 04675792): khoảng 8/10 chứa giá thật ở 486 coin trong 26 ngày gần nhất: 82% (30 phút), 82% (1 giờ), 82% (4 giờ); ở 28 coin lớn trong khoảng 10 tháng (3–12/2026): 81% (30 phút), 81% (1 giờ), 81% (4 giờ).
+- Dấu hiệu qua được cả hai lần đo (đúng hướng từ 52%, cận dưới trên 50%, từ 1,000 lần bật, mỗi phía từ 300): 30 phút và 1 giờ: “Từ 5 nến 1 giờ tăng (hoặc giảm) liền nhau”, giá hay quay đầu sau chuỗi này; 4 giờ: “Khối lượng nến 1 giờ gấp 3 lần thường” ở mã chỉ có nến Futures. Cả ba đúng hướng nhưng chưa đủ bù phí ở ít nhất một lần đo, nên ô ⏱ ghi rõ “chưa đủ bù phí”. Ô ⏱ hiện ▲/▼ kèm khả năng tăng đo trên giá thật khi dấu hiệu đó đang bật ở mã; không thì 50/50.
+- Chỉ để xem: không đổi hướng Long/Short, điểm, đèn hay js/core.js.
+
+## Ghi chú 🧪 9 giai đoạn (từ bản 21.28)
+- Bản 21.28 (26/12/2026): ghi chú 🧪 dưới tiêu đề bảng tín hiệu thêm 2 giai đoạn đo ở vòng kiểm 9 (1/7–30/11/2023: 12,248 lệnh, thắng 71.9%, −0.14% mỗi lệnh sau phí, vào ngẫu nhiên cùng lúc +0.09%; 8/12/2023–3/6/2024: 24,980 lệnh, thắng 73.4%, −0.06% mỗi lệnh, ngẫu nhiên −0.09%), thành 9 giai đoạn từ 7/2023 tới 12/2026. Cách đo giữ nguyên: có tín hiệu (trừ đèn đỏ) là vào ngay, chốt lời +1.5%, cắt lỗ −4%, giữ tối đa 7 ngày, phí 0.1%.
+- Vòng kiểm 9 (giữ lệnh 1, 3 hoặc 7 ngày, chốt lời 8–12% và cắt lỗ 4–6%, cùng 3 kiểu tín hiệu mới: vượt đỉnh hay thủng đáy 20 ngày, tăng hay giảm từ 15% trong 7 ngày, funding cực đoan; 7/2023–6/2024, có tính tiền funding; tiêu chí ghi trước PREREG-LAB9 62836ce2): không áp dụng. Cách đứng đầu phần chọn (bảng tín hiệu, giữ 7 ngày) lãi +1.713% mỗi lệnh ở phần kiểm (23,398 lệnh), nhưng vào ngẫu nhiên cùng lúc lãi +2.068%, nên phần lãi đến từ giá chung đi lên chứ không từ tín hiệu.
+- Số của đèn đỏ vẫn là 7 giai đoạn từ 7/2024 (vòng 9 không đo riêng đèn đỏ). Không đổi tín hiệu, tỷ lệ thắng, đèn, giao diện hay js/core.js.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.
