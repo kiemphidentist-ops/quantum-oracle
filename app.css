@@ -820,7 +820,7 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .sfm small{font-size:12px;color:var(--mute)}
 .sfsig{font-size:13.5px}
 .sfsig ul{margin:4px 0 0;padding-left:18px;line-height:1.45}
-/* Bản 21.32–21.33: nhãn Bộ lọc an toàn trước khi vào lệnh (chỉ cảnh báo) */
+/* Bản 21.32–21.34: nhãn Bộ lọc an toàn trước khi vào lệnh (chỉ cảnh báo) */
 .br .c-pe{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:12.5px;line-height:1.4;border-top:1px dashed var(--line);padding-top:4px;min-width:0}
 .peb{display:inline;font-size:12.5px;line-height:1.4}
 .peb b{font-weight:700}
