@@ -524,3 +524,15 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .pdbox{border:1px solid #243244;border-radius:10px;padding:8px 10px;margin:8px 0;line-height:1.45;overflow-wrap:anywhere}
 .pdbox p{margin:4px 0}.pdbox .pdv{font-size:14px}.pdbox .pdrule,.pdbox .pdft{font-size:12px}.pdbox button{margin-top:4px}
 #pkPd .pdbox{margin:10px 0 0}
+
+/* Bản 21.25: ô 💸 coin có phí funding cao, nhãn 💸 trên tín hiệu */
+.fwout .fwh{margin:12px 0 4px;font-size:15px;font-weight:650}
+.fwout .fwh .mute{font-weight:400}
+.fwout .fwtab td:first-child{white-space:nowrap}
+.fwout .fwtab tr.vh td{background:#ff4d5e0f}
+.fwout .fwvh{color:#ff8a95;font-weight:650}
+.flg.fwt{color:#ffb020;border:1px solid #ffb02066}
+.flg.fwt.vh{color:#ff8a95;border-color:#ff4d5e88;background:#1f0c10}
+.fwnote{margin:6px 0;line-height:1.45}
+@media (max-width:380px){.fwout .fwtab td,.fwout .fwtab th{font-size:12.5px;padding-left:3px;padding-right:3px}}
+@media (max-width:359px){.fwout .fwtab th:first-child,.fwout .fwtab td:first-child{display:table-cell}.fwout .fwtab td,.fwout .fwtab th{font-size:12px;padding-left:2px;padding-right:2px}.fwout .fwtab .t4sub{font-size:10.5px}}

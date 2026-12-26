@@ -429,8 +429,8 @@ function renderPeak() {
   const d = D.derivs[selCoin];
   if (!d) $('pkDer').innerHTML = '<p class="small mute" style="grid-column:1/-1;margin:0">Mã này chưa có dữ liệu Futures (hoặc chưa tải), bỏ qua các tín hiệu funding, OI, Long/Short.</p>';
   if (d) {
-    const f = d.funding.at(-1) * 100, oiG = d.oi.length > 24 ? (d.oi.at(-1) / d.oi.at(-25) - 1) * 100 : NaN, ls = d.ls.at(-1);
-    $('pkDer').innerHTML = `<div class="kpi"><b class="${f > 0.03 ? 'warn' : f < -0.005 ? 'up' : ''}">${f.toFixed(4)}%</b><span>Funding / 8h${d.sim ? ' (giả lập)' : ''}</span></div><div class="kpi"><b class="${oiG > 6 ? 'warn' : ''}">${fmtPct(oiG)}</b><span>Hợp đồng mở (OI) 24h</span></div><div class="kpi"><b class="${ls > 1.8 ? 'warn' : ''}">${ls.toFixed(2)}</b><span>Tỷ lệ Long/Short</span></div>`;
+    const f = d.funding.at(-1) * 100, fh = d.sim ? 8 : fwH(selCoin), f8 = fh ? f * 8 / fh : f, oiG = d.oi.length > 24 ? (d.oi.at(-1) / d.oi.at(-25) - 1) * 100 : NaN, ls = d.ls.at(-1);
+    $('pkDer').innerHTML = `<div class="kpi"><b class="${f8 > 0.03 ? 'warn' : f8 < -0.005 ? 'up' : ''}">${f.toFixed(4)}%</b><span>${fh ? `Funding mỗi ${fh} giờ` : 'Funding lần thu gần nhất'}${d.sim ? ' (giả lập)' : ''}</span></div><div class="kpi"><b class="${oiG > 6 ? 'warn' : ''}">${fmtPct(oiG)}</b><span>Hợp đồng mở (OI) 24h</span></div><div class="kpi"><b class="${ls > 1.8 ? 'warn' : ''}">${ls.toFixed(2)}</b><span>Tỷ lệ Long/Short</span></div>`;
   }
   if ($('pkPd')) $('pkPd').innerHTML = pdBox(selCoin);   // bản 21.20
   const sg = signalOf(selCoin);
@@ -1388,6 +1388,9 @@ for (const id of ['jCoin', 'jDir', 'jEntry', 'jSL', 'jTP', 'jExit', 'jDate']) { 
 
 /* ---------- Funding hiện tại: chỉ đổi đèn khi bảng điểm cho thấy lệnh vào lúc funding quá cao kém hơn ---------- */
 const FUND = { t: 0, err: 0, m: {} };
+// Bản 21.25: số funding toàn sàn cho ô 💸 và nhãn 💸 trên tín hiệu (riêng với FUND, nên đèn và điểm không đổi). HI: từ 0.1% mỗi 8 giờ là cao, VHI: từ 0.5% là rất cao
+const FW = { HI: 0.001, VHI: 0.005, EVERY: 5 * 60e3, RETRY: 60e3, FRESH: 30 * 60e3, SHOW: 10, FAPI: 'https://fapi.binance.com' };
+const FWC = { st: 'idle', r: null, err: null, tryAt: 0, fi: null, fiAt: 0, html: '', head: '', key: '', all: { L: false, S: false } };
 async function loadFund() {
   if (!D.live) return;
   const now = Date.now(); if (now - FUND.t < 30 * 60e3 || now - FUND.err < 5 * 60e3) return;
@@ -1526,7 +1529,8 @@ function winP(g) {
 const wp = g => g.w === undefined ? (g.w = winP(g)) : g.w;
 // Bản 21.19: số đo thật của các tín hiệu trên bảng (bài kiểm 514 coin, chạy lại trên Mac 25/12): con số tỷ lệ thắng chưa phải lợi thế đã kiểm chứng
 // Bản 21.22: số của cả 5 giai đoạn đã kiểm (vòng kiểm 7, 26/12/2026; cùng số với ghi chú 🧪 dưới tiêu đề bảng); 21.23: 413–514 coin tùy giai đoạn
-const MEAS514 = 'bài kiểm trên nến Binance thật ở 5 giai đoạn (3/2025–12/2026, 413–514 coin tùy giai đoạn): tín hiệu LONG/SHORT trừ đèn đỏ thắng 70–73% số lệnh nhưng lỗ sau phí ở cả 5 giai đoạn (−0.10% tới −0.24% mỗi lệnh khi chốt lời +1.5%, cắt lỗ −4%) và không tốt hơn vào lệnh ngẫu nhiên cùng lúc';
+// Bản 21.25: 7 giai đoạn (thêm 1/7–23/10/2024 và 1/11/2024–21/2/2025 của vòng kiểm 8, 26/12/2026)
+const MEAS514 = 'bài kiểm trên nến Binance thật ở 7 giai đoạn (7/2024–12/2026, 238–514 coin tùy giai đoạn): tín hiệu LONG/SHORT trừ đèn đỏ thắng 70–73.5% số lệnh nhưng lỗ sau phí ở cả 7 giai đoạn (−0.06% tới −0.24% mỗi lệnh khi chốt lời +1.5%, cắt lỗ −4%) và kém vào lệnh ngẫu nhiên cùng lúc ở 5 trong 7 giai đoạn';
 const LV3NOTE = 'bài kiểm 514 coin trên nến Binance thật (20/8–16/12/2026) chưa thấy tín hiệu mức mạnh thắng nhiều hơn mức thường; riêng SHORT mạnh đã có nến xác nhận còn lỗ sau phí (trung bình −0.43% mỗi lệnh)';
 // Nhãn trên bảng Tín hiệu (bản 18): tỷ lệ thắng nếu vào lệnh theo hướng tín hiệu, cạnh mức cần vượt để hòa vốn sau phí.
 // Bản 21.19: không tô xanh khi ước tính cao hơn mức cần (số đo thật chưa cho thấy lãi sau phí); vẫn tô đỏ khi thấp hơn
@@ -1753,7 +1757,7 @@ function detail(g) {
     ${dxBtn(g)}
     <p class="small dkpi"><span><span class="k">Điểm tín hiệu</span> <b>${g.sc}/100</b> <span class="mute">(không phải % thắng)</span></span><span><span class="k">Lãi/Lỗ</span> <b>${g.plan.rr[0].toFixed(1)}x</b>${tipB('rr')}</span><span><span class="k">Vốn hóa</span> ${capCell(g.id)}</span><span><span class="k">24h tới</span> ${pB(g.f.median)} <b class="${cls(fc)}">${fmtPct(fc)}</b></span></p>
     ${g.level === 3 && lightOf(g).c !== 'r' ? `<p class="small mute lv3n">Chữ “mạnh” nghĩa là điểm cao hơn, chưa phải thắng nhiều hơn: ${LV3NOTE}.</p>` : ''}
-    ${flagBox(g.id)}${macBox()}${ckDetail(g)}
+    ${flagBox(g.id)}${fwNote(g)}${macBox()}${ckDetail(g)}
     ${winBox(g)}${dcaHtml(dcaOf(g), g.id, 'board')}
     <p style="margin:0">${explain(g)}</p>
     <div class="sides">${['long', 'short'].map(sd => sideBox(g.a, g.id, sd, sd === g.side && g.level > 0)).join('')}</div>
@@ -1771,7 +1775,7 @@ function boardRow(g) {
   const pl = g.plan, f = g.f, fc = (f.median / g.price - 1) * 100, c24 = ch24(g.id), qv = D.tick[g.id]?.qv, x = ext(g.id, S.bdH);
   const kind = g.level ? (g.L ? 'long' : 'short') : 'wait', open = expId === g.id, lt = lightOf(g), ac = actLabel(g, lt);
   return `<div class="br is-${kind} lv${g.level} lt-${lt.c}${pzOf(g.price, pl.eLo, pl.eHi, pl.sl, pl.targets[0], pl.targets[1], f.median, x && x.pHi, x && x.pLo)} ${open ? 'open' : ''}" data-id="${esc(g.id)}" tabindex="0" role="button" aria-expanded="${open}">
-    <span class="c-top"><span class="c-m"><i class="lamp ${lt.c}" title="${esc(lt.label)}"></i><b>${esc(g.id)}</b>${rgIcon(g.id)}${S.watch.includes(g.id) ? '<i class="star" title="Đang theo dõi">★</i>' : ''}${futTag(g.id)}${flagTag(g.id)}${D.live && qv && qv < 2e6 ? '<em class="lowl">Thanh khoản thấp</em>' : ''}</span>
+    <span class="c-top"><span class="c-m"><i class="lamp ${lt.c}" title="${esc(lt.label)}"></i><b>${esc(g.id)}</b>${rgIcon(g.id)}${S.watch.includes(g.id) ? '<i class="star" title="Đang theo dõi">★</i>' : ''}${futTag(g.id)}${flagTag(g.id)}${D.live && qv && qv < 2e6 ? '<em class="lowl">Thanh khoản thấp</em>' : ''}${fwTag(g)}</span>
     <span class="c-p">${pB(g.price)} <b class="${cls(c24)}">${fmtPct(c24)}</b></span>
     <span class="c-cap" data-l="Vốn hóa">${capCell(g.id)}</span>
     <span class="c-s"><b class="pill ${kind} l${lt.c === 'r' ? Math.min(g.level, 2) : g.level}">${sigLabel(g, lt)}</b><span class="sc" title="Điểm tín hiệu từ 0 đến 100, không phải % thắng">${g.sc}<small> điểm</small></span>${g.level ? (g.conf ? '<small class="lean ok">đã xác nhận</small>' : '') : g.gate ? gateTag(g) : `<small class="lean">phía ${g.L ? 'Long' : 'Short'}</small>`}</span><span class="c-act ${ac.k}"><b>${ac.ic} ${ac.t}</b>${ac.sub ? `<small>${ac.sub}</small>` : ''}${!g.level && g.gate ? gateTag(g) : ''}</span></span>
@@ -1926,11 +1930,12 @@ const ROADMAP = [
   ['Đã có', '🪜 Kế hoạch nhồi lệnh 3 bậc theo quy tắc 25/12 cho mỗi tín hiệu LONG/SHORT có Futures (chi tiết mã và trang coin): giá các bậc nhồi, giá trung bình, chốt lời, cắt lỗ, tiền lãi và lỗ, giá thanh lý ước tính, và so với vào 1 lần: tỷ lệ chạm chốt lời và mức cần thắng để có lãi'],
   ['Tiếp theo', 'Theo quy tắc 25/12: lấy MMR bậc 1 và đòn bẩy tối đa của từng mã từ trang công khai của Binance, để ô 🪜 tính đúng giá thanh lý và tự loại mã không nhồi đủ 3 bậc'],
   ['Đã có', 'Theo quy tắc 25/12: bảng 📐 dưới hai bảng 📈/📉 cho biết mã nào trong 28 coin của quy tắc đang có nến 4h tăng hoặc giảm quá 2%, kèm từng bộ lọc đạt hay không (chuỗi nến 1 giờ, khối lượng, giá Futures chênh giá chỉ số, funding, hợp đồng mở) và khung 20 phút đầu mỗi nến 4h (bản 21.24, chỉ hiển thị, chưa kiểm chứng)'],
+  ['Đã có', 'Cảnh báo coin có phí funding cao (bản 21.25): bảng 💸 dưới bảng 📐 cho biết phe nào đang trả (funding dương: Long trả, âm: Short trả), chu kỳ thu của từng mã (1, 4 hoặc 8 giờ), funding quy về 8 giờ, phí ước tính cho lệnh $100 mỗi ngày và giờ thu tới; tín hiệu LONG/SHORT mà phe đó đang trả từ 0.1% mỗi 8 giờ có nhãn 💸. Chỉ để xem, không đổi tín hiệu, điểm hay màu đèn'],
   ['Đã có', 'Theo quy tắc 25/12: đã đo quy tắc trên giá quá khứ của 28 coin (25/3–25/12/2026) với tiêu chí ghi trước; kết quả ghi trong ô 🪜: chốt lời 89.0%, vào ngẫu nhiên cùng giờ 89.2%, trung bình −$0.10 mỗi lệnh sau phí, chưa hơn vào ngẫu nhiên'],
   ['Đã có', 'Mã đèn đỏ không còn ghi “mạnh”: nhãn to là ⛔ Nên tránh; dòng “Tỷ lệ thắng” không tô xanh vì số đo thật trên 514 coin chưa cho thấy lãi sau phí; chi tiết ghi rõ “mạnh” là điểm cao, chưa phải thắng nhiều hơn'],
   ['Đã có', 'Ô 🔎 Bơm, xả và lệnh lớn trên sàn trong chi tiết mỗi mã và trang coin: khối lượng 5 phút và 1 giờ so với bình thường, mua/bán chủ động, cỡ lệnh trung bình, lệnh lớn vừa khớp, lệnh chờ trong sổ lệnh ±1%, hợp đồng mở 1 giờ và 4 giờ; bấm để tải, tự làm mới mỗi phút. Chỉ để xem, chưa đổi tín hiệu'],
   ['Đã có', 'Logo mới: chữ Q vàng với quỹ đạo và ngôi sao trên nền xanh đen, dùng chung cho đầu trang, biểu tượng trên màn hình chính và tab trình duyệt'],
-  ['Đã có', '🧪 Ghi chú độ tin cậy ngay dưới tiêu đề bảng tín hiệu: số đã kiểm trên 5 giai đoạn (3/2025–12/2026, 413–514 coin tùy giai đoạn) cho thấy tín hiệu thắng 70–73%, cần trên 74.5% mới có lãi, nên vẫn lỗ sau phí, giải thích vì sao, kèm số của đèn đỏ'],
+  ['Đã có', '🧪 Ghi chú độ tin cậy ngay dưới tiêu đề bảng tín hiệu: số đã kiểm trên 7 giai đoạn (7/2024–12/2026, 238–514 coin tùy giai đoạn) cho thấy tín hiệu thắng 70–73.5%, cần trên 74.5% mới có lãi, nên vẫn lỗ sau phí, giải thích vì sao, kèm số của đèn đỏ'],
   ['Tiếp theo', 'Theo dõi bơm, xả và lệnh lớn: kiểm thử trên dữ liệu chưa dùng xem khối lượng đột biến, mua/bán chủ động và cỡ lệnh có giúp tín hiệu thắng hơn sau phí không. Chỉ khi qua kiểm thử mới dùng để đổi tín hiệu LONG/SHORT'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
@@ -3265,6 +3270,121 @@ $('rlBox').addEventListener('toggle', () => {
   if (o) { RLC.html = ''; r25Paint(); if (D.live && RLC.st !== 'busy' && r25Due()) r25Load(); }
 });
 r25Paint();
+/* ---------- Bản 21.25: 💸 coin có phí funding cao: phe nào đang trả, chu kỳ thu từng mã, phí ước tính (chỉ để xem) ---------- */
+// Chủ app 26/12 09:04: "cảnh báo những coin trả phí cao funding cao". Không đổi tín hiệu, điểm hay màu đèn (đèn vẫn dùng FUND ở trên).
+// Mỗi lượt: premiumIndex toàn sàn (10 trọng số); fundingInfo 1 lần mỗi giờ (mã nào thu mỗi 1, 4 hay 8 giờ; mã không có trong fundingInfo thu mỗi 8 giờ).
+// Tự làm mới mỗi 5 phút khi app ở phía trước, kể cả khi ô đóng (dòng phụ và nhãn 💸 trên tín hiệu cần số). Binance báo 418/429: ghi giờ vào qo.upstop.v1, dừng 5 phút.
+function fwP(v) { return `${(Math.abs(v) * 100).toFixed(3)}%`; }
+function fwS(v) { return (v > 0 ? '+' : v < 0 ? '-' : '') + fwP(v); }
+function fwUsd(v) { return '$' + (v >= 100 ? v.toFixed(0) : v.toFixed(2)); }
+function fwHm(t) { return new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); }
+function fwOf(id) { const b = Q.perpOf(id), R = FWC.r; return b && D.live && R && Date.now() - R.at < FW.FRESH ? R.m[b + 'USDT'] || null : null; }
+function fwH(id) { const b = Q.perpOf(id); return b && FWC.fi ? FWC.fi[b + 'USDT'] || 8 : 0; }   // 0: chưa biết chu kỳ thu
+// Phe của tín hiệu đang trả từ 0.1% mỗi 8 giờ: số để ghi nhãn; phe được nhận hoặc trả ít: null
+function fwSide(g) {
+  if (!g || !g.level) return null;
+  const x = fwOf(g.id); if (!x) return null;
+  const pay = g.L ? x.r8 : -x.r8;
+  if (pay < FW.HI - 1e-12) return null;
+  return { ...x, side: g.L ? 'Long' : 'Short', vh: pay >= FW.VHI - 1e-12, day: Math.abs(x.r8) * 300, times: Math.round(Math.abs(x.r8) / 0.0001) };
+}
+function fwTag(g) {
+  const w = fwSide(g); if (!w) return '';
+  return `<em class="flg fwt${w.vh ? ' vh' : ''}" title="Phe ${w.side} đang trả funding ${fwP(w.r)} mỗi ${w.h} giờ (quy về 8 giờ: ${fwP(w.r8)}); lệnh $100 trả khoảng ${fwUsd(w.day)} mỗi ngày nếu mức này giữ nguyên">💸 ${w.side} trả ${fwP(w.r)}/${w.h} giờ</em>`;
+}
+function fwNote(g) {
+  const w = fwSide(g); if (!w) return '';
+  return `<div class="${w.vh ? 'badbox' : 'warnbox'} fwnote">💸 <b>Phe ${w.side}, phía của tín hiệu này, đang trả funding ${fwP(w.r)} mỗi ${w.h} giờ</b> (${w.h !== 8 ? `quy về 8 giờ: ${fwP(w.r8)}, ` : ''}gấp ${w.times} lần mức thường 0.010% mỗi 8 giờ${w.vh ? ', mức rất cao' : ''}). Nếu mức này giữ nguyên, lệnh có giá trị $100 trả khoảng ${fwUsd(w.day)} mỗi ngày${w.next ? `; lần thu tới lúc ${fwHm(w.next)}` : ''}. Phí tính trên giá trị lệnh (tiền ký quỹ nhân đòn bẩy) và chỉ bị trừ khi còn giữ lệnh đúng lúc thu. Dòng này không làm đổi điểm hay màu đèn của tín hiệu.</div>`;
+}
+function fwParts() {
+  const R = FWC.r; if (!R) return { R, L: [], S: [] };
+  const L = R.list.filter(x => x.r8 >= FW.HI - 1e-12).sort((a, b) => b.r8 - a.r8 || (a.b < b.b ? -1 : 1));
+  const S = R.list.filter(x => x.r8 <= -FW.HI + 1e-12).sort((a, b) => a.r8 - b.r8 || (a.b < b.b ? -1 : 1));
+  return { R, L, S };
+}
+function fwVh(x) { return Math.abs(x.r8) >= FW.VHI - 1e-12; }
+function fwHead() {
+  if (!D.live) return 'Cần dữ liệu thật từ Binance';
+  const { R, L, S } = fwParts();
+  if (!R) return FWC.st === 'busy' ? 'Đang tải từ Binance…' : FWC.err ? `Chưa tải được (${esc(FWC.err)})` : 'Phe nào đang trả, mỗi mấy giờ, tốn bao nhiêu · đang chờ dữ liệu';
+  const n = L.length + S.length, vh = L.concat(S).filter(fwVh).length;
+  return `${n ? `<b>${n} mã</b> phí cao (từ ±0.1% mỗi 8 giờ)` : 'Chưa mã nào phí cao (từ ±0.1% mỗi 8 giờ)'}${vh ? `, <b class="dn">${vh} mã rất cao</b>` : ''} · số lúc ${fwHm(R.at)}${FWC.err ? ' · lần làm mới gần nhất chưa được' : ''}`;
+}
+function fwTable(list, key) {
+  const all = FWC.all[key], rows = all ? list : list.slice(0, FW.SHOW);
+  return `<div class="t4wrap"><table class="fwtab"><thead><tr><th>Mã</th><th class="t4r">Mỗi lần thu</th><th class="t4r">Quy về 8 giờ</th><th class="t4r">Lệnh $100 trả mỗi ngày</th><th class="t4r">Lần thu tới</th></tr></thead><tbody>${rows.map(x => {
+    const vh = fwVh(x);
+    return `<tr class="${vh ? 'vh' : ''}" data-fw="${esc(x.b)}"><td><b>${esc(x.b)}</b>${vh ? '<span class="t4sub fwvh">rất cao</span>' : ''}</td><td class="t4r">${fwS(x.r)}<span class="t4sub">mỗi ${x.h} giờ</span></td><td class="t4r"><b>${fwS(x.r8)}</b></td><td class="t4r">${fwUsd(Math.abs(x.r8) * 300)}</td><td class="t4r">${x.next ? fwHm(x.next) : '—'}</td></tr>`;
+  }).join('')}</tbody></table></div>` + (list.length > FW.SHOW ? `<button type="button" class="sm ghost upMore" data-fwall="${key}">${all ? 'Thu gọn' : `Xem đủ ${list.length} mã`}</button>` : '');
+}
+function fwInner() {
+  if (!D.live) return '<p class="mute">Bảng này cần dữ liệu thật từ Binance (app đang dùng dữ liệu giả lập).</p>';
+  const left = pdStopLeft(), { R, L, S } = fwParts();
+  const stopMsg = left > 0 ? `<p class="warn">Binance đang giới hạn số lượt gọi. App sẽ thử lại sau khoảng ${Math.max(1, Math.ceil(left / 60000))} phút.</p>` : '';
+  const intro = '<p>Funding là phí mà phe Long và phe Short trả cho nhau trên Binance Futures (sàn không thu khoản này). <b>Funding dương: phe Long trả</b> cho phe Short. <b>Funding âm: phe Short trả</b> cho phe Long. Mức thường gặp là 0.010% mỗi 8 giờ.</p>'
+    + '<p>Bảng liệt kê các hợp đồng USDT có funding quy về 8 giờ từ ±0.100% (gấp 10 lần mức thường) trở lên. Từ ±0.500% mỗi 8 giờ ghi là <b class="dn">rất cao</b>; đây cũng là giới hạn funding trong quy tắc 25/12 của bạn (bảng 📐).</p>';
+  if (!R) return intro + (FWC.st === 'busy' ? '<p class="mute">Đang tải funding toàn sàn từ Binance…</p>' : FWC.err ? `<p class="dn">Chưa tải được số liệu (${esc(FWC.err)}).</p>` : '') + stopMsg;
+  const cnt = {}; for (const x of R.list) cnt[x.h] = (cnt[x.h] || 0) + 1;
+  const hs = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || a - b);
+  const cyc = R.fiOk ? `<p>Không phải mã nào cũng thu mỗi 8 giờ: lúc này ${hs.map(h => `${cnt[h]} mã thu mỗi ${h} giờ`).join(', ')}. App lấy chu kỳ thu của từng mã từ Binance rồi quy về 8 giờ để so cho đúng.</p>`
+    : '<p class="warn">Chưa tải được chu kỳ thu của từng mã, nên app tạm coi mọi mã thu mỗi 8 giờ. Với mã thu mỗi 4 giờ hoặc 1 giờ, số quy về 8 giờ lúc này thấp hơn thực tế.</p>';
+  const grp = (list, key, h, none) => { const vh = list.filter(fwVh).length; return `<h4 class="fwh" data-fwg="${key}">${h} <span class="mute">· ${list.length} mã${vh ? `, ${vh} mã rất cao` : ''}</span></h4>` + (list.length ? fwTable(list, key) : `<p class="small mute">${none}</p>`); };
+  const busy = FWC.st === 'busy' ? ' · đang làm mới…' : '', lastErr = FWC.err ? ` · lần làm mới gần nhất chưa được (${esc(FWC.err)})` : '';
+  return `${intro}${cyc}
+    ${grp(L, 'L', 'Phe Long đang trả (funding dương)', 'Lúc này không mã nào có funding dương từ 0.100% mỗi 8 giờ.')}
+    ${grp(S, 'S', 'Phe Short đang trả (funding âm)', 'Lúc này không mã nào có funding âm từ -0.100% mỗi 8 giờ.')}
+    ${stopMsg}
+    <p class="small">Cột “Lệnh $100 trả mỗi ngày”: nếu mức funding giữ nguyên cả ngày, lệnh có giá trị $100 ở phe đang trả sẽ trả khoảng số này. Phí tính trên giá trị lệnh, không phải tiền ký quỹ: ký quỹ $60 với đòn bẩy 8x là lệnh $480, trả gấp 4.8 lần số trong cột. Phí chỉ bị trừ khi còn giữ lệnh đúng lúc thu (cột “Lần thu tới”), và mức funding đổi theo từng kỳ.</p>
+    <p class="small mute">Funding cao nghĩa là một phe đang đông hơn hẳn và chấp nhận trả phí để giữ lệnh. Bảng chỉ để xem: app không chọn lệnh và không đổi tín hiệu, điểm hay màu đèn vì bảng này. Trên bảng tín hiệu, mã LONG hoặc SHORT mà phe đó đang trả từ 0.100% mỗi 8 giờ có nhãn 💸.</p>
+    <p class="small mute rlsrc">Nguồn: Binance Futures (premiumIndex, fundingInfo), ${R.list.length} hợp đồng USDT, số lúc ${pdT(R.at)}${busy}${lastErr}; tự làm mới mỗi 5 phút khi app đang mở. Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro.</p>`;
+}
+function fwPaint() {
+  const b = $('fwBox'), o = $('fwOut'), h = $('fwHead'); if (!b) return;
+  const hh = fwHead(); if (h && hh !== FWC.head) { FWC.head = hh; h.innerHTML = hh; }
+  if (o && b.open) { const x = fwInner(); if (x !== FWC.html) { FWC.html = x; o.innerHTML = x; } }
+}
+// Nhãn 💸 trên bảng tín hiệu: chỉ vẽ lại bảng khi danh sách mã funding cao hoặc số ghi trên nhãn đổi
+function fwSync() {
+  const R = FWC.r, k = R ? R.list.filter(x => Math.abs(x.r8) >= FW.HI - 1e-12).map(x => `${x.sym}${x.r < 0 ? '-' : '+'}${fwP(x.r)}/${x.h}${fwVh(x) ? '!' : ''}`).sort().join(',') : '';
+  if (k !== FWC.key) { FWC.key = k; if (view === 'ideas') renderIdeas(); }
+}
+async function fwLoad() {
+  const c = FWC;
+  if (!D.live || c.st === 'busy' || pdStopLeft() > 0) return fwPaint();
+  c.st = 'busy'; c.tryAt = Date.now(); fwPaint();
+  const F = FW.FAPI, get = async u => { try { return await Q.getJSON(u, 15000); } catch (e) { if (/HTTP (418|429)/.test(e && e.message)) e.limit = true; throw e; } };
+  try {
+    const now = Date.now();
+    if (!c.fi || now - c.fiAt > 36e5) {
+      try { const fi = await get(`${F}/fapi/v1/fundingInfo`), m = {}; for (const x of Array.isArray(fi) ? fi : []) if (x && x.symbol && +x.fundingIntervalHours > 0) m[x.symbol] = +x.fundingIntervalHours; c.fi = m; c.fiAt = now; }
+      catch (e) { if (e && e.limit) throw e; }   // lỗi khác: giữ bản cũ; chưa có bản nào thì tạm coi 8 giờ và ghi rõ trong bảng
+    }
+    const pi = await get(`${F}/fapi/v1/premiumIndex`), list = [], m = {};
+    for (const x of Array.isArray(pi) ? pi : []) {
+      if (!x || typeof x.symbol !== 'string' || !/^[A-Z0-9]+USDT$/.test(x.symbol) || x.lastFundingRate === '' || x.lastFundingRate == null) continue;   // chỉ hợp đồng vĩnh cửu USDT
+      const r = +x.lastFundingRate; if (!isFinite(r)) continue;
+      const h = (c.fi && c.fi[x.symbol]) || 8, o = { sym: x.symbol, b: x.symbol.slice(0, -4), r, h, r8: r * 8 / h, next: +x.nextFundingTime || 0 };
+      list.push(o); m[x.symbol] = o;
+    }
+    if (!list.length) throw new Error('Binance không trả số funding');
+    c.r = { at: now, list, m, fiOk: !!c.fi }; c.err = null;
+  } catch (e) {
+    if (e && e.limit) try { localStorage.setItem('qo.upstop.v1', String(Date.now())); } catch {}
+    c.err = e && e.limit ? 'Binance báo giới hạn số lượt gọi' : String((e && e.message) || e).slice(0, 60);
+  }
+  c.st = 'idle'; fwPaint(); fwSync();
+}
+function fwDue() { return !FWC.tryAt || Date.now() - FWC.tryAt >= (FWC.r ? FW.EVERY : FW.RETRY) - 2000; }
+setInterval(() => {   // mỗi 5 giây: làm mới số mỗi 5 phút khi app ở phía trước (chưa có số nào thì thử lại sau 1 phút)
+  if (D.live && !document.hidden && FWC.st !== 'busy' && pdStopLeft() <= 0 && fwDue()) fwLoad(); else fwPaint();
+}, 5000);
+$('fwBox').open = !!S.fwOpen;
+$('fwBox').addEventListener('toggle', () => {
+  const o = $('fwBox').open; if (!!S.fwOpen !== o) { S.fwOpen = o; save(); }
+  if (o) { FWC.html = ''; fwPaint(); if (D.live && FWC.st !== 'busy' && pdStopLeft() <= 0 && fwDue()) fwLoad(); }
+});
+$('fwOut').addEventListener('click', e => { const b = e.target.closest('[data-fwall]'); if (!b) return; const k = b.dataset.fwall; FWC.all[k] = !FWC.all[k]; FWC.html = ''; fwPaint(); });
+fwPaint();
 renderT4();
 t4Tick();   // bản 21.10: bắt đầu ngay khi mở app; danh sách lần trước đã hiện ở dòng trên
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
