@@ -187,6 +187,12 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Sửa cùng bản: trang Vùng đỉnh/đáy trước đây luôn ghi "Funding / 8h" kể cả với mã thu mỗi 4 giờ; nay ghi đúng "Funding mỗi 4 giờ" hoặc "mỗi 8 giờ" theo chu kỳ thu của mã.
 - Ghi chú 🧪 dưới tiêu đề bảng tín hiệu thêm 2 giai đoạn mới đo ở vòng kiểm 8 (1/7–23/10/2024: 12,495 lệnh, thắng 70.4%, −0.22% mỗi lệnh sau phí; 1/11/2024–21/2/2025: 18,010 lệnh, thắng 73.5%, −0.06%), thành 7 giai đoạn: vẫn lỗ sau phí ở cả 7. Vòng 8 cũng thử vào ngược chiều bảng, vào bằng lệnh chờ Limit (phí Maker) và tách từng thành phần của tín hiệu: không cách nào đạt tiêu chí ghi trước, nên tín hiệu và cách tính không đổi. js/core.js không đổi.
 
+## Giao diện sáng ánh kim (từ bản 21.26)
+- Bản 21.26 (26/12/2026): giao diện mặc định đổi sang "Sáng ánh kim": nền màu ngà, thẻ trắng ngọc trai, tiêu đề màu vàng đồng, viền và nút chính vàng ánh kim có vệt sáng lướt qua, chữ ORACLE ở logo lấp lánh nhẹ. Thanh trên cùng giữ màu nâu đen để logo vàng nổi rõ và chữ giờ, pin màu trắng của iPhone (app dùng thanh trạng thái trong suốt) vẫn đọc được.
+- Màu xanh (Long, lãi) và đỏ (Short, lỗ) cùng ba màu đèn giữ nguyên ý nghĩa, chỉ đậm hơn để đủ tương phản trên nền sáng (mọi dòng chữ đạt tỷ lệ tương phản 4.5:1 theo WCAG, chữ to 3:1); chữ và khung cảnh báo màu cam để không lẫn với vàng ánh kim. Biểu đồ nến, biểu đồ 7 ngày, đồng hồ điểm đỉnh và biểu đồ tỷ trọng đổi màu theo giao diện. Số của tín hiệu đang chờ được làm nhạt màu thay vì làm mờ, để vẫn đọc rõ.
+- ⚙️ Cài đặt › Giao diện có ba lựa chọn: Sáng ánh kim (mặc định), Tối ánh kim (nền tối, tiêu đề và nút vàng), Tối xanh (giống hệt trước bản 21.26). App nhớ lựa chọn trên máy và đặt giao diện trước khi vẽ trang, nên không nháy màu cũ. Máy bật giảm chuyển động thì tắt vệt sáng và lấp lánh.
+- Không đổi tín hiệu, tỷ lệ thắng, đèn hay js/core.js.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

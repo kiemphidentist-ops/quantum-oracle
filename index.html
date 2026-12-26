@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quantum Oracle</title>
-<meta name="claude:search" content="Ứng dụng web nền tối theo dõi và hỗ trợ đầu tư crypto cá nhân cho BTC, ETH và các altcoin chính. Hiển thị giá, biểu đồ nến với EMA và vùng kháng cự hỗ trợ, phổ xác suất ba kịch bản, điểm xác suất đỉnh ngắn hạn kèm kế hoạch short và backtest. Có danh mục lãi lỗ, đo rủi ro, cảnh báo và nhật ký giao dịch. Giống một trading dashboard kiểu terminal trên điện thoại.">
+<meta name="claude:search" content="Ứng dụng web nền sáng ánh kim (đổi được sang nền tối) theo dõi và hỗ trợ đầu tư crypto cá nhân cho BTC, ETH và các altcoin chính. Hiển thị giá, biểu đồ nến với EMA và vùng kháng cự hỗ trợ, phổ xác suất ba kịch bản, điểm xác suất đỉnh ngắn hạn kèm kế hoạch short và backtest. Có danh mục lãi lỗ, đo rủi ro, cảnh báo và nhật ký giao dịch. Giống một trading dashboard kiểu terminal trên điện thoại.">
 <meta name="theme-color" content="#0a0e13">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="app.css">
+<script>try{var qs=(JSON.parse(localStorage.getItem('qo.v1')||'{}').settings||{}).skin;qs=qs==='gold'||qs==='classic'?qs:'light'}catch(e){var qs='light'}document.documentElement.dataset.skin=qs;try{document.querySelector('meta[name=theme-color]').content=qs==='light'?'#1a140c':'#0a0e13'}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -28,7 +29,7 @@
 </defs>
 <circle cx="30.5" cy="30.5" r="13" fill="url(#qhw)"/>
 <g fill="none" stroke-linecap="round"><ellipse cx="30.5" cy="30.5" rx="26" ry="8" transform="rotate(-30 30.5 30.5)" stroke="url(#qho)" stroke-width="1.7"/>
-<circle cx="30.5" cy="30.5" r="18.5" stroke="url(#qhg)" stroke-width="4"/><path d="M4.5 30.5 A26 8 0 0 0 56.5 30.5" transform="rotate(-30 30.5 30.5)" stroke="#0a0e13" stroke-width="4.1" mask="url(#qhm)"/><path d="M4.5 30.5 A26 8 0 0 0 56.5 30.5" transform="rotate(-30 30.5 30.5)" stroke="url(#qho)" stroke-width="1.7"/>
+<circle cx="30.5" cy="30.5" r="18.5" stroke="url(#qhg)" stroke-width="4"/><path d="M4.5 30.5 A26 8 0 0 0 56.5 30.5" transform="rotate(-30 30.5 30.5)" stroke="#0a0e13" style="stroke:var(--lgap,#0a0e13)" stroke-width="4.1" mask="url(#qhm)"/><path d="M4.5 30.5 A26 8 0 0 0 56.5 30.5" transform="rotate(-30 30.5 30.5)" stroke="url(#qho)" stroke-width="1.7"/>
 </g>
 <path d="M40.72 36.48 L55.6 54.4 L54.4 55.6 L36.48 40.72 Z" fill="url(#qhg)"/>
 <path d="M30.5 20.3 Q32 29 40.7 30.5 Q32 32 30.5 40.7 Q29 32 20.3 30.5 Q29 29 30.5 20.3 Z" fill="url(#qhs)"/><circle cx="53.02" cy="17.5" r="1.9" fill="#FFF0C2"/></svg><span class="lt"><span class="lt1">Quantum</span> <span class="lt2">Oracle</span></span></div>
@@ -66,7 +67,7 @@
       <div class="seg" id="rgSeg"><button data-n="60">60</button><button data-n="120" class="on">120</button><button data-n="240">240</button></div>
     </div>
     <div class="chartbox"><canvas id="chart" aria-label="Biểu đồ nến"></canvas></div>
-    <div class="legline"><span><i style="background:#ffd166"></i>EMA20</span><span><i style="background:#4f8dff"></i>EMA50</span><span><i style="background:#c9a0ff"></i>EMA200</span><span><i style="background:#ff4d5e66;height:8px"></i>Kháng cự</span><span><i style="background:#1fcf7a55;height:8px"></i>Hỗ trợ</span></div>
+    <div class="legline"><span><i style="background:var(--cv-e20,#ffd166)"></i>EMA20</span><span><i style="background:var(--cv-e50,#4f8dff)"></i>EMA50</span><span><i style="background:var(--cv-e200,#c9a0ff)"></i>EMA200</span><span><i style="background:#ff4d5e66;height:8px"></i>Kháng cự</span><span><i style="background:#1fcf7a55;height:8px"></i>Hỗ trợ</span></div>
     <div id="chInfo" class="kpis"></div>
     <p class="small mute" style="margin:8px 0 0">Cách đọc: <b>RSI 14</b> đo đà mua bán của 14 nến gần nhất, trên 70 là đã tăng nóng, dưới 30 là đã giảm sâu. <b>ATR 14</b> là mức giá dao động trung bình của một nến. <b>Năng lượng</b> là độ biến động lúc này cao hơn bao nhiêu % số nến trong 150 nến gần nhất (thấp là đang tích lũy, cao là đang xả mạnh). <b>Kháng cự / hỗ trợ gần</b> là vùng giá dễ bị chặn lại khi đi lên / đi xuống, kèm độ mạnh từ 0 đến 100. <b>Độ rộng Bollinger</b> là dải Bollinger rộng bao nhiêu % so với giá; càng hẹp thì giá càng bị nén, dễ sắp có biến động mạnh. <b>EMA20, EMA50, EMA200</b> là ba đường giá trung bình của 20, 50 và 200 nến gần nhất (nến mới được tính nặng hơn); giá nằm trên các đường này là đang mạnh, nằm dưới là đang yếu.</p>
     <div id="chFlow" class="small chflow"></div>
@@ -76,7 +77,7 @@
     <h3 id="fcTitle">Tiên đoán giá</h3>
     <div id="fcSum" class="fcsum"></div>
     <svg id="fan" style="width:100%;height:150px;display:block" aria-label="Biểu đồ quạt dự báo 7 ngày"></svg>
-    <div class="legline" style="margin-top:4px"><span><i style="background:#e7eef5"></i>Giá 7 ngày qua</span><span><i style="background:#ffd166"></i>Giá dự kiến</span><span><i style="background:#4f8dff88;height:8px"></i>Vùng 50% khả năng</span><span><i style="background:#4f8dff33;height:8px"></i>Vùng 80% khả năng</span></div>
+    <div class="legline" style="margin-top:4px"><span><i style="background:var(--cv-price,#e7eef5)"></i>Giá 7 ngày qua</span><span><i style="background:var(--cv-med,#ffd166)"></i>Giá dự kiến</span><span><i style="background:#4f8dff88;height:8px"></i>Vùng 50% khả năng</span><span><i style="background:#4f8dff33;height:8px"></i>Vùng 80% khả năng</span></div>
     <div id="fcRows" class="grid" style="margin-top:8px"></div>
     <div id="fcBtc"></div>
     <p class="small mute" style="margin:8px 0 0">Cách tính: biến động thay đổi theo thị trường (mô hình GARCH: vừa có biến động mạnh thì vùng giá rộng ra, rồi dần trở về mức bình thường) và phân phối đuôi dày (Student-t: giá ít khi đi xa, nhưng khi đã đi xa thì xa hơn đường cong chuẩn), nghiêng nhẹ theo phổ xác suất. Sau đó app tự hiệu chỉnh độ rộng theo kết quả chấm điểm trên dữ liệu thật. Vùng 80% nghĩa là khoảng 8 trên 10 lần giá sẽ nằm trong đó, không phải giá chắc chắn.</p>
@@ -169,6 +170,7 @@
       <li><b>🪜 Nhồi lệnh 3 bậc</b> (từ bản 21.18, trong chi tiết mỗi tín hiệu LONG/SHORT có Futures và trang coin): kế hoạch theo quy tắc 25/12/2026: 4 phần, mỗi phần ký quỹ $60 với Isolated 8x (khoảng $480), lệnh gốc ở giá vào, 3 bậc nhồi ở 5.625%, 7.5% và 9.375% so với giá vào, chốt lời 2.5% khi chưa nhồi và 3.5% quanh giá trung bình khi đã nhồi, cắt lỗ mất $180 khi khớp đủ 4 phần, kèm giá thanh lý ước tính. App so với vào 1 lần: nhồi giá làm tỷ lệ chạm chốt lời cao lên nhưng mức cần thắng để có lãi cũng cao lên, nên <b>không làm tín hiệu đúng hướng hơn</b>.</li>
       <li><b>📐 28 coin theo quy tắc 25/12</b> (từ bản 21.24, dưới hai bảng 📈/📉): mở bảng để xem mã nào trong 28 coin của quy tắc đang có nến 4h tăng quá 2% (quy tắc xét Short) hoặc giảm quá 2% (xét Long), kèm từng bộ lọc đạt hay không: chuỗi 5 nến 1 giờ cùng màu, khối lượng 24 giờ từ 10 triệu $, giá Futures chênh giá chỉ số trong ±1.5%, funding 8 giờ trong ±0.5%, hợp đồng mở 1 giờ tăng tối đa 15%, hợp đồng mở tối đa 30% vốn hóa; và đang trong hay ngoài 20 phút đầu của nến 4h. Bảng chỉ để xem, không chọn lệnh giúp bạn; quy tắc này chưa hơn vào lệnh ngẫu nhiên khi đo trên giá quá khứ.</li>
       <li><b>💸 Coin có phí funding cao</b> (từ bản 21.25, dưới bảng 📐): funding là phí phe Long và phe Short trả nhau trên Futures; funding dương thì phe Long trả, funding âm thì phe Short trả. Bảng liệt kê các mã có funding quy về 8 giờ từ ±0.1% (gấp 10 lần mức thường 0.01%), từ ±0.5% ghi là rất cao, kèm chu kỳ thu của từng mã (có mã thu mỗi 1 giờ hoặc 4 giờ, không phải mã nào cũng 8 giờ), phí ước tính cho lệnh $100 mỗi ngày và giờ thu tới. Tín hiệu LONG hoặc SHORT mà phe đó đang trả từ 0.1% mỗi 8 giờ có nhãn 💸. Chỉ để xem, không đổi tín hiệu, điểm hay màu đèn.</li>
+      <li><b>Giao diện sáng ánh kim</b> (từ bản 21.26, mặc định): nền màu ngà, thẻ trắng ngọc trai, tiêu đề, viền và nút chính màu vàng ánh kim có vệt sáng lướt qua. Thanh trên cùng giữ màu nâu đen để logo vàng nổi rõ và chữ giờ, pin màu trắng của iPhone vẫn đọc được. Màu xanh (Long, lãi) và đỏ (Short, lỗ) cùng ba màu đèn giữ nguyên ý nghĩa, chỉ đậm hơn một chút cho dễ đọc trên nền sáng; chữ và khung cảnh báo màu cam để không lẫn với vàng ánh kim. Muốn đổi: ⚙️ Cài đặt › Giao diện › Tối ánh kim (nền tối, viền vàng) hoặc Tối xanh (như trước bản 21.26). App nhớ lựa chọn trên máy này.</li>
       <li><b>Giới hạn lỗ mỗi ngày</b> (đặt trong Cài đặt, mặc định 3% vốn hoặc 3 lệnh thua liên tiếp): chạm giới hạn thì app khóa giao dịch thử tới hết ngày và nhắc bạn dừng giao dịch thật. Người thắng lâu dài là người biết dừng khi đang thua.</li>
       <li><b class="pw up" style="margin:0">Tỷ lệ thắng ~52% (cần trên 41% mới có lãi)</b> (dưới Trạng thái): đây là <b>% thắng nếu bạn vào lệnh theo đúng hướng tín hiệu</b> (LONG hoặc SHORT trên nhãn), tức khả năng giá chạm chốt lời 1 trước khi chạm cắt lỗ nếu giữ lệnh tới khi chạm một trong hai mức. Con số này và mức cần để có lãi đều tính tại giá vào dự kiến (giá hiện tại khi đang trong vùng vào, mép vùng khi chờ giá), theo R:R ở giá đó (chốt lời càng xa càng khó chạm trước). App chỉ cộng phần lợi thế chắc chắn đo được từ các lệnh có tín hiệu trong quá khứ, nên con số thường thấp hơn mức trung bình. Khi chưa đủ dữ liệu, dòng này ghi <b>“Tỷ lệ chung ~N% (chưa tính riêng mã này)”</b>: đó là tỷ lệ của mọi lệnh cùng hướng, không tô màu và không dùng để bật đèn xanh. <b>Cần trên 41% mới có lãi</b>: với khoảng cách chốt lời và cắt lỗ của lệnh đó cùng phí Binance, bạn phải thắng nhiều hơn 41% số lần thì về lâu dài mới có lãi. Tỷ lệ thắng cao hơn mức này rõ rệt thì chữ màu xanh (lệnh có lợi thế), thấp hơn thì màu đỏ (bất lợi, người mới nên bỏ qua). Các số % khác trên thẻ không phải % thắng: % cạnh giá là thay đổi trong 24 giờ qua, % ở “24h tới” là giá dự kiến tăng hay giảm, % ở Cao nhất và Thấp nhất là khoảng cách tới đỉnh hoặc đáy dự kiến. Sắp xếp “Kỳ vọng tốt nhất” để đưa lệnh đáng giá nhất lên đầu.</li>
       <li><b>Vùng tiên đoán giá đã được chấm</b>: app kiểm tra hàng nghìn lần dự báo cũ xem vùng 80% có thật sự chứa giá 8 trên 10 lần không, rồi tự nới rộng hoặc thu hẹp cho đúng. Kết quả hiện ở thẻ Tiên đoán giá và trong Bảng điểm.</li>
@@ -377,6 +379,7 @@
   <h2>Cài đặt</h2>
   <div class="grid g2">
     <div class="card grid">
+      <label>Giao diện<select id="cfSkin"><option value="light">Sáng ánh kim (mặc định)</option><option value="gold">Tối ánh kim</option><option value="classic">Tối xanh (như trước)</option></select></label>
       <label>Nguồn dữ liệu<select id="cfMode"><option value="auto">Tự động (API thật, lỗi thì giả lập)</option><option value="sim">Chỉ dữ liệu giả lập</option></select></label>
       <div class="fg"><label>Số mã quét toàn sàn<select id="cfScanMax"><option value="0">Tất cả cặp USDT</option><option value="300">300 mã lớn nhất</option><option value="150">150 mã lớn nhất</option><option value="50">50 mã lớn nhất</option></select></label>
       <label>Quét lại mỗi<select id="cfScanEvery"><option value="15">15 phút</option><option value="30">30 phút</option><option value="60">60 phút</option></select></label></div>

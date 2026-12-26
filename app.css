@@ -536,3 +536,131 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .fwnote{margin:6px 0;line-height:1.45}
 @media (max-width:380px){.fwout .fwtab td,.fwout .fwtab th{font-size:12.5px;padding-left:3px;padding-right:3px}}
 @media (max-width:359px){.fwout .fwtab th:first-child,.fwout .fwtab td:first-child{display:table-cell}.fwout .fwtab td,.fwout .fwtab th{font-size:12px;padding-left:2px;padding-right:2px}.fwout .fwtab .t4sub{font-size:10.5px}}
+
+/* Bản 21.26: giao diện ánh kim vàng (mặc định). Cài đặt › Giao diện › Xanh cổ điển để quay lại màu cũ.
+   Màu xanh/đỏ của Long/Short và màu đèn giữ nguyên; màu cảnh báo chuyển sang cam để không lẫn với vàng ánh kim. */
+:root[data-skin=gold]{--acc:#e2b84f;--warn:#ff9a3c;--g1:#fff4cf;--g2:#f3d27c;--g3:#c2913a;--g4:#8a6424;--gline:rgba(226,184,79,.24);--gtint:#2a2110}
+:root[data-skin=gold] body{background:radial-gradient(900px 420px at 50% -140px,rgba(243,210,124,.11),transparent 70%) no-repeat,var(--bg)}
+/* chữ tiêu đề và logo ánh kim */
+:root[data-skin=gold] h2,:root[data-skin=gold] h3,:root[data-skin=gold] .t4box summary>b{color:var(--g2);text-shadow:0 0 12px rgba(243,210,124,.28)}   /* màu đặc, không cắt nền theo chữ: biểu tượng cảm xúc giữ màu */
+:root[data-skin=gold] .logo svg{filter:drop-shadow(0 0 9px rgba(243,210,124,.42))}
+:root[data-skin=gold] .logo .lt2{background:linear-gradient(100deg,var(--g3) 0%,var(--g2) 32%,var(--g1) 46%,var(--g2) 60%,var(--g3) 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;animation:qoGlint 7s linear infinite}
+@keyframes qoGlint{0%{background-position:100% 0}60%,100%{background-position:0 0}}
+/* đầu trang và thanh dưới: viền vàng mảnh */
+:root[data-skin=gold] header{border-bottom-color:transparent;box-shadow:0 1px 0 rgba(226,184,79,.38),0 8px 24px -12px rgba(243,210,124,.18)}
+:root[data-skin=gold] nav.tabs{border-top-color:transparent;box-shadow:0 -1px 0 rgba(226,184,79,.34)}
+:root[data-skin=gold] nav.tabs a.on{color:var(--g2)}
+:root[data-skin=gold] nav.tabs a.on svg{color:var(--g2);filter:drop-shadow(0 0 6px rgba(243,210,124,.55))}
+/* thẻ: viền vàng nhạt, ánh sáng ở mép trên */
+:root[data-skin=gold] .card{border-color:var(--gline);box-shadow:inset 0 1px 0 rgba(255,244,207,.07),0 8px 22px -14px rgba(0,0,0,.6)}
+/* nút chính: vàng ánh kim, chữ tối, vệt sáng lướt qua */
+:root[data-skin=gold] button.pri{background:linear-gradient(135deg,var(--g1) 0%,var(--g2) 34%,var(--g3) 70%,#efcf7e 100%);border-color:#c79a3e;color:#1d1505;text-shadow:0 1px 0 rgba(255,250,230,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 14px -6px rgba(226,184,79,.55);position:relative;overflow:hidden;isolation:isolate}
+:root[data-skin=gold] button.pri::after{content:'';position:absolute;top:0;bottom:0;left:-60%;width:45%;background:linear-gradient(105deg,transparent 0%,rgba(255,255,255,.65) 50%,transparent 100%);transform:skewX(-18deg) translateX(0);animation:qoShine 5.5s ease-in-out infinite;pointer-events:none;z-index:1}
+@keyframes qoShine{0%,72%{transform:skewX(-18deg) translateX(0)}100%{transform:skewX(-18deg) translateX(420%)}}
+:root[data-skin=gold] button.pri:disabled::after{display:none}
+/* chọn đang bật: nền vàng tối, viền vàng */
+:root[data-skin=gold] .chips button.on,:root[data-skin=gold] .upTabs button.on,:root[data-skin=gold] .coinpick button.on,:root[data-skin=gold] #gdBtn.on,:root[data-skin=gold] #bdTlBtn.on{background:var(--gtint);border-color:var(--acc);color:var(--g1);box-shadow:0 0 0 1px rgba(226,184,79,.25),0 0 14px -4px rgba(243,210,124,.45)}
+:root[data-skin=gold] #bdTlBtn .tlk{color:#1d1505}
+:root[data-skin=gold] .scanbar i{background:linear-gradient(90deg,var(--g3),var(--g2),var(--g1))}
+:root[data-skin=gold] .tippop{border-color:var(--acc);box-shadow:0 10px 30px #000b,0 0 0 1px rgba(226,184,79,.2)}
+/* cảnh báo: cam (khác vàng ánh kim) */
+:root[data-skin=gold] .relnote{border-color:#ff9a3c66;background:#1d1209;color:#ffcb9a}
+:root[data-skin=gold] .disc{background:#1d1209;color:#ffbf86;border-top-color:#40250f}
+:root[data-skin=gold] .warnbox{border-color:#ff9a3c66;background:#1f1309;color:#ffcfa1}
+:root[data-skin=gold] .macbar{border-color:#ff9a3c55;background:#1f1309}
+:root[data-skin=gold] .lqbox{border-left-color:#ff9a3c}
+:root[data-skin=gold] .flg.mon,:root[data-skin=gold] .flg.fwt:not(.vh){color:#ffad66;border-color:#ff9a3c77}
+/* đèn vàng sáng hơn để khác màu vàng ánh kim */
+:root[data-skin=gold] .lamp:not(.g):not(.r){background:#ffd84d;box-shadow:0 0 0 2px #0006,0 0 8px rgba(255,216,77,.55)}
+@media (prefers-reduced-motion:reduce){:root[data-skin=gold] .logo .lt2,:root[data-skin=gold] button.pri::after{animation:none}:root[data-skin=gold] button.pri::after{display:none}}
+/* Bản 21.26: giao diện "Sáng ánh kim" (mặc định). Nền màu ngà, thẻ trắng ngọc trai, tiêu đề, viền và nút chính vàng ánh kim có vệt sáng.
+   Thanh trên cùng giữ màu nâu đen: logo vàng nổi rõ và chữ giờ, pin trắng của iPhone (kiểu thanh trạng thái trong suốt) vẫn đọc được.
+   Xanh (Long, lãi) và đỏ (Short, lỗ) đậm hơn một chút để đủ tương phản trên nền sáng; cảnh báo màu cam, không lẫn với vàng ánh kim.
+   Cài đặt › Giao diện › Tối ánh kim hoặc Tối xanh (như trước) để đổi lại. */
+:root[data-skin=light]{--bg:#f4efe4;--panel:#fffdf8;--panel2:#f9f4e8;--line:#e5d9bf;--ink:#231b10;--mute:#6c604b;--up:#00754d;--dn:#c42841;--flat:#677789;--acc:#8f6214;--warn:#a34a07;--g1:#fff6d8;--g2:#ebc970;--g3:#c49a44;--g4:#8a6420;--gline:#e3d2a6;--gtint:#fbefcf;--cv-grid:#ebe2cf;--cv-text:#6c604b;--cv-e20:#c98a00;--cv-e50:#2f6fe0;--cv-e200:#8a5cd6;--cv-entry:#d97706;--cv-sl:#c42841;--cv-tp:#00754d;--cv-last:#8a6420;--cv-price:#231b10;--cv-med:#c98a00;--cv-poc:#8f6300;--cv-pocl:rgba(176,120,0,.8);--cv-cvdp:#7d7262;--cv-track:#ece4d3;--cv-zk:.55}
+:root[data-skin=light],:root[data-skin=light][data-theme]{color-scheme:light}
+:root[data-skin=light] body{background:radial-gradient(1100px 460px at 50% -170px,rgba(255,222,140,.42),rgba(255,222,140,0) 70%) no-repeat,var(--bg)}
+/* thanh trên cùng: nâu đen, viền vàng; biến màu tối chỉ trong thanh này */
+:root[data-skin=light] header{--ink:#f3ead6;--mute:#bcae90;--line:#3d321e;--panel:#1d170e;--panel2:#262014;--acc:#e2b84f;--up:#2bd68a;--dn:#ff5d6c;--warn:#ffb020;--lgap:#1d170e;color-scheme:dark;color:var(--ink);background:linear-gradient(180deg,#1a140c 0%,#211a10 100%);border-bottom-color:transparent;box-shadow:0 1px 0 #c49a44,0 2px 0 rgba(255,232,170,.32),0 10px 26px -14px rgba(70,48,10,.55)}
+:root[data-skin=light] .logo svg{filter:drop-shadow(0 0 9px rgba(243,210,124,.45))}
+:root[data-skin=light] .logo .lt2{background:linear-gradient(100deg,#c2913a 0%,#f3d27c 32%,#fff4cf 46%,#f3d27c 60%,#c2913a 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;animation:qoGlint 7s linear infinite}
+/* thanh dưới: trắng ngọc trai, mục đang mở có vạch vàng */
+:root[data-skin=light] nav.tabs{background:rgba(255,253,248,.97);border-top:1px solid #e3d3a8;box-shadow:inset 0 1px 0 #fff,0 -8px 24px -16px rgba(80,58,15,.35)}
+:root[data-skin=light] nav.tabs a{color:#74684f}
+:root[data-skin=light] nav.tabs a.on{color:#4e3807;font-weight:600;box-shadow:inset 0 2px 0 #c49a44}
+:root[data-skin=light] nav.tabs a.on svg{color:#b0812a;filter:drop-shadow(0 1px 3px rgba(176,129,42,.45))}
+:root[data-skin=light] .disc{background:#fff3e3;color:#7a3f06;border-top:1px solid #f0cf9f}
+:root[data-skin=light] .disc .dx{color:#7a3f06}
+:root[data-skin=light] .discbtn{background:#fff3e3;color:#7a3f06;border-color:#efc58f;box-shadow:0 2px 8px rgba(80,50,10,.18)}
+/* thẻ: trắng ngọc trai, viền vàng nhạt, bóng mềm */
+:root[data-skin=light] .card{background:linear-gradient(180deg,#fffefb 0,#fffcf4 100%);border-color:var(--gline);box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(90,65,20,.06),0 10px 24px -16px rgba(90,65,20,.3)}
+/* tiêu đề: vàng đồng đậm (đủ tương phản trên nền sáng), màu đặc nên biểu tượng cảm xúc giữ màu */
+:root[data-skin=light] h2,:root[data-skin=light] .t4box summary>b{color:#6e4c0e;text-shadow:0 1px 0 rgba(255,255,255,.85)}
+:root[data-skin=light] h3{color:#8a6420}
+/* nút chính: vàng ánh kim, chữ nâu đen, vệt sáng lướt qua */
+:root[data-skin=light] button.pri{background:linear-gradient(135deg,#fff3c9 0%,#efcf7c 30%,#d0a447 62%,#b8882f 82%,#e6c46e 100%);border-color:#b48530;color:#2a1b04;text-shadow:0 1px 0 rgba(255,248,225,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(120,80,10,.25),0 6px 16px -8px rgba(150,105,25,.65);position:relative;overflow:hidden;isolation:isolate}
+:root[data-skin=light] button.pri::after{content:'';position:absolute;top:0;bottom:0;left:-60%;width:45%;background:linear-gradient(105deg,transparent 0%,rgba(255,255,255,.7) 50%,transparent 100%);transform:skewX(-18deg) translateX(0);animation:qoShine 5.5s ease-in-out infinite;pointer-events:none;z-index:1}
+:root[data-skin=light] button.pri:disabled::after{display:none}
+/* chọn đang bật: nền vàng nhạt, viền vàng */
+:root[data-skin=light] .chips button.on,:root[data-skin=light] .upTabs button.on,:root[data-skin=light] .coinpick button.on,:root[data-skin=light] #gdBtn.on,:root[data-skin=light] #bdTlBtn.on{background:linear-gradient(180deg,#fff6dc,#f6e4b4);border-color:#c49a44;color:#4a3305;box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(196,154,68,.22),0 4px 12px -6px rgba(176,130,40,.5)}
+:root[data-skin=light] #bdTlBtn .tlk{background:#8a6420;color:#fff}
+:root[data-skin=light] input,:root[data-skin=light] select,:root[data-skin=light] textarea{background:#fffefb;border-color:#dccca6}
+:root[data-skin=light] .spec,:root[data-skin=light] .bar,:root[data-skin=light] .fcbar,:root[data-skin=light] .scanbar{background:#f1e9d8}
+:root[data-skin=light] .gdbox{background:#faf4e6}
+:root[data-skin=light] .scanbar i{background:linear-gradient(90deg,#a87a26,#d9b052,#f0d68a)}
+:root[data-skin=light] .fcbar s{background:#4a3f2e}
+:root[data-skin=light] .fcbar u{background:#d99a00}
+:root[data-skin=light] .lr.en{background:#fbf0d2}
+:root[data-skin=light] .br:hover{background:#fbf5e8}
+/* tín hiệu đang chờ: làm nhạt màu (bớt độ đậm màu) thay vì làm mờ cả chữ, để số vẫn đủ tương phản trên nền sáng */
+:root[data-skin=light] .is-wait .c-e,:root[data-skin=light] .is-wait .c-sl,:root[data-skin=light] .is-wait .c-tp,:root[data-skin=light] .is-wait .c-rr{opacity:1;filter:saturate(.4)}
+:root[data-skin=light] .ext tr.on td{background:#c49a441f}
+/* Long xanh, Short đỏ: nền nhạt, chữ đậm */
+:root[data-skin=light] .pill.long{background:#e3f5ec;color:#00754e}
+:root[data-skin=light] .pill.short{background:#fde6ea;color:#b4213a}
+:root[data-skin=light] .pill.long.l3{background:var(--up);color:#fff}
+:root[data-skin=light] .pill.short.l3{background:var(--dn);color:#fff}
+:root[data-skin=light] .pill.wait{background:#eee7d9}
+:root[data-skin=light] .badge.confirmed{color:#fff}
+:root[data-skin=light] .br.lv3 .c-act.long b{color:#fff}
+:root[data-skin=light] .c-act.avoid b{color:#b4213a;border-color:#c42841}
+:root[data-skin=light] .c-why,:root[data-skin=light] .fwout .fwvh{color:#b4213a}
+:root[data-skin=light] .futtag{color:#7a4cc2;border-color:#7a4cc255}
+:root[data-skin=light] .futtag.idx{color:#17804f;border-color:#17804f55}
+:root[data-skin=light] .rgi.squeeze,:root[data-skin=light] .rgc.squeeze{color:#7a4cc2}
+:root[data-skin=light] .br.is-none{border-left-color:#8a5cd666}
+:root[data-skin=light] .c-cap b.bigcap,:root[data-skin=light] .bigcap{color:#8f6300}
+:root[data-skin=light] .bigtag{color:#8f6300;border-color:#c9a13a88}
+:root[data-skin=light] .badge.super{border-color:#c49a4499}
+/* ba màu đèn: viền tối mảnh để nổi trên nền sáng; đèn vàng có quầng sáng */
+:root[data-skin=light] .lamp{box-shadow:0 0 0 2px rgba(60,40,10,.3)}
+:root[data-skin=light] .lamp:not(.g):not(.r){background:#f6c22e;box-shadow:0 0 0 2px rgba(120,80,0,.45),0 0 7px rgba(246,194,46,.65)}
+:root[data-skin=light] .lamp.g{background:#12b76a}
+:root[data-skin=light] .lamp.r{background:#e5384f}
+/* xanh và đỏ trong bảng, hộp */
+:root[data-skin=light] .cctab tr.rec td,:root[data-skin=light] .xtab tr.best td{background:#e6f5ec}
+:root[data-skin=light] .okbox{border-color:#00754d44;background:#eaf7f0;color:#0b6b43}
+:root[data-skin=light] .livebar{background:#eaf7f0;border-color:#00754d40}
+:root[data-skin=light] .badbox{border-color:#e0485f66;background:#fdeef0;color:#8f1d2f}
+:root[data-skin=light] .cklist li.bad>div{color:#a3203a}
+:root[data-skin=light] .rlck li.no{border-color:#c4284155;color:#a3203a}
+:root[data-skin=light] .btcbar.hit{border-color:#e0485f88;background:#fdeef0}
+:root[data-skin=light] .flg.del,:root[data-skin=light] .flg.fwt.vh{color:#b4213a;border-color:#c4284166;background:#fdecef}
+/* cảnh báo: cam (khác vàng ánh kim) */
+:root[data-skin=light] .relnote,:root[data-skin=light] .warnbox{border-color:#eea45c88;background:#fff3e5;color:#7a3a06}
+:root[data-skin=light] .macbar{border-color:#f0b67088;background:#fff4e6}
+:root[data-skin=light] .livebar.wait{background:#fff3e3;border-color:#e8a25a77}
+:root[data-skin=light] .lqbox{border-left-color:#e8820c}
+:root[data-skin=light] .ulk,:root[data-skin=light] .flg.mon,:root[data-skin=light] .flg.fwt:not(.vh){color:#a34a07;border-color:#e08a2b88}
+/* còn lại */
+:root[data-skin=light] .tip{background:#f7eed8;color:#7a5410;border-color:#e0cb94}
+:root[data-skin=light] .tippop{background:#fffdf8;border-color:#c49a44;box-shadow:0 12px 32px -8px rgba(70,50,10,.35),0 0 0 1px rgba(196,154,68,.18)}
+:root[data-skin=light] .toast{background:#fffdf8;border-color:#d9bf7f;box-shadow:0 12px 30px -8px rgba(70,50,10,.35)}
+:root[data-skin=light] dialog::backdrop{background:rgba(40,28,10,.45)}
+:root[data-skin=light] .dxbtn{border-color:#c49a4488;background:linear-gradient(90deg,#fbefcf,#f1f7ee)}
+:root[data-skin=light] .dxbar{background:rgba(90,65,20,.1)}
+:root[data-skin=light] .cvdsvg{background:rgba(90,65,20,.035)}
+:root[data-skin=light] .jbar{background:linear-gradient(90deg,var(--dn),#d8cfbd 50%,var(--up))}
+:root[data-skin=light] .jbar i.now{background:#d99a00}
+:root[data-skin=light] .pdbox{border-color:var(--line)}
+@media (prefers-reduced-motion:reduce){:root[data-skin=light] .logo .lt2,:root[data-skin=light] button.pri::after{animation:none}:root[data-skin=light] button.pri::after{display:none}}

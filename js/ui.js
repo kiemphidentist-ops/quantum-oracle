@@ -24,7 +24,7 @@ const COLORS = ['#f7931a', '#8c9eff', '#14f195', '#f3ba2f', '#23a6e0', '#c2a633'
 /* ---------- Lưu trữ ---------- */
 const KEY = 'qo.v1';
 const DEF = { watch: ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'AVAX', 'LINK'], trades: [], journal: [], priceAlerts: [], log: [], fired: {}, btWeights: null, btInfo: null, bdH: 1, bdCapFirst: true, bdNewbie: false, paper: { start: 0, list: [] }, score: null,
-  settings: { mode: 'auto', every: 120, account: 10000, risk: 1, atrMult: 0.5, useBT: true, useJ: true, alLevel: true, alScore: 70, alCollapse: true, loss1: -15, loss2: -25, tgToken: '', tgChat: '', scanMax: 0, scanEvery: 30, sigOn: true, sigScore: 60, dayLoss: 3, dayStreak: 3, alJ: true, liveTick: true, dgOn: true, dgHour: 7 } };
+  settings: { mode: 'auto', every: 120, account: 10000, risk: 1, atrMult: 0.5, useBT: true, useJ: true, alLevel: true, alScore: 70, alCollapse: true, loss1: -15, loss2: -25, tgToken: '', tgChat: '', scanMax: 0, scanEvery: 30, sigOn: true, sigScore: 60, dayLoss: 3, dayStreak: 3, alJ: true, liveTick: true, dgOn: true, dgHour: 7, skin: 'light' } };
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { S = {}; }
 S = { ...structuredClone(DEF), ...S, settings: { ...DEF.settings, ...(S.settings || {}) } };
@@ -330,10 +330,10 @@ function drawFan(F) {
     return `<polygon points="${up.concat(dn).join(' ')}" fill="${col}"/>`; };
   sv.setAttribute('viewBox', `0 0 ${W} ${H}`);
   sv.innerHTML = band(80, '#4f8dff26') + band(50, '#4f8dff55') +
-    `<polyline points="${hist.map((v, i) => X(i) + ',' + y(v)).join(' ')}" fill="none" stroke="#e7eef5" stroke-width="1.6"/>` +
-    `<line x1="${half}" x2="${fx(steps)}" y1="${y(f.price)}" y2="${y(f.median)}" stroke="#ffd166" stroke-width="1.4" stroke-dasharray="4 3"/>` +
-    `<text x="${+fx(steps) + 4}" y="${+y(f.r80[1]) + 4}" fill="#8d9bab" font-size="11">${fmtP(f.r80[1])}</text><text x="${+fx(steps) + 4}" y="${+y(f.median) + 4}" fill="#ffd166" font-size="11">${fmtP(f.median)}</text><text x="${+fx(steps) + 4}" y="${+y(f.r80[0]) + 4}" fill="#8d9bab" font-size="11">${fmtP(f.r80[0])}</text>` +
-    `<text x="4" y="${H - 3}" fill="#8d9bab" font-size="11">7 ngày qua</text><text x="${half + 4}" y="${H - 3}" fill="#8d9bab" font-size="11">7 ngày tới</text>`;
+    `<polyline points="${hist.map((v, i) => X(i) + ',' + y(v)).join(' ')}" fill="none" style="stroke:var(--cv-price,#e7eef5)" stroke-width="1.6"/>` +
+    `<line x1="${half}" x2="${fx(steps)}" y1="${y(f.price)}" y2="${y(f.median)}" style="stroke:var(--cv-med,#ffd166)" stroke-width="1.4" stroke-dasharray="4 3"/>` +
+    `<text x="${+fx(steps) + 4}" y="${+y(f.r80[1]) + 4}" style="fill:var(--cv-text,#8d9bab)" font-size="11">${fmtP(f.r80[1])}</text><text x="${+fx(steps) + 4}" y="${+y(f.median) + 4}" style="fill:var(--cv-med,#ffd166)" font-size="11">${fmtP(f.median)}</text><text x="${+fx(steps) + 4}" y="${+y(f.r80[0]) + 4}" style="fill:var(--cv-text,#8d9bab)" font-size="11">${fmtP(f.r80[0])}</text>` +
+    `<text x="4" y="${H - 3}" style="fill:var(--cv-text,#8d9bab)" font-size="11">7 ngày qua</text><text x="${half + 4}" y="${H - 3}" style="fill:var(--cv-text,#8d9bab)" font-size="11">7 ngày tới</text>`;
 }
 function renderChart() {
   const a = D.analysis[selCoin]; if (!a) return;
@@ -363,12 +363,13 @@ function drawChart(cv, t, N, plan, lq) {
   const volH = H * 0.16;
   const y = p => (hi - p) / (hi - lo) * (H - padB - volH * 0.2) + 2;
   // lưới + nhãn giá
-  g.font = '11px Inter Tight, system-ui, sans-serif'; g.fillStyle = '#8d9bab'; g.strokeStyle = '#1a2533'; g.lineWidth = 1;
+  g.font = '11px Inter Tight, system-ui, sans-serif'; g.fillStyle = cvc('--cv-text', '#8d9bab'); g.strokeStyle = cvc('--cv-grid', '#1a2533'); g.lineWidth = 1;
   for (let j = 0; j <= 5; j++) { const p = lo + (hi - lo) * j / 5, yy = y(p); g.beginPath(); g.moveTo(0, yy); g.lineTo(W - padR, yy); g.stroke(); g.fillText(fmtP(p), W - padR + 4, yy + 4); }
-  // vùng kháng cự / hỗ trợ
+  // vùng kháng cự / hỗ trợ (giao diện sáng tô nhạt hơn: --cv-zk)
+  const zk = +cvc('--cv-zk', '1') || 1;
   for (const z of t.lv) {
     if (z.hi < lo || z.lo > hi) continue;
-    const a = 0.08 + z.strength / 100 * 0.22;
+    const a = (0.08 + z.strength / 100 * 0.22) * zk;
     g.fillStyle = z.type === 'R' ? `rgba(255,77,94,${a})` : `rgba(31,207,122,${a})`;
     g.fillRect(0, y(z.hi), W - padR, Math.max(2, y(z.lo) - y(z.hi)));
   }
@@ -386,7 +387,7 @@ function drawChart(cv, t, N, plan, lq) {
     g.fillRect(cx - Math.max(1, cw * 0.36), top, Math.max(1.5, cw * 0.72), bh);
   });
   // EMA
-  [[t.e20, '#ffd166'], [t.e50, '#4f8dff'], [t.e200, '#c9a0ff']].forEach(([e, col]) => {
+  [[t.e20, cvc('--cv-e20', '#ffd166')], [t.e50, cvc('--cv-e50', '#4f8dff')], [t.e200, cvc('--cv-e200', '#c9a0ff')]].forEach(([e, col]) => {
     g.strokeStyle = col; g.lineWidth = 1.4; g.beginPath();
     e.slice(s).forEach((v, j) => { const xx = j * cw + cw / 2; j ? g.lineTo(xx, y(v)) : g.moveTo(xx, y(v)); }); g.stroke();
   });
@@ -394,12 +395,12 @@ function drawChart(cv, t, N, plan, lq) {
   if (plan) {
     const line = (p, col, lab, dash) => { g.setLineDash(dash ? [5, 4] : []); g.strokeStyle = col; g.lineWidth = 1.3; g.beginPath(); g.moveTo(0, y(p)); g.lineTo(W - padR, y(p)); g.stroke(); g.setLineDash([]); g.fillStyle = col; g.fillText(lab, 4, y(p) - 4); };
     g.fillStyle = 'rgba(255,176,32,.18)'; g.fillRect(0, y(plan.eHi), W - padR, Math.max(2, y(plan.eLo) - y(plan.eHi)));
-    line(plan.entry, '#ffb020', 'Vào ' + fmtP(plan.entry), true);
-    line(plan.sl, '#ff4d5e', 'SL ' + fmtP(plan.sl));
-    plan.targets.forEach((p, j) => line(p, '#1fcf7a', 'T' + (j + 1) + ' ' + fmtP(p), true));
+    line(plan.entry, cvc('--cv-entry', '#ffb020'), 'Vào ' + fmtP(plan.entry), true);
+    line(plan.sl, cvc('--cv-sl', '#ff4d5e'), 'SL ' + fmtP(plan.sl));
+    plan.targets.forEach((p, j) => line(p, cvc('--cv-tp', '#1fcf7a'), 'T' + (j + 1) + ' ' + fmtP(p), true));
   }
   // giá hiện tại
-  const last = k[k.length - 1].c; g.fillStyle = '#4f8dff'; g.fillRect(W - padR, y(last) - 9, padR, 18); g.fillStyle = '#fff'; g.fillText(fmtP(last), W - padR + 4, y(last) + 4);
+  const last = k[k.length - 1].c; g.fillStyle = cvc('--cv-last', '#4f8dff'); g.fillRect(W - padR, y(last) - 9, padR, 18); g.fillStyle = '#fff'; g.fillText(fmtP(last), W - padR + 4, y(last) + 4);
 }
 
 /* ---------- Đỉnh ---------- */
@@ -414,7 +415,7 @@ function renderPeak() {
   $('pkScore').textContent = sc;
   $('pkState').className = 'badge ' + st; $('pkState').textContent = (L ? STATE_L : STATE)[st];
   const ang = Math.PI * (1 - sc / 100), col = L ? (sc >= 70 ? '#1fcf7a' : sc >= 50 ? '#7ee2a8' : '#4f8dff') : (sc >= 70 ? '#ff4d5e' : sc >= 50 ? '#ffb020' : '#4f8dff');
-  $('gauge').innerHTML = `<path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#1a2533" stroke-width="14" stroke-linecap="round"/>
+  $('gauge').innerHTML = `<path d="M20 100 A80 80 0 0 1 180 100" fill="none" style="stroke:var(--cv-track,#1a2533)" stroke-width="14" stroke-linecap="round"/>
     <path d="M20 100 A80 80 0 0 1 ${100 + 80 * Math.cos(ang)} ${100 - 80 * Math.sin(ang)}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round"/>`;
   $('pkTF').innerHTML = ['1h', '4h', '1d'].map(tf => `<div class="kpi"><b class="${scs[tf] >= 50 ? (L ? 'up' : 'warn') : ''}">${scs[tf] ?? '—'}</b><span>${tf.toUpperCase()}${L ? (a.tfs[tf]?.confirmedL ? ' · đáy đã xác nhận' : '') : (a.tfs[tf]?.collapsed ? ' · đỉnh đã xác nhận' : '')}</span></div>`).join('');
   $('pkNote').textContent = (reso ? `Cộng hưởng đa khung: +${reso} điểm. ` : 'Chưa có cộng hưởng đa khung. ') +
@@ -721,8 +722,8 @@ function flowLines(g) {
 }
 function cvdSvg(k, cv) {
   const m = cv.cvd.length, c = k.slice(-m).map(x => x.c), W = 300, H = 56;
-  const pl = (a, col) => { const mx = Math.max(...a), mn = Math.min(...a), sp = mx - mn || 1; return `<polyline points="${a.map((v, i) => `${(i / (m - 1) * W).toFixed(1)},${(H - 3 - (v - mn) / sp * (H - 6)).toFixed(1)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`; };
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="cvdsvg" aria-label="Giá và CVD">${pl(c, '#8a97a6')}${pl(cv.cvd, '#ffd166')}</svg><div class="legline"><span><i style="background:#8a97a6"></i>Giá ${m} nến</span><span><i style="background:#ffd166"></i>CVD: mua chủ động − bán chủ động, cộng dồn</span></div>`;
+  const pl = (a, col) => { const mx = Math.max(...a), mn = Math.min(...a), sp = mx - mn || 1; return `<polyline points="${a.map((v, i) => `${(i / (m - 1) * W).toFixed(1)},${(H - 3 - (v - mn) / sp * (H - 6)).toFixed(1)}`).join(' ')}" fill="none" style="stroke:${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`; };
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="cvdsvg" aria-label="Giá và CVD">${pl(c, 'var(--cv-cvdp,#8a97a6)')}${pl(cv.cvd, 'var(--cv-med,#ffd166)')}</svg><div class="legline"><span><i style="background:var(--cv-cvdp,#8a97a6)"></i>Giá ${m} nến</span><span><i style="background:var(--cv-med,#ffd166)"></i>CVD: mua chủ động − bán chủ động, cộng dồn</span></div>`;
 }
 function flowHTML(id, tf) {
   const t = D.analysis[id]?.tfs[tf]; if (!t) return '';
@@ -990,8 +991,8 @@ function drawVP(g, k, y, lo, hi, x1) {
     g.fillStyle = i === vp.pocI ? 'rgba(255,209,102,.45)' : pLo >= vp.vaLo - vp.st * 0.01 && pHi <= vp.vaHi + vp.st * 0.01 ? 'rgba(79,141,255,.2)' : 'rgba(141,155,171,.14)';
     g.fillRect(x1 - w, y0, w, hh);
   }
-  g.setLineDash([2, 4]); g.strokeStyle = 'rgba(255,209,102,.75)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, y(vp.poc)); g.lineTo(x1, y(vp.poc)); g.stroke(); g.setLineDash([]);
-  g.fillStyle = '#ffd166'; g.fillText('POC', x1 - 30, y(vp.poc) - 4);
+  g.setLineDash([2, 4]); g.strokeStyle = cvc('--cv-pocl', 'rgba(255,209,102,.75)'); g.lineWidth = 1; g.beginPath(); g.moveTo(0, y(vp.poc)); g.lineTo(x1, y(vp.poc)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = cvc('--cv-poc', '#ffd166'); g.fillText('POC', x1 - 30, y(vp.poc) - 4);
 }
 function liqChartLine(id) {
   const m = D.live ? lqOf(id) : null; if (!m || (!m.up.length && !m.dn.length)) return '';
@@ -1931,6 +1932,7 @@ const ROADMAP = [
   ['Tiếp theo', 'Theo quy tắc 25/12: lấy MMR bậc 1 và đòn bẩy tối đa của từng mã từ trang công khai của Binance, để ô 🪜 tính đúng giá thanh lý và tự loại mã không nhồi đủ 3 bậc'],
   ['Đã có', 'Theo quy tắc 25/12: bảng 📐 dưới hai bảng 📈/📉 cho biết mã nào trong 28 coin của quy tắc đang có nến 4h tăng hoặc giảm quá 2%, kèm từng bộ lọc đạt hay không (chuỗi nến 1 giờ, khối lượng, giá Futures chênh giá chỉ số, funding, hợp đồng mở) và khung 20 phút đầu mỗi nến 4h (bản 21.24, chỉ hiển thị, chưa kiểm chứng)'],
   ['Đã có', 'Cảnh báo coin có phí funding cao (bản 21.25): bảng 💸 dưới bảng 📐 cho biết phe nào đang trả (funding dương: Long trả, âm: Short trả), chu kỳ thu của từng mã (1, 4 hoặc 8 giờ), funding quy về 8 giờ, phí ước tính cho lệnh $100 mỗi ngày và giờ thu tới; tín hiệu LONG/SHORT mà phe đó đang trả từ 0.1% mỗi 8 giờ có nhãn 💸. Chỉ để xem, không đổi tín hiệu, điểm hay màu đèn'],
+  ['Đã có', 'Giao diện sáng ánh kim (bản 21.26, mặc định): nền ngà, thẻ trắng, tiêu đề, viền và nút chính vàng ánh kim có vệt sáng, thanh trên cùng nâu đen giữ logo vàng; xanh/đỏ Long/Short và màu đèn giữ ý nghĩa, cảnh báo màu cam; ⚙️ Cài đặt › Giao diện đổi được sang Tối ánh kim hoặc Tối xanh như trước'],
   ['Đã có', 'Theo quy tắc 25/12: đã đo quy tắc trên giá quá khứ của 28 coin (25/3–25/12/2026) với tiêu chí ghi trước; kết quả ghi trong ô 🪜: chốt lời 89.0%, vào ngẫu nhiên cùng giờ 89.2%, trung bình −$0.10 mỗi lệnh sau phí, chưa hơn vào ngẫu nhiên'],
   ['Đã có', 'Mã đèn đỏ không còn ghi “mạnh”: nhãn to là ⛔ Nên tránh; dòng “Tỷ lệ thắng” không tô xanh vì số đo thật trên 514 coin chưa cho thấy lãi sau phí; chi tiết ghi rõ “mạnh” là điểm cao, chưa phải thắng nhiều hơn'],
   ['Đã có', 'Ô 🔎 Bơm, xả và lệnh lớn trên sàn trong chi tiết mỗi mã và trang coin: khối lượng 5 phút và 1 giờ so với bình thường, mua/bán chủ động, cỡ lệnh trung bình, lệnh lớn vừa khớp, lệnh chờ trong sổ lệnh ±1%, hợp đồng mở 1 giờ và 4 giờ; bấm để tải, tự làm mới mỗi phút. Chỉ để xem, chưa đổi tín hiệu'],
@@ -1983,8 +1985,8 @@ function renderFolio() {
   // biểu đồ tròn
   let a0 = -Math.PI / 2; const R = 70;
   const arcs = held.map(r => { const a1 = a0 + r.weight * Math.PI * 2, large = a1 - a0 > Math.PI ? 1 : 0
-    const d = r.weight > 0.999 ? `M80 10 A70 70 0 1 1 79.99 10Z` : `M80 80 L${80 + R * Math.cos(a0)} ${80 + R * Math.sin(a0)} A${R} ${R} 0 ${large} 1 ${80 + R * Math.cos(a1)} ${80 + R * Math.sin(a1)}Z`; a0 = a1; return `<path d="${d}" fill="${colorOf(r.coin)}" stroke="#111821" stroke-width="2"/>`; }).join('');
-  $('pfPie').innerHTML = held.length ? `<svg viewBox="0 0 160 160">${arcs}<circle cx="80" cy="80" r="38" fill="#111821"/></svg><div>${held.sort((x, y) => y.weight - x.weight).map(r => `<div class="small" style="margin:4px 0"><span class="sw" style="background:${colorOf(r.coin)}"></span><b>${r.coin}</b> ${pct(r.weight)} <span class="mute">${fmtU(r.value)}</span></div>`).join('')}</div>` : '<p class="mute">Chưa có vị thế.</p>';
+    const d = r.weight > 0.999 ? `M80 10 A70 70 0 1 1 79.99 10Z` : `M80 80 L${80 + R * Math.cos(a0)} ${80 + R * Math.sin(a0)} A${R} ${R} 0 ${large} 1 ${80 + R * Math.cos(a1)} ${80 + R * Math.sin(a1)}Z`; a0 = a1; return `<path d="${d}" fill="${colorOf(r.coin)}" style="stroke:var(--panel)" stroke-width="2"/>`; }).join('');
+  $('pfPie').innerHTML = held.length ? `<svg viewBox="0 0 160 160">${arcs}<circle cx="80" cy="80" r="38" style="fill:var(--panel)"/></svg><div>${held.sort((x, y) => y.weight - x.weight).map(r => `<div class="small" style="margin:4px 0"><span class="sw" style="background:${colorOf(r.coin)}"></span><b>${r.coin}</b> ${pct(r.weight)} <span class="mute">${fmtU(r.value)}</span></div>`).join('')}</div>` : '<p class="mute">Chưa có vị thế.</p>';
   $('pfPos').innerHTML = P.rows.length ? `<table class="stack"><thead><tr><th>Coin</th><th>Số lượng</th><th>Giá vốn TB</th><th>Giá hiện tại</th><th>Giá trị</th><th>Lãi/lỗ chưa TH</th><th>Đã TH</th></tr></thead><tbody>${P.rows.map(r => `<tr><td><b>${r.coin}</b></td><td>${+r.qty.toPrecision(6)}</td><td>${fmtP(r.avg)}</td><td>${fmtP(r.price)}</td><td>${fmtU(r.value)}</td><td class="${cls(r.unreal)}">${fmtU(r.unreal)} (${fmtPct(r.unrealPct)})</td><td class="${cls(r.realized)}">${fmtU(r.realized)}</td></tr>`).join('')}</tbody></table>` : '<p class="mute">Thêm giao dịch mua đầu tiên để bắt đầu theo dõi.</p>';
   // rủi ro
   const dd = daily(), eq = Q.equityCurve(S.trades, dd);
@@ -2579,10 +2581,10 @@ function renderAlerts() {
   $('notifSt').textContent = 'Trạng thái: ' + perm;
 }
 for (const [id, key, num] of [['alLevel', 'alLevel'], ['alScore', 'alScore', 1], ['alCollapse', 'alCollapse'], ['alLoss1', 'loss1', 1], ['alLoss2', 'loss2', 1], ['tgToken', 'tgToken'], ['tgChat', 'tgChat'], ['alSig', 'sigOn'], ['alSigScore', 'sigScore', 1], ['alJ', 'alJ'], ['alDg', 'dgOn'], ['alDgH', 'dgHour', 1], ['cfLive', 'liveTick'], ['cfLiq', 'liqOn'], ['cfScanMax', 'scanMax', 1], ['cfScanEvery', 'scanEvery', 1],
-  ['cfMode', 'mode'], ['cfDayLoss', 'dayLoss', 1], ['cfDayStreak', 'dayStreak', 1], ['cfEvery', 'every', 1], ['cfAcc', 'account', 1], ['cfRisk', 'risk', 1], ['cfAtr', 'atrMult', 1], ['cfUseBT', 'useBT'], ['cfUseJ', 'useJ'], ['plAcc', 'account', 1], ['plRisk', 'risk', 1]]) {
+  ['cfSkin', 'skin'], ['cfMode', 'mode'], ['cfDayLoss', 'dayLoss', 1], ['cfDayStreak', 'dayStreak', 1], ['cfEvery', 'every', 1], ['cfAcc', 'account', 1], ['cfRisk', 'risk', 1], ['cfAtr', 'atrMult', 1], ['cfUseBT', 'useBT'], ['cfUseJ', 'useJ'], ['plAcc', 'account', 1], ['plRisk', 'risk', 1]]) {
   $(id).addEventListener('change', e => {
     const el = e.target; S.settings[key] = el.type === 'checkbox' ? el.checked : num ? +el.value : el.value.trim(); save();
-    if (key === 'mode') load(); else if (key === 'liveTick' || key === 'liqOn') liveSync(); else if (key === 'every') schedule(); else if (key === 'scanMax') scan(); else if (key === 'useBT' || key === 'useJ') { analyze(); }
+    if (key === 'skin') skinApply(); else if (key === 'mode') load(); else if (key === 'liveTick' || key === 'liqOn') liveSync(); else if (key === 'every') schedule(); else if (key === 'scanMax') scan(); else if (key === 'useBT' || key === 'useJ') { analyze(); }
     if (view === 'peak') renderPlan();
     if (view === 'ideas') renderIdeas();
   });
@@ -2767,10 +2769,15 @@ $('jList').addEventListener('click', ev => {
 });
 
 /* ---------- Cài đặt ---------- */
+// Bản 21.26: giao diện sáng ánh kim (mặc định), tối ánh kim, hoặc tối xanh như trước; dòng script đầu index.html đặt sẵn trước khi vẽ (không nháy màu), hàm này đổi ngay khi chọn lại
+function skinOf() { const k = S.settings.skin; return k === 'gold' || k === 'classic' ? k : 'light'; }
+function skinApply() { const k = skinOf(); document.documentElement.dataset.skin = k; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = k === 'light' ? '#1a140c' : '#0a0e13'; }
+// màu biểu đồ theo giao diện: đọc biến CSS --cv-*, không có thì dùng đúng màu cũ
+function cvc(n, d) { const v = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return v || d; }
 function renderConfig() {
   renderRoadmap();
   const s = S.settings;
-  $('cfMode').value = s.mode; $('cfScanMax').value = s.scanMax; $('cfScanEvery').value = s.scanEvery; $('cfEvery').value = s.every; $('cfAcc').value = s.account; $('cfRisk').value = s.risk; $('cfAtr').value = s.atrMult; $('cfUseBT').checked = s.useBT; $('cfUseJ').checked = s.useJ; $('cfDayLoss').value = s.dayLoss; $('cfDayStreak').value = s.dayStreak; $('cfLive').checked = s.liveTick !== false; $('cfLiq').checked = s.liqOn !== false;
+  $('cfSkin').value = skinOf(); $('cfMode').value = s.mode; $('cfScanMax').value = s.scanMax; $('cfScanEvery').value = s.scanEvery; $('cfEvery').value = s.every; $('cfAcc').value = s.account; $('cfRisk').value = s.risk; $('cfAtr').value = s.atrMult; $('cfUseBT').checked = s.useBT; $('cfUseJ').checked = s.useJ; $('cfDayLoss').value = s.dayLoss; $('cfDayStreak').value = s.dayStreak; $('cfLive').checked = s.liveTick !== false; $('cfLiq').checked = s.liqOn !== false;
 }
 $('bkCopy').onclick = async () => {
   const data = JSON.stringify({ app: 'quantum-oracle', v: 1, ...S, settings: { ...S.settings, tgToken: '' } });
@@ -3385,6 +3392,7 @@ $('fwBox').addEventListener('toggle', () => {
 });
 $('fwOut').addEventListener('click', e => { const b = e.target.closest('[data-fwall]'); if (!b) return; const k = b.dataset.fwall; FWC.all[k] = !FWC.all[k]; FWC.html = ''; fwPaint(); });
 fwPaint();
+skinApply();   // bản 21.26: khớp giao diện với lựa chọn đã lưu
 renderT4();
 t4Tick();   // bản 21.10: bắt đầu ngay khi mở app; danh sách lần trước đã hiện ở dòng trên
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
