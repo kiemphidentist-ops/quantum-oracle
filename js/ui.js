@@ -3297,6 +3297,11 @@ const RLC = { st: 'idle', r: null, err: null, tryAt: 0, fi: null, fiAt: 0, html:
 const r25K = v => `${+(v * 100).toFixed(3)}%`;
 const r25Hm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 const r25Win = now => { const t4 = Math.floor(now / R25.H4) * R25.H4; return { t4, end: t4 + R25.H4, open: t4 + R25.WAIT, inWin: now - t4 < R25.WAIT }; };
+// Bản 21.31: số đo quá 10 phút là số cũ (bảng đóng thì app không đo; số lưu sẵn giữ tới 24 giờ): dòng phụ và bảng ghi rõ, không trình bày như tín hiệu lúc này
+const rlOld = t => Date.now() - t > R26.OLD;
+const rlOldAt = t => { const d = new Date(t); return r25Hm(t) + (d.toDateString() === new Date().toDateString() ? '' : ` ngày ${d.getDate()}/${d.getMonth() + 1}`); };
+const rlOldTail = (busy, err, prog) => busy ? `đang đo lại${prog ? ' ' + prog : ''}…` : !($('rlBox') || {}).open ? 'mở bảng để đo lại' : pdStopLeft() > 0 ? 'Binance đang giới hạn số lượt gọi' : err ? `chưa đo lại được (${esc(err)})` : 'sắp đo lại';
+const rlOldNote = (t, busy) => `<p class="warn rlold">⚠ Số trong bảng đo lúc ${rlOldAt(t)}, đã cũ hơn 10 phút nên chưa phải tín hiệu lúc này. ${busy ? 'App đang đo lại.' : pdStopLeft() > 0 ? 'App sẽ đo lại khi Binance hết giới hạn số lượt gọi.' : 'App tự đo lại khi bảng đang mở.'}</p>`;
 // Một coin. kl: nến 1 giờ Binance Futures [mở lúc, giá mở, cao, thấp, đóng, KL coin, đóng lúc, KL $, …]; oi: openInterestHist 5 phút (13 điểm = 1 giờ);
 // pi: { mark, index, r } từ premiumIndex; fh: số giờ giữa hai lần thu funding; cap: vốn hóa $ lúc này.
 function r25Row(kl, oi, pi, fh, now, cap) {
@@ -3341,6 +3346,7 @@ function r25Head() {
   if (!D.live) return 'Cần dữ liệu thật từ Binance';
   const { R, hit } = r25Parts(), w = r25Win(Date.now());
   if (!R) return RLC.st === 'busy' ? 'Đang tải từ Binance…' : RLC.err ? `Chưa tải được (${esc(RLC.err)})` : 'Nến 4h quá ±2% và từng bộ lọc · mở bảng để tải từ Binance';
+  if (rlOld(R.at)) return `Nến 4h ±2%: <b class="warn">số cũ</b> lúc ${rlOldAt(R.at)} · ${rlOldTail(RLC.st === 'busy', RLC.err, '')}`;
   return `${hit.length ? `<b>${hit.length} mã</b> quá ±2% trong nến 4h` : 'Chưa mã nào quá ±2% trong nến 4h'} · ${w.inWin ? `<b class="warn">đang trong 20 phút đầu</b> (tới ${r25Hm(w.open)})` : 'đã qua 20 phút đầu'} · số lúc ${r25Hm(R.at)}`;
 }
 function r25Inner() {
@@ -3369,7 +3375,7 @@ function r25Inner() {
   const others = rest.length ? `<p class="small mute rlrest">Còn lại (nến 4h trong khoảng ±2%): ${rest.map(x => `${esc(x.id)} ${pctM(x.ch4 * 100)}`).join(' · ')}</p>` : '';
   const fails = bad.length ? `<p class="small mute">Chưa tải được: ${bad.map(x => `${esc(x.id)}${x.err ? ` (${esc(x.err)})` : ''}`).join(', ')}</p>` : '';
   const busy = RLC.st === 'busy' ? ' · đang làm mới…' : '', lastErr = RLC.err ? ` · lần làm mới gần nhất chưa được (${esc(RLC.err)})` : '';
-  return `${intro}${win}${list}${others}${fails}${stopMsg}
+  return `${intro}${win}${rlOld(R.at) ? rlOldNote(R.at, RLC.st === 'busy') : ''}${list}${others}${fails}${stopMsg}
     <p class="small mute">Chưa kiểm trong app (cần tài khoản của bạn): số dư trống từ $250 trước khi mở mã mới, tối đa 20 mã cùng lúc, nghỉ 4 giờ sau khi đóng cùng mã. Đòn bẩy tối đa và MMR bậc 1 lấy từ file Binance ngày ${LEV26.at}.</p>
     <p class="small mute">Cách đọc: giá chỉ số là giá trung bình của coin trên các sàn Spot lớn, giá Futures chênh xa giá này là đang bị đẩy lệch; funding là phí phe Long và phe Short trả nhau, quy về mỗi 8 giờ; hợp đồng mở là tổng vị thế Futures đang mở; khối lượng 24 giờ ước tính từ nến 1 giờ.</p>
     <p class="small warnbox">⚠ Nến 4h ±2% trên 28 coin (quy tắc 25/12) đã được app đo trên giá quá khứ (25/3–25/12/2026): chưa hơn vào lệnh ngẫu nhiên cùng giờ sau phí (xem ô 🪜 trong chi tiết tín hiệu). bina đo 60 ngày gần đây (27/10–26/12/2026) thấy lời +$1,029, app chưa đo lại (xem tab 📚).</p>
@@ -3425,7 +3431,7 @@ function levOf(sym) {
   return levM.get(sym) || null;
 }
 const R26 = {
-  MOVE: 0.02, VOL: 2e6, LEV: 8, MMR: 0.025, F8: 0.001, FPER: 0.0002, FH: 2, L0: 0.003, L0MIN: 30, K5: 300e3, LAG: 15e3, POOL: 6, TOP: 5, KEEP: 8,
+  OLD: 10 * 60e3, MOVE: 0.02, VOL: 2e6, LEV: 8, MMR: 0.025, F8: 0.001, FPER: 0.0002, FH: 2, L0: 0.003, L0MIN: 30, K5: 300e3, LAG: 15e3, POOL: 6, TOP: 5, KEEP: 8,
   EXCL: ['BTWUSDT', '龙虾USDT', 'FRAXUSDT'], WIN: { r30: { n: 6, t: '30 phút', src: 3 }, r4h: { n: 48, t: '4 giờ', src: 4 } }
 };
 const levPass = v => !!v && v.lev >= R26.LEV && v.mmr <= R26.MMR + 1e-9;
@@ -3550,6 +3556,7 @@ function rlWinHead(k) {
   if (!D.live) return 'Cần dữ liệu thật từ Binance';
   const R = RL.r, win = R26.WIN[k].t, prog = RL.total ? `${RL.done}/${RL.total} mã` : 'danh sách mã';
   if (!R) return RL.st === 'busy' ? `Đang đo ${prog}…` : RL.err ? `Chưa tải được (${esc(RL.err)})` : RL_HEAD0;
+  if (rlOld(R.at || R.t)) return `Top ${win}: <b class="warn">số cũ</b> lúc ${rlOldAt(R.at || R.t)} · ${rlOldTail(RL.st === 'busy', RL.err, prog)}`;
   const W = R.w[k], one = sh => { const x = rlPick(W, sh); return x ? `<b class="${sh ? 'up' : 'dn'}">${esc(x.id)} ${pctM(x.ch * 100)}</b> → ${sh ? 'Short' : 'Long'}` : ''; };
   const a = [one(true), one(false)].filter(Boolean);
   return `Top ${win}: ${a.length ? a.join(' · ') : 'chưa mã nào khớp quy tắc'} · số lúc ${r25Hm(R.at || R.t)}${RL.st === 'busy' ? ` · đang đo lại ${prog}…` : ''}`;
@@ -3564,7 +3571,7 @@ function rlWinInner(k) {
   const W = R.w[k], c = R.cnt || {};
   const base = `<p class="small mute rlbase">Lọc cơ bản: ${R.n} mã đạt (đòn bẩy tối đa từ ${R26.LEV}x và MMR bậc 1 tới ${pcV(R26.MMR)} theo file Binance ngày ${LEV26.at}, khối lượng 24 giờ từ ${fmtUsd(R26.VOL)}). Đã bỏ ${c.lev || 0} mã không đạt đòn bẩy hoặc MMR, ${c.vol || 0} mã khối lượng thấp, ${c.ex || 0} mã quy tắc loại riêng (BTW, 龙虾, FRAX)${c.nolev ? `, ${c.nolev} mã chưa có trong file đòn bẩy` : ''}${R.bad ? `; ${R.bad} mã chưa tải được nến` : ''}. Chỉ xét hợp đồng coin, không xét cổ phiếu, vàng hay ngoại tệ. Số mã đạt đổi theo khối lượng 24 giờ lúc đo. Con số 418 coin trong tài liệu bina bằng đúng số hợp đồng đạt đòn bẩy và MMR khi chưa lọc khối lượng (app đếm ngày 26/12/2026, xem tab 📚).</p>`;
   const busy = RL.st === 'busy' ? ' · đang đo lại…' : '', lastErr = RL.err ? ` · lần đo gần nhất chưa được (${esc(RL.err)})` : '';
-  return `${intro}${prog}<div class="rlsides">${rlSide(W, k, true)}${rlSide(W, k, false)}</div>${base}${stopMsg}
+  return `${intro}${prog}${rlOld(R.at || R.t) ? rlOldNote(R.at || R.t, RL.st === 'busy') : ''}<div class="rlsides">${rlSide(W, k, true)}${rlSide(W, k, false)}</div>${base}${stopMsg}
     <p class="small mute">Chưa kiểm trong app (cần tài khoản của bạn): số dư trống từ $250 trước khi mở mã mới, tối đa 20 mã cùng lúc, nghỉ 4 giờ sau khi đóng cùng mã, mã đang có lệnh.</p>
     <p class="small warnbox">⚠ Thắng ${k === 'r30' ? '91.47%' : '90.05%'} và lời ${k === 'r30' ? '+$3,134.61' : '+$1,710.68'} trong 54 ngày là số bina đo cho phía Short, app chưa đo lại; phía Long chưa được đo (xem tab 📚).</p>
     <p class="small mute rlsrc">Nguồn: Binance Futures, đo lúc ${pdT(R.at || R.t)} trên nến 5 phút đã đóng${busy}${lastErr}; tự đo lại lúc ${r25Hm(rlNext(Date.now()))} nếu bảng này đang mở. Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro.</p>`;
