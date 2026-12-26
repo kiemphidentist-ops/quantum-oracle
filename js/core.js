@@ -2780,11 +2780,11 @@ async function fetchPd(id, now = Date.now()) {
   return { id: c.id, fut, sym, at: now, k, tr: pdTrades(ag, k ? k.q24 : 0, now), bk: pdBook(dp), oi: oi ? pdOI(oi) : null, v: pdVerdict(k) };
 }
 
-/* ---------- Bản 21.32: Bộ lọc an toàn trước khi vào lệnh (chỉ cảnh báo, không chặn) ---------- */
-// Vòng 1 nghiên cứu Cỡ A (26/12/2026): chưa dùng làm điều kiện bỏ lệnh. Ngưỡng lấy từ xếp hạng In-Sample / ổn định 4 khối.
-const PE_RULE = { TAKER: 0.9651, BTC_ATR: 1.2732, RANGE: 0.2925, ATR4H: 5.0683, TAKER_N: 12, BTC_LIM: 100, K4_LIM: 60 };
+/* ---------- Bản 21.33: Bộ lọc an toàn trước khi vào lệnh (chỉ cảnh báo, không chặn) ---------- */
+// Vòng 2 nghiên cứu Cỡ A (26/12/2026): chưa dùng làm điều kiện bỏ lệnh. Ngưỡng lấy từ walk-forward 60/40 và ổn định 4 khối.
+const PE_RULE = { TAKER: 0.8512, BTC_ATR: 1.2732, BTC_RET4H: -0.826, RANGE: 0.2925, ATR4H: 5.0683, TAKER_N: 12, BTC_LIM: 100, K4_LIM: 60 };
 function peKlines(raw) {
-  return (Array.isArray(raw) ? raw : []).map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4] })).filter(x => x.c > 0 && x.h > 0 && x.l > 0);
+  return (Array.isArray(raw) ? raw : []).map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], ct: k[6] != null ? +k[6] : NaN })).filter(x => x.c > 0 && x.h > 0 && x.l > 0);
 }
 // ATR(14) / giá đóng × 100. Thiếu nến thì trả NaN, không ném lỗi.
 function atrPct(k, n = 14) {
@@ -2808,10 +2808,30 @@ function advTaker(meanRatio, isLong) {
   if (!(meanRatio > 0) || !isFinite(meanRatio)) return NaN;
   return isLong ? 1 / meanRatio : meanRatio;
 }
+// % thay đổi giá đóng 4 nến 1 giờ đã đóng: (đóng mới nhất / đóng 4 giờ trước − 1) × 100. Thiếu nến hoặc mẫu số 0: NaN.
+function btcRet4h(k, now = Date.now()) {
+  const xs = [];
+  for (const x of Array.isArray(k) ? k : []) {
+    if (!x || !(x.c > 0) || !isFinite(x.c)) continue;
+    if (x.closed === false) continue;
+    if (x.ct > 0 && !(x.ct < now)) continue;
+    xs.push(x);
+  }
+  if (xs.length < 5) return NaN;
+  const last = xs.length - 1, a = xs[last].c, b = xs[last - 4].c;
+  if (!(b > 0) || !isFinite(a) || !isFinite(b)) return NaN;
+  const r = (a / b - 1) * 100;
+  return isFinite(r) ? r : NaN;
+}
+// Long: −btcRet4h; Short: btcRet4h. Thiếu số: NaN.
+function btcAdvRet4h(ret, isLong) {
+  if (ret == null || !isFinite(ret)) return NaN;
+  return isLong ? -ret : +ret;
+}
 function peEval(m) {
   const fin = v => v != null && isFinite(v);
-  const primary = !fin(m.advTaker) || !fin(m.btcAtr1h) ? 'na'
-    : (m.advTaker >= PE_RULE.TAKER && m.btcAtr1h <= PE_RULE.BTC_ATR) ? 'ok' : 'warn';
+  const primary = !fin(m.advTaker) || !fin(m.btcAtr1h) || !fin(m.btcAdvRet4h) ? 'na'
+    : (m.advTaker >= PE_RULE.TAKER && m.btcAtr1h <= PE_RULE.BTC_ATR && m.btcAdvRet4h >= PE_RULE.BTC_RET4H) ? 'ok' : 'warn';
   const stable = !fin(m.rangePos) || !fin(m.btcAtr1h) ? 'na'
     : (m.rangePos >= PE_RULE.RANGE && m.btcAtr1h <= PE_RULE.BTC_ATR) ? 'ok' : 'warn';
   return { ...m, primary, stable, atrHigh: fin(m.atr4h) ? m.atr4h > PE_RULE.ATR4H : null, repWarn: m.rep24 != null && isFinite(m.rep24) && m.rep24 >= 2 };
@@ -2834,6 +2854,6 @@ async function fetchFutTicker24() {
 const API = { PD, pdNice, pdMed, pdKlines, pdTrades, pdBook, pdOI, pdVerdict, fetchPd, dcaLadder, DCA_RULE, trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, UP_MIN, UP_GAP, UP_TF, UP_NAME, UP_GRP, upOpenT, upCloseT, upPrune, upNeed, upMark, upOpens, upList, UP_WS, UP_WS_N, UP_WS_URL, UP_WS_PAR, UP_WS_WAIT, UP_WS_LINGER, UP_WS_HS, UP_WS_STEPS, UP_WS_TF, upWsOk, upOpensWs, upWsCheck, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights,
-  PE_RULE, peKlines, atrPct, rangePos24, takerMean, advTaker, peEval, fetchBtcAtr1h, fetchTakerRatio, fetchAtr4h, fetchFutTicker24 };
+  PE_RULE, peKlines, atrPct, rangePos24, takerMean, advTaker, btcRet4h, btcAdvRet4h, peEval, fetchBtcAtr1h, fetchTakerRatio, fetchAtr4h, fetchFutTicker24 };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
 })(typeof window !== 'undefined' ? window : globalThis);
