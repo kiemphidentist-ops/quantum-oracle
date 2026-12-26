@@ -171,6 +171,14 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Chỉ thêm chữ. Không đổi công thức tín hiệu, cách tính tỷ lệ thắng, đèn, bảng điểm hay js/core.js.
 - Bản 21.23 (26/12/2026): sửa chữ số coin của ghi chú này. Trước đây ghi "514 coin" cho cả 5 giai đoạn; đúng là 514, 505 và 473 coin ở ba giai đoạn gần nhất và 413 coin ở hai giai đoạn năm 2025 (coin niêm yết sau chưa có nến ở giai đoạn sớm). Số lệnh, tỷ lệ thắng và lãi/lỗ trong bảng không đổi; chỉ sửa chữ, không đổi tín hiệu hay js/core.js.
 
+## Bảng 📐 28 coin theo quy tắc 25/12 (từ bản 21.24)
+- Bản 21.24 (26/12/2026): dưới hai bảng 📈/📉 có bảng "📐 28 coin theo quy tắc 25/12". Mở bảng để xem mã nào trong 28 coin của quy tắc đang có nến 4h tăng quá 2% (quy tắc xét Short) hoặc giảm quá 2% (xét Long), và lúc này đang trong hay ngoài 20 phút đầu của nến 4h (quy tắc không vào lệnh mới trong 20 phút đầu).
+- Mỗi mã quá ±2% có 6 bộ lọc, ghi ✓ đạt, ✗ chưa đạt hoặc ? chưa có số liệu: chưa tới 5 nến 1 giờ cùng màu liền nhau (xanh với Short, đỏ với Long), khối lượng 24 giờ từ 10 triệu $, giá Futures chênh giá chỉ số trong ±1.5%, funding quy về 8 giờ trong ±0.5%, hợp đồng mở trong 1 giờ tăng tối đa 15%, hợp đồng mở tối đa 30% vốn hóa. Các mã còn lại ghi trên một dòng kèm % nến 4h.
+- Chưa kiểm trong app: đòn bẩy tối đa từ 8x, MMR bậc 1 tới 2.5% và giá thanh lý cách giá vào từ 10% (app chưa có MMR từng mã), chờ 4 giờ trước khi vào lại cùng mã, tối đa 6 coin và 3 Long cùng lúc, số dư trống từ $250 mỗi coin.
+- Số liệu lấy trực tiếp từ Binance Futures khi bảng đang mở và tự làm mới mỗi phút: premiumIndex (giá đánh dấu, giá chỉ số, funding), nến 1 giờ và hợp đồng mở 5 phút của 28 coin, khoảng 38 trọng số mỗi lượt; fundingInfo 1 lần mỗi giờ. Binance báo 418/429 thì dừng gọi 5 phút (dùng chung giờ dừng với bảng 📈/📉 và ô 🔎). Vốn hóa lấy từ CoinGecko như các phần khác của app.
+- Chỉ để xem, chưa kiểm chứng: quy tắc này đo trên giá quá khứ (28 coin, 25/3–25/12/2026) chưa hơn vào lệnh ngẫu nhiên cùng giờ sau phí. Bảng không chọn lệnh và không đổi tín hiệu, điểm, đèn hay js/core.js.
+- Sửa nhỏ cho người mới cùng bản: số trong app viết một kiểu như Binance (dấu chấm thập phân, dấu phẩy hàng nghìn, $ đứng trước); trước đây vài ghi chú viết kiểu 72,8% hay 3.828 $ ngay cạnh $1,920. Dòng 🧪 ghi "thắng ~72%, cần trên 74.5% mới có lãi, nên vẫn lỗ". Ô 🪜 giải thích Isolated 8x, MMR, giá thanh lý, lệnh Limit và lệnh Market ngay chỗ dùng.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

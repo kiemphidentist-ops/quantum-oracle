@@ -1030,12 +1030,12 @@ function exitScoreHTML(R) {
     : ['warnbox', `Chưa có cách thoát nào tốt hơn rõ rệt so với thoát hết ở chốt lời 1 (${fmtR(E.tp1.avgR)} mỗi lệnh) ở cả hai nửa giai đoạn, nên cứ giữ cách đơn giản.`];
   const ks = kb ? `Cắt lỗ ${+kb.slice(1) < 1 ? 'gần' : 'xa'} hơn (${kb.slice(1).replace('.', ',')} lần khoảng hiện tại) cho kết quả tốt hơn ở cả hai nửa giai đoạn (${fmtR(E[kb].avgR)} mỗi lệnh với cùng số tiền rủi ro).` : 'Khoảng cắt lỗ hiện tại hợp lý: đặt gần hơn hay xa hơn đều không tốt hơn rõ rệt.';
   const mae = mx.nW >= 20 && mx.mae80 != null ? ` 8 trên 10 lệnh thắng chưa từng đi ngược quá <b>${rDec(mx.mae80)}R</b> trước khi chạm chốt lời (một nửa chưa quá ${rDec(mx.mae50)}R).` : '';
-  const mfe = mx.nL >= 20 ? ` ${pct(mx.l05)} lệnh thua từng có lãi tới 0,5R rồi mới quay đầu chạm cắt lỗ${mx.l05 >= 0.3 ? ': chốt bớt hoặc dời cắt lỗ về hòa vốn sớm có thể giữ lại một phần.' : '.'}` : '';
+  const mfe = mx.nL >= 20 ? ` ${pct(mx.l05)} lệnh thua từng có lãi tới 0.5R rồi mới quay đầu chạm cắt lỗ${mx.l05 >= 0.3 ? ': chốt bớt hoặc dời cắt lỗ về hòa vốn sớm có thể giữ lại một phần.' : '.'}` : '';
   return `<h4 style="margin:12px 0 4px">Cách thoát lệnh nào tốt nhất?</h4>
     <p class="small" style="margin:0 0 6px">Cùng các lệnh ở trên (${nVi(R.exN)} lệnh đủ dữ liệu), chỉ đổi cách thoát. Cắt lỗ trượt: giá tốt nhất từ lúc vào trừ (Long) hoặc cộng (Short) 2 hay 3 lần ATR (mức dao động trung bình của một nến 4H), chỉ dời theo hướng có lợi, giữ tối đa 10 ngày. Cột nửa đầu, nửa sau: kết quả trong từng nửa giai đoạn; cách tốt thật phải tốt ở cả hai.</p>
     <div class="${v1[0]}">${v1[1]}</div>
     <div class="scroll"><table class="sctab xtab"><thead><tr><th>Cách thoát</th><th>Thắng</th><th>TB mỗi lệnh</th><th>Nửa đầu</th><th>Nửa sau</th></tr></thead><tbody>${rows}${krows}</tbody></table></div>
-    <p class="small mute" style="margin:4px 0 0">Chốt 1/2: chốt một nửa ở chốt lời 1 rồi dời cắt lỗ về giá vào, phần còn lại không thể lỗ. Chốt lời 2 là cách giao dịch thử đang dùng. Ba dòng cuối vẫn thoát hết ở chốt lời 1, chỉ đặt cắt lỗ gần hơn hay xa hơn so với khoảng hiện tại (×0,6 là bằng 6 phần 10 khoảng đó).</p>
+    <p class="small mute" style="margin:4px 0 0">Chốt 1/2: chốt một nửa ở chốt lời 1 rồi dời cắt lỗ về giá vào, phần còn lại không thể lỗ. Chốt lời 2 là cách giao dịch thử đang dùng. Ba dòng cuối vẫn thoát hết ở chốt lời 1, chỉ đặt cắt lỗ gần hơn hay xa hơn so với khoảng hiện tại (×0.6 là bằng 6 phần 10 khoảng đó).</p>
     <p class="small" style="margin:6px 0 0">${ks}${mae}${mfe}</p>`;
 }
 // Lệnh thật đang có lãi trong nhật ký: gợi ý dời cắt lỗ theo kiểu chandelier (giá tốt nhất từ lúc vào ∓ m·ATR khung 4H)
@@ -1425,7 +1425,7 @@ function frScoreHTML(R, line, sim) {
     : `OI tăng mạnh hay đi ngang cho kết quả gần như nhau (${fmtR(U.avgR)} và ${fmtR(F.avgR)} mỗi lệnh).`;
   return `${h4}<div class="scroll"><table class="sctab">${SC_HEAD}<tbody>${line('Funding quá cao cho phe mình (đông người)', h)}${line('Funding bình thường', n)}${line('Phe mình được nhận funding', R.frCold)}
       ${line('OI 24 giờ tăng từ 10%', U)}${line('OI 24 giờ đi ngang', F)}${line('OI 24 giờ giảm từ 10%', R.oiDown)}</tbody></table></div>
-    <p class="small mute" style="margin:4px 0 0">${vF} ${vO} Funding là phí phe Long và phe Short trả nhau trên Futures, bình thường 0,01% mỗi 8 giờ. “Quá cao cho phe mình”: lệnh Long khi funding từ 0,03% mỗi 8 giờ, lệnh Short khi funding từ −0,01% trở xuống, tức phe bạn vào đang đông và phải trả phí. OI là tổng số hợp đồng đang mở; Binance chỉ giữ 30 ngày gần nhất nên số lệnh có OI ít hơn.</p>`;
+    <p class="small mute" style="margin:4px 0 0">${vF} ${vO} Funding là phí phe Long và phe Short trả nhau trên Futures, bình thường 0.01% mỗi 8 giờ. “Quá cao cho phe mình”: lệnh Long khi funding từ 0.03% mỗi 8 giờ, lệnh Short khi funding từ −0.01% trở xuống, tức phe bạn vào đang đông và phải trả phí. OI là tổng số hợp đồng đang mở; Binance chỉ giữ 30 ngày gần nhất nên số lệnh có OI ít hơn.</p>`;
 }
 
 /* ---------- Bản tin sáng ---------- */
@@ -1526,8 +1526,8 @@ function winP(g) {
 const wp = g => g.w === undefined ? (g.w = winP(g)) : g.w;
 // Bản 21.19: số đo thật của các tín hiệu trên bảng (bài kiểm 514 coin, chạy lại trên Mac 25/12): con số tỷ lệ thắng chưa phải lợi thế đã kiểm chứng
 // Bản 21.22: số của cả 5 giai đoạn đã kiểm (vòng kiểm 7, 26/12/2026; cùng số với ghi chú 🧪 dưới tiêu đề bảng); 21.23: 413–514 coin tùy giai đoạn
-const MEAS514 = 'bài kiểm trên nến Binance thật ở 5 giai đoạn (3/2025–12/2026, 413–514 coin tùy giai đoạn): tín hiệu LONG/SHORT trừ đèn đỏ thắng 70–73% số lệnh nhưng lỗ sau phí ở cả 5 giai đoạn (−0,10% tới −0,24% mỗi lệnh khi chốt lời +1,5%, cắt lỗ −4%) và không tốt hơn vào lệnh ngẫu nhiên cùng lúc';
-const LV3NOTE = 'bài kiểm 514 coin trên nến Binance thật (20/8–16/12/2026) chưa thấy tín hiệu mức mạnh thắng nhiều hơn mức thường; riêng SHORT mạnh đã có nến xác nhận còn lỗ sau phí (trung bình −0,43% mỗi lệnh)';
+const MEAS514 = 'bài kiểm trên nến Binance thật ở 5 giai đoạn (3/2025–12/2026, 413–514 coin tùy giai đoạn): tín hiệu LONG/SHORT trừ đèn đỏ thắng 70–73% số lệnh nhưng lỗ sau phí ở cả 5 giai đoạn (−0.10% tới −0.24% mỗi lệnh khi chốt lời +1.5%, cắt lỗ −4%) và không tốt hơn vào lệnh ngẫu nhiên cùng lúc';
+const LV3NOTE = 'bài kiểm 514 coin trên nến Binance thật (20/8–16/12/2026) chưa thấy tín hiệu mức mạnh thắng nhiều hơn mức thường; riêng SHORT mạnh đã có nến xác nhận còn lỗ sau phí (trung bình −0.43% mỗi lệnh)';
 // Nhãn trên bảng Tín hiệu (bản 18): tỷ lệ thắng nếu vào lệnh theo hướng tín hiệu, cạnh mức cần vượt để hòa vốn sau phí.
 // Bản 21.19: không tô xanh khi ước tính cao hơn mức cần (số đo thật chưa cho thấy lãi sau phí); vẫn tô đỏ khi thấp hơn
 function pwTag(g) {
@@ -1596,15 +1596,15 @@ function dcaHtml(d, coin, where) {
   const ref = where === 'board' ? 'Ô 🎯 ở trên là tỷ lệ thắng của lệnh vào 1 lần theo bảng điểm.' : 'Tỷ lệ thắng trên bảng Tín hiệu là của lệnh vào 1 lần.';
   const liqWarn = d.liq0Pct < d.liqMin ? `<p class="warnbox small">⚠ Với lệnh ${side}, MMR bậc 1 của mã phải từ ${pc2(d.mmrMax0)} trở xuống thì giá thanh lý của lệnh gốc mới cách giá vào từ ${pct(d.liqMin)} trở lên như quy tắc yêu cầu. Ở MMR ${pcV(d.mmr)}, lệnh gốc thanh lý khi giá đi ngược ${pctS(d.liq0Pct * 100)}%.</p>` : '';
   return `<details class="ckd dcad"${where === 'coin' ? ' open' : ''}><summary>🪜 Nhồi 3 bậc theo quy tắc 25/12 cho lệnh ${side} này: chạm chốt lời khoảng <b>${pc1(d.pWin)}</b> số lần, nhưng cần trên <b>${pc1(d.need)}</b> mới có lãi</summary>
-    <p class="small">Quy tắc nhồi lệnh 3 bậc (25/12/2026, Binance Futures, Isolated ${d.lev}x): 4 phần cùng ký quỹ. Lệnh gốc vào ở giá vào; nếu giá đi ngược, nhồi 3 bậc ở ${dn}${pcV(r.lv[0])}, ${dn}${pcV(r.lv[1])} và ${dn}${pcV(r.lv[2])} so với giá vào. Chưa nhồi thì chốt lời khi giá đi đúng hướng ${pcV(r.tp0)}; đã nhồi thì chốt lời ở giá trung bình ${up} ${pcV(r.tpf)}. Cắt lỗ đặt để khớp đủ 4 phần rồi chạm cắt lỗ thì mất ${fmtU(r.slUsd)}.</p>
+    <p class="small">Quy tắc nhồi lệnh 3 bậc (25/12/2026, Binance Futures, Isolated ${d.lev}x, tức ký quỹ riêng cho từng lệnh và đòn bẩy ${d.lev} lần): 4 phần cùng ký quỹ. Lệnh gốc vào ở giá vào; nếu giá đi ngược, nhồi 3 bậc ở ${dn}${pcV(r.lv[0])}, ${dn}${pcV(r.lv[1])} và ${dn}${pcV(r.lv[2])} so với giá vào. Chưa nhồi thì chốt lời khi giá đi đúng hướng ${pcV(r.tp0)}; đã nhồi thì chốt lời ở giá trung bình ${up} ${pcV(r.tpf)}. Cắt lỗ đặt để khớp đủ 4 phần rồi chạm cắt lỗ thì mất ${fmtU(r.slUsd)}.</p>
     <div class="dcat"><table><thead><tr><th>Bước</th><th>Giá</th><th>Chốt lời lúc đó</th></tr></thead><tbody>${rows}
     <tr><td>Cắt lỗ<small class="mute">khi đã khớp đủ 4 phần</small></td><td><b class="dn">${fmtP(d.sl)}</b></td><td class="dn">mất khoảng ${fmtU(d.loss)}<small class="mute">gồm ${fmtU(r.slUsd)} theo quy tắc và phí</small></td></tr></tbody></table></div>
-    <p class="small">Mỗi phần: ký quỹ ${fmtU(d.margin)} × ${d.lev} = khoảng <b>${fmtU(d.leg)}</b> (lệnh gốc ≈ ${fmtQ(d.q[0])} ${esc(coin)}). Khớp đủ 4 phần: ký quỹ ${fmtU(d.margin * d.n)}, giá trị khoảng ${fmtU(d.total)}, giá trung bình ${fmtP(d.avg)}. Phí tính theo lệnh Limit cho vào lệnh và chốt lời (${pc2(r.mk)}), lệnh Market cho cắt lỗ (${pc2(r.tk)}).</p>
-    <p class="small">Giá thanh lý Isolated ${d.lev}x nếu MMR bậc 1 của mã là ${pcV(d.mmr)} (mức cao nhất quy tắc cho phép): lệnh gốc khoảng <b>${fmtP(d.liq0)}</b>, khớp đủ 4 phần khoảng <b>${fmtP(d.liqAll)}</b>, chỉ cách giá cắt lỗ ${pctS(d.slGap * 100)}%. MMR thật của mã thấp hơn thì giá thanh lý xa hơn. App chưa có MMR từng mã nên chưa tự loại mã có MMR trên ${pcV(d.mmr)}.</p>
+    <p class="small">Mỗi phần: ký quỹ ${fmtU(d.margin)} × ${d.lev} = khoảng <b>${fmtU(d.leg)}</b> (lệnh gốc ≈ ${fmtQ(d.q[0])} ${esc(coin)}). Khớp đủ 4 phần: ký quỹ ${fmtU(d.margin * d.n)}, giá trị khoảng ${fmtU(d.total)}, giá trung bình ${fmtP(d.avg)}. Phí tính theo lệnh Limit (lệnh chờ ở giá đặt sẵn) cho vào lệnh và chốt lời (${pc2(r.mk)}), lệnh Market (khớp ngay theo giá đang có) cho cắt lỗ (${pc2(r.tk)}).</p>
+    <p class="small">Giá thanh lý (giá mà sàn tự đóng lệnh vì ký quỹ không còn đủ) với Isolated ${d.lev}x, nếu MMR bậc 1 của mã là ${pcV(d.mmr)} (MMR là tỷ lệ ký quỹ tối thiểu phải giữ, Binance đặt riêng cho từng mã; ${pcV(d.mmr)} là mức cao nhất quy tắc cho phép): lệnh gốc khoảng <b>${fmtP(d.liq0)}</b>, khớp đủ 4 phần khoảng <b>${fmtP(d.liqAll)}</b>, chỉ cách giá cắt lỗ ${pctS(d.slGap * 100)}%. MMR thật của mã thấp hơn thì giá thanh lý xa hơn. App chưa có MMR từng mã nên chưa tự loại mã có MMR trên ${pcV(d.mmr)}.</p>
     ${liqWarn}${cmp}
     <p class="small">Nếu giá đi ngẫu nhiên: khoảng ${pct(d.st[1].reach)} số lệnh phải nhồi ít nhất 1 bậc, ${pct(last.reach)} phải nhồi đủ 3 bậc, và ${pc1(d.pSl)} chạm cắt lỗ. Một lần cắt lỗ mất bằng khoảng ${isFinite(d.ratio) ? d.ratio.toFixed(0) : '—'} lần chốt lời của lệnh gốc.</p>
     <p class="warnbox small">⚠ Nhồi giá không làm tín hiệu đúng hướng hơn. Tỷ lệ chạm chốt lời cao vì chốt lời gần và có thêm chỗ nhồi, nhưng một lần cắt lỗ mất bằng nhiều lần chốt lời, nên mức cần thắng để có lãi cũng cao theo. Nếu giá đi ngẫu nhiên, nhồi hay không thì trung bình mỗi lệnh vẫn lỗ khoảng bằng phí.</p>
-    <p class="small dcahist"><b>Đo trên giá quá khứ</b> (28 coin của quy tắc, 25/3–25/12/2026, tối đa 6 coin cùng lúc, đã tính phí và funding): chốt lời 89,0% số lệnh khớp, vào ngẫu nhiên cùng giờ 89,2%; trung bình −0,10 $ mỗi lệnh, chưa hơn vào ngẫu nhiên; có lúc sụt 3.828 $ so với đỉnh. Bản kéo cắt lỗ vào trong giá thanh lý cho kết quả y hệt; giới hạn 3 hoặc 2 coin cùng lúc cũng chưa hơn vào ngẫu nhiên. Kiểm lại khoảng 22/1/2027.</p>
+    <p class="small dcahist"><b>Đo trên giá quá khứ</b> (28 coin của quy tắc, 25/3–25/12/2026, tối đa 6 coin cùng lúc, đã tính phí và funding): chốt lời 89.0% số lệnh khớp, vào ngẫu nhiên cùng giờ 89.2%; trung bình −$0.10 mỗi lệnh, chưa hơn vào ngẫu nhiên; có lúc sụt $3,828 so với đỉnh. Bản kéo cắt lỗ vào trong giá thanh lý cho kết quả y hệt; giới hạn 3 hoặc 2 coin cùng lúc cũng chưa hơn vào ngẫu nhiên. Kiểm lại khoảng 22/1/2027.</p>
     <p class="small mute">${ref} Các số trong bảng trên tính theo giá đi ngẫu nhiên. Đây là xác suất kỹ thuật, không phải lời khuyên đầu tư.</p>
   </details>`;
 }
@@ -1683,7 +1683,7 @@ function dxHTML(id) {
     : !ok.some(s => s.model) ? `<div class="warnbox dxc">Bảng điểm chưa đủ dữ liệu để tính riêng cho mã này, nên app chưa kết luận phía nào có lợi thế. Người mới nên đứng ngoài, chờ tín hiệu tốt hơn.</div>`
     : `<div class="warnbox dxc">${ok.length > 1 ? 'Cả hai phía' : `Phía ${ok[0].L ? 'Long' : 'Short'}`} chưa có lợi thế: khả năng thắng chưa vượt rõ mức cần để có lãi. Người mới nên đứng ngoài, chờ tín hiệu tốt hơn.</div>`;
   const ck = best ? ckPlan(id, best.L, best.pl) : null, sd = best ? (best.L ? 'long' : 'short') : '';
-  const lr = lrSet(), dx = dxSet(), src = new Set(ok.map(s => s.src)), notes = ['Thắng nghĩa là giá chạm chốt lời 1 trước khi chạm cắt lỗ, nếu giữ lệnh tới khi chạm một trong hai mức (app theo dõi tối đa 30 ngày; phần lớn lệnh chạm trong vài ngày). Khả năng thắng và mức cần đều tính tại giá vào dự kiến: giá hiện tại khi đang trong vùng vào, mép vùng khi chờ giá. Mức cần để có lãi đã tính phí Binance (Futures 0,05%, Spot 0,1% mỗi chiều).'];
+  const lr = lrSet(), dx = dxSet(), src = new Set(ok.map(s => s.src)), notes = ['Thắng nghĩa là giá chạm chốt lời 1 trước khi chạm cắt lỗ, nếu giữ lệnh tới khi chạm một trong hai mức (app theo dõi tối đa 30 ngày; phần lớn lệnh chạm trong vài ngày). Khả năng thắng và mức cần đều tính tại giá vào dự kiến: giá hiện tại khi đang trong vùng vào, mép vùng khi chờ giá. Mức cần để có lãi đã tính phí Binance (Futures 0.05%, Spot 0.1% mỗi chiều).'];
   if (src.has('sig') && lr) notes.push(`Phía có tín hiệu LONG/SHORT dùng đúng con số trên bảng Tín hiệu, học từ ${nVi(lr.n)} lệnh có tín hiệu trong quá khứ.`);
   if (src.has('dx') && dx) notes.push(`${src.has('sig') ? 'Phía còn lại chưa có tín hiệu nên' : 'Khi chưa có tín hiệu LONG/SHORT,'} con số học từ ${nVi(dx.n)} lệnh vào ngẫu nhiên trong quá khứ của ${sc.ids.length} coin (mỗi 8 giờ app chọn ngẫu nhiên Long hoặc Short và vào theo kế hoạch của app)${ok.some(s => s.src === 'dx' && s.model === 'rr') ? ', cùng cách tính thận trọng với bảng Tín hiệu' : ''}.`);
   if (ok.some(s => s.why && s.why.length)) notes.push('Con số sau ▲ ▼ cho biết điều đó làm khả năng thắng cao hoặc thấp hơn bao nhiêu so với một tình huống trung bình; đây là quan hệ thống kê của giai đoạn đã chấm, có thể đổi khi thị trường đổi.');
@@ -1909,11 +1909,11 @@ const ROADMAP = [
   ['Đã có', 'Giá coin rất nhỏ (SHIB, PEPE, BONK…) không còn bị bẻ đôi hay đè sang cột bên cạnh trên máy tính; giá dưới 0.000001 viết đủ số 0 thay vì kiểu 4.5e-7'],
   ['Đã có', 'Chỉ gắn Nghiêng/LONG/SHORT khi cùng chiều xu hướng 4 giờ của coin (đo 9 tháng trên 60 coin: lệnh ngược xu hướng thua sau phí); ngược xu hướng thì ghi CHỜ kèm lý do. Đèn xanh không bật khi tỷ lệ thắng thấp hơn mức cần để có lãi'],
   ['Đã có', 'Giải thích chữ chuyên môn ngay tại chỗ cho người mới: RSI, ATR, năng lượng, độ rộng Bollinger, funding, hợp đồng mở, tỷ lệ Long/Short, các trạng thái đỉnh (Yên tĩnh, Đang chồng chập, Đã sụp đổ); % xác suất ghi rõ “khả năng” để không nhầm với % giá tăng giảm (bản 21.3)'],
-  ['Đã có', 'Short khi giá đã thấp hơn đường EMA20 khung 4 giờ từ 3 lần ATR trở lên ghi CHỜ kèm dòng “Short khi giá đã rơi xa” (đo 4 tháng trên 513 coin Binance: Short vào lúc đó thắng khoảng 62%, dưới mức cần để hòa vốn khoảng 74,5%, với chốt lời 1.5%/cắt lỗ 4% và lỗ 0.7% mỗi lệnh sau phí) (bản 21.4)'],
+  ['Đã có', 'Short khi giá đã thấp hơn đường EMA20 khung 4 giờ từ 3 lần ATR trở lên ghi CHỜ kèm dòng “Short khi giá đã rơi xa” (đo 4 tháng trên 513 coin Binance: Short vào lúc đó thắng khoảng 62%, dưới mức cần để hòa vốn khoảng 74.5%, với chốt lời 1.5%/cắt lỗ 4% và lỗ 0.7% mỗi lệnh sau phí) (bản 21.4)'],
   ['Đã có', 'Bảng Cao nhất/Thấp nhất có thêm 1 giờ, 4 giờ, hôm nay (24 giờ) cùng 1–6 tháng, hiệu chỉnh và kiểm chứng trên nến Binance thật (1 giờ, 4 giờ chạm 44–53% số lần; 24 giờ 42–57%; 1–6 tháng trung bình 45–65%, công thức cũ 31–74%); giao diện gọn cho điện thoại: dòng tóm tắt, nút 📖 Bản tin & Hướng dẫn, nút lọc 🟢🟡🔴, ⚙️ Bộ lọc, 🔄, thẻ coin gọn với nhãn lớn và biên độ 1 giờ/4 giờ/24 giờ, nút ? giải thích, dòng Lưu ý thu gọn, 🔍 Kiểm tra mã, Lãi/Lỗ thay R:R (bản 21.5)'],
   ['Đã có', 'Bảng Cao nhất/Thấp nhất trong chi tiết mỗi mã có thêm mức gần (khoảng 8/10 khả năng chạm) và mức xa (khoảng 2/10) cho mọi khung từ 1 giờ đến 6 tháng; kiểm chứng trên nến Binance thật: mức gần được chạm 73–84% số lần (1–6 tháng trung bình 77–91%), mức xa 15–27% (1–6 tháng 18–31%); thẻ coin trên bảng giữ nguyên (bản 21.6)'],
   ['Đã có', 'Bảng 📈 Top 5 nến 4h tăng mạnh nhất ngay trên bảng Tín hiệu: 5 hợp đồng Futures USDT vĩnh cửu có giá hiện tại cao hơn giá mở của nến 4h đang chạy nhiều nhất, kèm giá hiện tại, giá mở nến, giờ mở và đóng nến, giờ cập nhật; tự làm mới 5 phút một lần khi app đang mở, chỉ chạy với giá thật (bản 21.7)'],
-  ['Đã có', 'Dòng ghi chú ngay dưới bảng 📈 Top 5 nến 4h: kiểm thử 20/8–21/12/2026 trên 514 hợp đồng cho thấy Short các mã trong bảng thắng 72,8%, thấp hơn Short mã ngẫu nhiên cùng giờ (73,2%) và dưới mức cần để hòa vốn (74,5%), lỗ ròng trung bình 0,10% mỗi lệnh sau phí; đặt Limit cao hơn giá hay trên đỉnh nến 4h còn kém hơn (bản 21.8)'],
+  ['Đã có', 'Dòng ghi chú ngay dưới bảng 📈 Top 5 nến 4h: kiểm thử 20/8–21/12/2026 trên 514 hợp đồng cho thấy Short các mã trong bảng thắng 72.8%, thấp hơn Short mã ngẫu nhiên cùng giờ (73.2%) và dưới mức cần để hòa vốn (74.5%), lỗ ròng trung bình 0.10% mỗi lệnh sau phí; đặt Limit cao hơn giá hay trên đỉnh nến 4h còn kém hơn (bản 21.8)'],
   ['Đã có', 'Bảng 📈 Coin tăng từ 5% trong nến đang chạy thay cho Top 5 nến 4h: mọi hợp đồng Futures USDT vĩnh cửu tăng từ 5% trở lên so với giá mở nến, có nút chọn khung 4h, 6h, 12h, 1 ngày, 3 ngày, 1 tháng, 2 tháng, 3 tháng kèm số mã mỗi khung; cách tính giống bản tin mỗi giờ (nến 2 tháng, 3 tháng ghép từ nến tháng theo lịch; nến 3 ngày đọc riêng từng mã); giá mở chỉ tải lại khi nến đổi, giá làm mới 5 phút một lần (bản 21.9)'],
   ['Đã có', 'Bảng 📈 Coin tăng từ 5% hiện ngay khi mở app: danh sách lần trước hiện liền kèm giờ cập nhật; giá mở nến lấy qua luồng trực tiếp của Binance, không tốn lượt gọi; mã nào luồng không trả mới tải từng mã như cũ (bản 21.10; đo trên giá thật ngày 24/12, luồng chỉ kịp trả khoảng 1/5 số mã, bản 21.14 sửa)'],
   ['Đã có', 'Bảng 📉 Coin giảm từ 5% trong nến đang chạy ngay dưới bảng tăng: cùng 8 khung nến từ 4h đến 3 tháng, xếp từ mã giảm nhiều nhất; dùng chung giá mở và giá hiện tại với bảng tăng nên không tốn thêm lượt gọi Binance; mỗi bảng nhớ khung đã chọn và trạng thái mở/thu gọn riêng (bản 21.11)'],
@@ -1925,12 +1925,12 @@ const ROADMAP = [
   ['Đã có', 'Form 🧪 Giao dịch thử ghi rõ cần thắng trên bao nhiêu % số lệnh như vậy mới có lãi (đã tính phí), tính từ chính giá vào, chốt lời và cắt lỗ bạn nhập, kèm “mỗi lần cắt lỗ mất bằng khoảng mấy lần chốt lời” khi cắt lỗ xa'],
   ['Đã có', '🪜 Kế hoạch nhồi lệnh 3 bậc theo quy tắc 25/12 cho mỗi tín hiệu LONG/SHORT có Futures (chi tiết mã và trang coin): giá các bậc nhồi, giá trung bình, chốt lời, cắt lỗ, tiền lãi và lỗ, giá thanh lý ước tính, và so với vào 1 lần: tỷ lệ chạm chốt lời và mức cần thắng để có lãi'],
   ['Tiếp theo', 'Theo quy tắc 25/12: lấy MMR bậc 1 và đòn bẩy tối đa của từng mã từ trang công khai của Binance, để ô 🪜 tính đúng giá thanh lý và tự loại mã không nhồi đủ 3 bậc'],
-  ['Tiếp theo', 'Theo quy tắc 25/12: bảng các mã trong 28 coin lớn đang có nến 4h tăng hoặc giảm quá 2%, kèm từng bộ lọc đạt hay không và khung 20 phút đầu mỗi nến 4h (chỉ hiển thị, chưa kiểm chứng)'],
-  ['Đã có', 'Theo quy tắc 25/12: đã đo quy tắc trên giá quá khứ của 28 coin (25/3–25/12/2026) với tiêu chí ghi trước; kết quả ghi trong ô 🪜: chốt lời 89,0%, vào ngẫu nhiên cùng giờ 89,2%, trung bình −0,10 $ mỗi lệnh sau phí, chưa hơn vào ngẫu nhiên'],
+  ['Đã có', 'Theo quy tắc 25/12: bảng 📐 dưới hai bảng 📈/📉 cho biết mã nào trong 28 coin của quy tắc đang có nến 4h tăng hoặc giảm quá 2%, kèm từng bộ lọc đạt hay không (chuỗi nến 1 giờ, khối lượng, giá Futures chênh giá chỉ số, funding, hợp đồng mở) và khung 20 phút đầu mỗi nến 4h (bản 21.24, chỉ hiển thị, chưa kiểm chứng)'],
+  ['Đã có', 'Theo quy tắc 25/12: đã đo quy tắc trên giá quá khứ của 28 coin (25/3–25/12/2026) với tiêu chí ghi trước; kết quả ghi trong ô 🪜: chốt lời 89.0%, vào ngẫu nhiên cùng giờ 89.2%, trung bình −$0.10 mỗi lệnh sau phí, chưa hơn vào ngẫu nhiên'],
   ['Đã có', 'Mã đèn đỏ không còn ghi “mạnh”: nhãn to là ⛔ Nên tránh; dòng “Tỷ lệ thắng” không tô xanh vì số đo thật trên 514 coin chưa cho thấy lãi sau phí; chi tiết ghi rõ “mạnh” là điểm cao, chưa phải thắng nhiều hơn'],
   ['Đã có', 'Ô 🔎 Bơm, xả và lệnh lớn trên sàn trong chi tiết mỗi mã và trang coin: khối lượng 5 phút và 1 giờ so với bình thường, mua/bán chủ động, cỡ lệnh trung bình, lệnh lớn vừa khớp, lệnh chờ trong sổ lệnh ±1%, hợp đồng mở 1 giờ và 4 giờ; bấm để tải, tự làm mới mỗi phút. Chỉ để xem, chưa đổi tín hiệu'],
   ['Đã có', 'Logo mới: chữ Q vàng với quỹ đạo và ngôi sao trên nền xanh đen, dùng chung cho đầu trang, biểu tượng trên màn hình chính và tab trình duyệt'],
-  ['Đã có', '🧪 Ghi chú độ tin cậy ngay dưới tiêu đề bảng tín hiệu: số đã kiểm trên 5 giai đoạn (3/2025–12/2026, 413–514 coin tùy giai đoạn) cho thấy tín hiệu thắng 70–73% nhưng vẫn lỗ sau phí, giải thích vì sao, kèm số của đèn đỏ'],
+  ['Đã có', '🧪 Ghi chú độ tin cậy ngay dưới tiêu đề bảng tín hiệu: số đã kiểm trên 5 giai đoạn (3/2025–12/2026, 413–514 coin tùy giai đoạn) cho thấy tín hiệu thắng 70–73%, cần trên 74.5% mới có lãi, nên vẫn lỗ sau phí, giải thích vì sao, kèm số của đèn đỏ'],
   ['Tiếp theo', 'Theo dõi bơm, xả và lệnh lớn: kiểm thử trên dữ liệu chưa dùng xem khối lượng đột biến, mua/bán chủ động và cỡ lệnh có giúp tín hiệu thắng hơn sau phí không. Chỉ khi qua kiểm thử mới dùng để đổi tín hiệu LONG/SHORT'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
@@ -2091,7 +2091,7 @@ function renderPaper() {
     <div class="list">${hist.length ? hist.slice(0, 30).map(p => `<div class="li"><span class="badge ${p.side === 'long' ? 'forming' : 'super'}">${p.side === 'long' ? 'Long' : 'Short'}</span><div class="grow"><b>${esc(p.id)}</b> · ${PWHY[p.why] || ''}
       <div class="small mute">${p.st === 'cancel' ? `đặt ${fmtT(p.at)}, chờ ở ${fmtP(p.entry)}` : `${fmtT(p.filledAt)} → ${fmtT(p.closedAt)} · vào ${fmtP(p.fill)}, ra ${p.exits.map(e => fmtP(e.px)).join(' và ')} · phí ${fmtU(p.fees)}`}</div></div>
       ${p.st === 'closed' ? `<b class="${cls(p.pnl)}" style="text-align:right">${p.pnl >= 0 ? '+' : '−'}${fmtU(Math.abs(p.pnl))}<br><small>${fmtR(pR(p))}</small></b>` : ''}</div>`).join('') : '<p class="small mute">Chưa có lệnh nào đã đóng.</p>'}</div>
-    <p class="small mute" style="margin-top:10px">Cách app khớp lệnh thử: vào ngay theo giá hiện tại, hoặc lệnh chờ ở giá bạn chọn (tự hủy sau 24 giờ). Chạm chốt lời 1: chốt một nửa và dời cắt lỗ về giá vào; chạm chốt lời 2 hoặc cắt lỗ: đóng hết. Nếu chọn cắt lỗ trượt: sau chốt lời 1, phần còn lại đóng khi giá quay đầu chạm mức giá tốt nhất trừ (Long) hoặc cộng (Short) 2–3 lần ATR (mức dao động trung bình của một nến). Nếu một nến 1 giờ chạm cả cắt lỗ và chốt lời, app tính cắt lỗ trước. Phí Binance: Spot 0,1%, Futures 0,05% mỗi chiều. App chỉ cập nhật khi đang mở, lúc mở lại sẽ tự soát các nến đã qua. Số dư ban đầu lấy theo ô Vốn trong Cài đặt. Giới hạn lỗ mỗi ngày (Cài đặt): chạm giới hạn thì app khóa lệnh thử mới tới hết ngày.</p>
+    <p class="small mute" style="margin-top:10px">Cách app khớp lệnh thử: vào ngay theo giá hiện tại, hoặc lệnh chờ ở giá bạn chọn (tự hủy sau 24 giờ). Chạm chốt lời 1: chốt một nửa và dời cắt lỗ về giá vào; chạm chốt lời 2 hoặc cắt lỗ: đóng hết. Nếu chọn cắt lỗ trượt: sau chốt lời 1, phần còn lại đóng khi giá quay đầu chạm mức giá tốt nhất trừ (Long) hoặc cộng (Short) 2–3 lần ATR (mức dao động trung bình của một nến). Nếu một nến 1 giờ chạm cả cắt lỗ và chốt lời, app tính cắt lỗ trước. Phí Binance: Spot 0.1%, Futures 0.05% mỗi chiều. App chỉ cập nhật khi đang mở, lúc mở lại sẽ tự soát các nến đã qua. Số dư ban đầu lấy theo ô Vốn trong Cài đặt. Giới hạn lỗ mỗi ngày (Cài đặt): chạm giới hạn thì app khóa lệnh thử mới tới hết ngày.</p>
     <div class="row"><button class="sm ghost" id="ppReset">Làm lại từ đầu</button></div>`;
 }
 let ppArm = 0;
@@ -2318,7 +2318,7 @@ function calcOut() {
   const r = z.rec, top = Math.min(z.safe, 20);
   if (z.slPct > 0.15) warns.push(`Cắt lỗ cách giá vào ${(z.slPct * 100).toFixed(0)}%: giá biến động rất mạnh, người mới nên bỏ qua.`);
   if (z.tp && z.rr < 1.5) warns.push(`Lãi ở chốt lời chỉ bằng ${z.rr.toFixed(1)} lần mức lỗ, nên chọn lệnh từ 1.5 lần trở lên.`);
-  if (z.risk > 2) warns.push(`Rủi ro ${z.risk}% mỗi lệnh là cao. Người mới nên dùng 0,5–1%: thua 5 lệnh liên tiếp chỉ mất khoảng 5% vốn.`);
+  if (z.risk > 2) warns.push(`Rủi ro ${z.risk}% mỗi lệnh là cao. Người mới nên dùng 0.5–1%: thua 5 lệnh liên tiếp chỉ mất khoảng 5% vốn.`);
   if (z.capped) warns.push(`Spot chỉ mua được tối đa bằng vốn, nên nếu chạm cắt lỗ bạn mất ${fmtU(z.loss)}, ít hơn mức ${z.risk}% đã chọn.`);
   if (fut && r && r.lev > 3) warns.push(`Cắt lỗ chỉ cách giá vào ${(z.slPct * 100).toFixed(1)}% nên cần đòn bẩy ${r.lev} lần. Giá dao động nhẹ cũng chạm cắt lỗ; người mới nên chọn lệnh có cắt lỗ xa hơn hoặc giảm % rủi ro.`);
   if (acct === 'spot' && isFut(id)) warns.push(`${sid} chỉ có trên Binance Futures, không mua được trên Spot. Chọn Futures.`);
@@ -2342,7 +2342,7 @@ function calcOut() {
     <div><span class="k">Nếu chạm cắt lỗ</span> (cách giá vào ${(z.slPct * 100).toFixed(z.slPct < 0.1 ? 1 : 0)}%) <b class="dn">−${fmtU(z.loss)}</b> = ${(z.loss / z.acc * 100).toFixed(2)}% vốn, đã gồm phí</div>
     ${z.tp ? `<div><span class="k">Nếu chạm chốt lời</span> <b class="up">+${fmtU(z.gain)}</b> · lãi gấp ${z.rr.toFixed(1)} lần lỗ</div>` : ''}
     ${table}${advice}${ckHTML(ck)}${steps}${warns.map(w => `<div class="warn">⚠ ${w}</div>`).join('')}${dayTxt}
-    <div class="small mute">Khối lượng = số tiền chấp nhận mất ÷ (khoảng cách từ giá vào tới cắt lỗ + phí mua và bán). Phí Binance: Futures 0,05%, Spot 0,1% mỗi chiều.${fut ? ` Giá thanh lý ước tính cho chế độ Isolated với tỷ lệ ký quỹ duy trì ${(z.mmr * 100).toFixed(1)}%; giá thật trên Binance có thể lệch một chút, đòn bẩy tối đa mỗi coin cũng khác nhau.` : ''}</div>`;
+    <div class="small mute">Khối lượng = số tiền chấp nhận mất ÷ (khoảng cách từ giá vào tới cắt lỗ + phí mua và bán). Phí Binance: Futures 0.05%, Spot 0.1% mỗi chiều.${fut ? ` Giá thanh lý ước tính cho chế độ Isolated với tỷ lệ ký quỹ duy trì ${(z.mmr * 100).toFixed(1)}%; giá thật trên Binance có thể lệch một chút, đòn bẩy tối đa mỗi coin cũng khác nhau.` : ''}</div>`;
 }
 for (const id of ['ccAcc', 'ccRisk', 'ccEntry', 'ccSL', 'ccTP']) $(id).addEventListener('input', calcOut);
 $('ccAcct').addEventListener('change', calcOut);
@@ -2553,7 +2553,7 @@ function renderScore() {
       </tbody></table></div>
       <p class="small mute"><b>R là gì?</b> 1R là số tiền bạn chấp nhận mất nếu chạm cắt lỗ. ${fmtR(0.1)} mỗi lệnh nghĩa là: nếu mỗi lệnh bạn rủi ro 10 $, trung bình mỗi lệnh lãi 1 $ sau phí. Tỷ lệ thắng dưới 50% vẫn có thể có lãi nếu mỗi lần thắng được nhiều hơn mỗi lần thua.</p>
       ${regScoreHTML(R, line)}${vpScoreHTML(R, line)}${exitScoreHTML(R)}${macScoreHTML(R, line)}${ckScoreHTML(R, line)}${frScoreHTML(R, line, sc.sim)}${fcScoreHTML(sc)}${lrScoreHTML(sc)}${edScoreHTML(sc)}${dxScoreHTML(sc)}${mlScoreHTML(sc)}
-      <p class="small mute">Cách chấm: ở mỗi mốc 8 giờ, app tính tín hiệu chỉ bằng dữ liệu có tới lúc đó (không nhìn trước tương lai), mỗi coin một lệnh mỗi lúc. Tín hiệu chạy lại không dùng funding, OI và tỷ lệ Long/Short (công thức hiện tại có dùng) nên điểm có thể hơi khác bảng hiện tại. Nếu một nến chạm cả cắt lỗ và chốt lời, app tính là thua. Phí: Spot 0,1%, Futures 0,05% mỗi chiều. “Vào ngẫu nhiên” là chọn Long hoặc Short bằng tung đồng xu ở mọi mốc, cùng cách vào và thoát lệnh. ${R.nofill ? `${R.nofill} lệnh chờ không khớp trong 1 ngày nên không tính.` : ''} Kết quả quá khứ không bảo đảm tương lai.</p>`;
+      <p class="small mute">Cách chấm: ở mỗi mốc 8 giờ, app tính tín hiệu chỉ bằng dữ liệu có tới lúc đó (không nhìn trước tương lai), mỗi coin một lệnh mỗi lúc. Tín hiệu chạy lại không dùng funding, OI và tỷ lệ Long/Short (công thức hiện tại có dùng) nên điểm có thể hơi khác bảng hiện tại. Nếu một nến chạm cả cắt lỗ và chốt lời, app tính là thua. Phí: Spot 0.1%, Futures 0.05% mỗi chiều. “Vào ngẫu nhiên” là chọn Long hoặc Short bằng tung đồng xu ở mọi mốc, cùng cách vào và thoát lệnh. ${R.nofill ? `${R.nofill} lệnh chờ không khớp trong 1 ngày nên không tính.` : ''} Kết quả quá khứ không bảo đảm tương lai.</p>`;
   } else body = `<p class="small" style="margin:0 0 8px">Bảng điểm trả lời câu hỏi: <b>nếu vào mọi tín hiệu LONG/SHORT của app thì thắng bao nhiêu, lãi hay lỗ sau phí, có hơn vào lệnh ngẫu nhiên không?</b> App tải khoảng 5 tháng nến 4H và 1H (và gần 3 năm nến ngày) của 30 coin lớn nhất từ Binance, chạy lại công thức rồi chấm, đồng thời kiểm tra vùng tiên đoán giá có chứa giá thật đúng tỷ lệ không, học xác suất thắng của từng kiểu lệnh, xem tín hiệu hợp với chế độ thị trường nào và cách thoát lệnh nào tốt nhất. Mất khoảng một phút.</p>`;
   const fwd = `<h4 style="margin:12px 0 4px">Sổ theo dõi tín hiệu thật</h4><p class="small" style="margin:0">${fd.length
     ? `App tự ghi mỗi tín hiệu LONG/SHORT mới khi đang mở (từ ${fmtDay(SIG.since, 1)}) rồi chấm khi có kết quả. Đã có kết quả <b>${F.all.n}</b> lệnh: thắng <b>${pct(F.all.rate)}</b>, trung bình <b class="${cls(F.all.avgR)}">${fmtR(F.all.avgR)}</b> mỗi lệnh.${F.green.n ? ` Đèn xanh: ${F.green.n} lệnh, ${fmtR(F.green.avgR)}.` : ''}${F.big.n ? ` Coin trên 1 tỷ $: ${F.big.n} lệnh, ${fmtR(F.big.avgR)}.` : ''}`
@@ -3012,7 +3012,7 @@ function t4Panel(kind) {
   out.innerHTML = `<div class="upTabs" role="tablist" aria-label="${K.aria}">${Q.UP_TF.map(k => `<button type="button" role="tab" class="upTab${k === tf ? ' on' : ''}" aria-selected="${k === tf}" data-tf="${k}">${Q.UP_NAME[k]} <b>${cnt(k)}</b></button>`).join('')}</div>
   <p class="small mute t4cap">${when}. “${K.col}” là giá hiện tại so với giá mở của nến này.${glue}${R ? ` Có ${R.length} trong ${X.n} hợp đồng Futures USDT vĩnh cửu của Binance ${K.verb} từ 5% trở lên${miss}.` : ''} Cập nhật lúc ${t4hm(L.t)}, tự làm mới 5 phút một lần khi app đang mở.</p>${warn.length ? `<p class="small warn t4cap">${warn.join(' ')}</p>` : ''}${prog ? `<p class="small mute t4cap">${esc(prog)}</p>` : ''}
   ${body}${star ? '<p class="small mute t4cap t4legend">* Mã niêm yết sau lúc nến mở: % tính từ giá đầu tiên khi niêm yết.</p>' : ''}
-  ${up && tf === '4h' ? '<p class="small t4test">⚠ Kiểm thử trên dữ liệu 20/8–21/12/2026 (514 hợp đồng, chốt lời 1,5%, cắt lỗ 4%, giữ tối đa 48 giờ): Short 5 mã tăng mạnh nhất nến 4h thắng 72,8%, thấp hơn Short mã ngẫu nhiên cùng giờ (73,2%) và dưới mức cần để hòa vốn (74,5%); lỗ ròng trung bình 0,10% mỗi lệnh sau phí. Đặt Limit cao hơn giá hay trên đỉnh nến 4h còn kém hơn. Đừng dùng danh sách này làm tín hiệu Short riêng.</p>' : ''}
+  ${up && tf === '4h' ? '<p class="small t4test">⚠ Kiểm thử trên dữ liệu 20/8–21/12/2026 (514 hợp đồng, chốt lời 1.5%, cắt lỗ 4%, giữ tối đa 48 giờ): Short 5 mã tăng mạnh nhất nến 4h thắng 72.8%, thấp hơn Short mã ngẫu nhiên cùng giờ (73.2%) và dưới mức cần để hòa vốn (74.5%); lỗ ròng trung bình 0.10% mỗi lệnh sau phí. Đặt Limit cao hơn giá hay trên đỉnh nến 4h còn kém hơn. Đừng dùng danh sách này làm tín hiệu Short riêng.</p>' : ''}
   <p class="small mute t4note">${up ? 'Đây là số liệu thị trường, không phải gợi ý vào lệnh. Mã vừa tăng mạnh thường dao động rất mạnh theo cả hai chiều.' : 'Đây là số liệu thị trường, không phải gợi ý vào lệnh. Mã vừa giảm mạnh thường dao động rất mạnh theo cả hai chiều. App chưa kiểm thử việc vào lệnh theo danh sách này.'}</p>`;
 }
 async function t4Run() {
@@ -3130,6 +3130,141 @@ addEventListener('storage', e => {   // bản 21.16
   try { const L = JSON.parse(e.newValue); if (L && L.v === 1 && L.list && L.list['4h']) { T4.last = L; T4.cache = null; renderT4(); } } catch {}
 });
 setInterval(t4Tick, 30e3);
+/* ---------- Bản 21.24: 📐 28 coin theo quy tắc 25/12, nến 4h quá ±2% và từng bộ lọc (chỉ để xem, chưa kiểm chứng) ---------- */
+// Lộ trình "Theo quy tắc 25/12" mục 2 (chủ app 25/12 10:03). Không đổi tín hiệu, điểm hay màu đèn. Chỉ tải khi bảng đang mở;
+// tự làm mới mỗi phút khi bảng mở và app ở phía trước. Mỗi lượt: premiumIndex (10 trọng số), nến 1 giờ 28 × 1 trọng số,
+// 28 lượt openInterestHist; fundingInfo 1 lần mỗi giờ. Binance báo 418/429: ghi giờ vào qo.upstop.v1 (dùng chung với 📈/📉 và 🔎), dừng 5 phút.
+const R25 = {
+  COINS: ['BTC', 'ETH', 'BNB', 'SOL', 'XRP', 'DOGE', 'ADA', 'TRX', 'AVAX', 'LINK', 'SUI', 'XLM', 'HBAR', 'LTC', 'BCH', 'DOT', 'UNI', 'AAVE', 'NEAR', 'APT', 'ARB', 'ATOM', 'ETC', 'FIL', 'ICP', 'POL', 'HYPE', 'XMR'],
+  MOVE: 0.02, WAIT: 20 * 60e3, H4: 4 * 36e5, RUN: 5, VOL: 1e7, BASIS: 0.015, FUND: 0.005, OI1H: 0.15, OIMC: 0.30, EVERY: 60e3, POOL: 6,
+  FAPI: 'https://fapi.binance.com'
+};
+const RLC = { st: 'idle', r: null, err: null, tryAt: 0, fi: null, fiAt: 0, html: '', head: '' };
+const r25K = v => `${+(v * 100).toFixed(3)}%`;
+const r25Hm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+const r25Win = now => { const t4 = Math.floor(now / R25.H4) * R25.H4; return { t4, end: t4 + R25.H4, open: t4 + R25.WAIT, inWin: now - t4 < R25.WAIT }; };
+// Một coin. kl: nến 1 giờ Binance Futures [mở lúc, giá mở, cao, thấp, đóng, KL coin, đóng lúc, KL $, …]; oi: openInterestHist 5 phút (13 điểm = 1 giờ);
+// pi: { mark, index, r } từ premiumIndex; fh: số giờ giữa hai lần thu funding; cap: vốn hóa $ lúc này.
+function r25Row(kl, oi, pi, fh, now, cap) {
+  const H = 36e5, t4 = Math.floor(now / R25.H4) * R25.H4, w0 = now - 24 * H;
+  const o = { ch4: NaN, up: 0, dn: 0, q24: NaN, oi1h: NaN, oiV: NaN, basis: NaN, f8: NaN, oimc: NaN, side: '' };
+  const k = (Array.isArray(kl) ? kl : []).map(x => ({ t: +x[0], o: +x[1], c: +x[4], q: +x[7], ct: +x[6] })).filter(x => x.t > 0 && x.o > 0 && x.c > 0).sort((a, b) => a.t - b.t);
+  if (k.length) {
+    const first = k.find(x => x.t >= t4 && x.t < t4 + H), last = k[k.length - 1];   // nến 1 giờ đầu của nến 4h đang chạy
+    if (first) o.ch4 = last.c / first.o - 1;
+    const closed = k.filter(x => x.ct < now);   // chuỗi nến cùng màu chỉ tính nến 1 giờ đã đóng
+    for (let i = closed.length - 1; i >= 0; i--) { const x = closed[i]; if (x.c > x.o && !o.dn) o.up++; else if (x.c < x.o && !o.up) o.dn++; else break; }
+    if (k[0].t <= w0) { let q = 0; for (const x of k) { const a = Math.max(x.t, w0), b = Math.min(x.t + H, now); if (b > a && x.q >= 0) q += x.q * (x.t < w0 ? (b - a) / H : 1); } o.q24 = q; }
+  }
+  const h = (Array.isArray(oi) ? oi : []).map(x => ({ t: +x.timestamp, n: +x.sumOpenInterest, v: +x.sumOpenInterestValue })).filter(x => x.t > 0 && x.n > 0).sort((a, b) => a.t - b.t);
+  if (h.length >= 2 && h[h.length - 1].t - h[0].t >= 55 * 60e3) o.oi1h = h[h.length - 1].n / h[0].n - 1;
+  if (h.length) o.oiV = h[h.length - 1].v;
+  if (pi && pi.mark > 0 && pi.index > 0) o.basis = pi.mark / pi.index - 1;
+  if (pi && isFinite(pi.r)) o.f8 = pi.r * 8 / (fh > 0 ? fh : 8);
+  if (cap > 0 && o.oiV > 0) o.oimc = o.oiV / cap;
+  o.side = o.ch4 > R25.MOVE ? 'S' : o.ch4 < -R25.MOVE ? 'L' : '';
+  return o;
+}
+// Bộ lọc của quy tắc cho phía đang xét (S: nến 4h tăng quá 2% thì xét Short; L: giảm quá 2% thì xét Long). ok: true đạt, false không đạt, null thiếu số liệu.
+function r25Checks(o) {
+  const sh = o.side === 'S', fin = v => v != null && isFinite(v), n = sh ? o.up : o.dn, col = sh ? 'xanh' : 'đỏ';
+  return [
+    { k: 'run', ok: n < R25.RUN, t: n >= R25.RUN ? `Đã có ${n} nến 1 giờ ${col} liền (quy tắc bỏ ${sh ? 'Short' : 'Long'} từ ${R25.RUN} nến)` : `Chưa tới ${R25.RUN} nến 1 giờ ${col} liền (đang ${n})` },
+    { k: 'vol', ok: fin(o.q24) ? o.q24 >= R25.VOL : null, t: `Khối lượng 24 giờ ${fin(o.q24) ? fmtUsd(o.q24) : 'chưa có'} (cần từ ${fmtUsd(R25.VOL)})` },
+    { k: 'basis', ok: fin(o.basis) ? Math.abs(o.basis) <= R25.BASIS : null, t: `Giá Futures chênh giá chỉ số ${fin(o.basis) ? fmtPct(o.basis * 100) : 'chưa có'} (cần trong ±${r25K(R25.BASIS)})` },
+    { k: 'fund', ok: fin(o.f8) ? Math.abs(o.f8) <= R25.FUND : null, t: `Funding 8 giờ ${fin(o.f8) ? (o.f8 > 0 ? '+' : '') + (o.f8 * 100).toFixed(3) + '%' : 'chưa có'} (cần trong ±${r25K(R25.FUND)})` },
+    { k: 'oi1h', ok: fin(o.oi1h) ? o.oi1h <= R25.OI1H : null, t: `Hợp đồng mở trong 1 giờ ${fin(o.oi1h) ? fmtPct(o.oi1h * 100) : 'chưa có'} (tăng tối đa ${r25K(R25.OI1H)})` },
+    { k: 'oimc', ok: fin(o.oimc) ? o.oimc <= R25.OIMC : null, t: `Hợp đồng mở bằng ${fin(o.oimc) ? (o.oimc * 100).toFixed(1) + '%' : '—'} vốn hóa (tối đa ${r25K(R25.OIMC)})` },
+  ];
+}
+function r25Parts() {
+  const R = RLC.r, rows = R ? R.rows.filter(x => x && !x.err && isFinite(x.ch4)) : [];
+  return { R, hit: rows.filter(x => x.side).sort((a, b) => b.ch4 - a.ch4), rest: rows.filter(x => !x.side).sort((a, b) => b.ch4 - a.ch4), bad: R ? R.rows.filter(x => x && (x.err || !isFinite(x.ch4))) : [] };
+}
+function r25Head() {
+  if (!D.live) return 'Cần dữ liệu thật từ Binance';
+  const { R, hit } = r25Parts(), w = r25Win(Date.now());
+  if (!R) return RLC.st === 'busy' ? 'Đang tải từ Binance…' : RLC.err ? `Chưa tải được (${esc(RLC.err)})` : 'Nến 4h quá ±2% và từng bộ lọc · mở bảng để tải từ Binance';
+  return `${hit.length ? `<b>${hit.length} mã</b> quá ±2% trong nến 4h` : 'Chưa mã nào quá ±2% trong nến 4h'} · ${w.inWin ? `<b class="warn">đang trong 20 phút đầu</b> (tới ${r25Hm(w.open)})` : 'đã qua 20 phút đầu'} · số lúc ${r25Hm(R.at)}`;
+}
+function r25Inner() {
+  if (!D.live) return '<p class="mute">Bảng này cần dữ liệu thật từ Binance (app đang dùng dữ liệu giả lập).</p>';
+  const now = Date.now(), w = r25Win(now), left = pdStopLeft(), { R, hit, rest, bad } = r25Parts();
+  const stopMsg = left > 0 ? `<p class="warn">Binance đang giới hạn số lượt gọi. App sẽ thử lại sau khoảng ${Math.max(1, Math.ceil(left / 60000))} phút.</p>` : '';
+  const intro = '<p>Theo quy tắc 25/12 của bạn: khi nến 4h đang chạy của một trong 28 coin <b class="up">tăng quá 2%</b> thì quy tắc xét <b>Short</b>, <b class="dn">giảm quá 2%</b> thì xét <b>Long</b>, nếu đạt đủ các bộ lọc bên dưới. Bảng chỉ cho biết từng điều kiện đang đạt hay không, không chọn lệnh giúp bạn.</p>';
+  const win = w.inWin
+    ? `<p class="rlwin warnbox">⏱ Nến 4h này mở lúc ${r25Hm(w.t4)}. Đang trong 20 phút đầu: quy tắc không vào lệnh mới tới ${r25Hm(w.open)}.</p>`
+    : `<p class="rlwin">⏱ Nến 4h này mở lúc ${r25Hm(w.t4)}, đóng lúc ${r25Hm(w.end)}. Đã qua 20 phút đầu (quy tắc chỉ xét vào lệnh từ ${r25Hm(w.open)}).</p>`;
+  if (!R) return intro + win + (RLC.st === 'busy' ? '<p class="mute">Đang tải số liệu 28 coin từ Binance…</p>' : RLC.err ? `<p class="dn">Chưa tải được số liệu (${esc(RLC.err)}).</p>` : '') + stopMsg;
+  const card = x => {
+    const ck = r25Checks(x), fail = ck.filter(z => z.ok === false).length, miss = ck.filter(z => z.ok == null).length, sh = x.side === 'S';
+    const v = fail ? `<p class="rlv dn">${fail} trong ${ck.length} bộ lọc chưa đạt: theo quy tắc thì chưa vào lệnh.</p>`
+      : miss ? `<p class="rlv warn">${ck.length - miss} trong ${ck.length} bộ lọc đạt, ${miss} bộ lọc chưa có số liệu.</p>`
+      : `<p class="rlv">Đạt cả ${ck.length}/${ck.length} bộ lọc app kiểm được${w.inWin ? ', nhưng đang trong 20 phút đầu nến 4h' : ''}. Các điều kiện app chưa kiểm ghi ở cuối bảng.</p>`;
+    return `<div class="rlrow" data-rl="${esc(x.id)}"><p class="rlh"><b>${esc(x.id)}</b> <b class="${sh ? 'up' : 'dn'}">${fmtPct(x.ch4 * 100)}</b> trong nến 4h → quy tắc xét <b>${sh ? 'SHORT' : 'LONG'}</b></p>
+      <ul class="rlck">${ck.map(z => `<li class="${z.ok === false ? 'no' : z.ok ? 'ok' : 'na'}" data-k="${z.k}">${z.ok === false ? '✗' : z.ok ? '✓' : '?'} ${z.t}</li>`).join('')}</ul>${v}</div>`;
+  };
+  const list = hit.length ? hit.map(card).join('') : '<p class="rlnone">Lúc này chưa mã nào trong 28 coin có nến 4h tăng hoặc giảm quá 2%, nên theo quy tắc thì chưa có lệnh mới.</p>';
+  const others = rest.length ? `<p class="small mute rlrest">Còn lại (nến 4h trong khoảng ±2%): ${rest.map(x => `${esc(x.id)} ${fmtPct(x.ch4 * 100)}`).join(' · ')}</p>` : '';
+  const fails = bad.length ? `<p class="small mute">Chưa tải được: ${bad.map(x => `${esc(x.id)}${x.err ? ` (${esc(x.err)})` : ''}`).join(', ')}</p>` : '';
+  const busy = RLC.st === 'busy' ? ' · đang làm mới…' : '', lastErr = RLC.err ? ` · lần làm mới gần nhất chưa được (${esc(RLC.err)})` : '';
+  return `${intro}${win}${list}${others}${fails}${stopMsg}
+    <p class="small mute">Chưa kiểm trong app: đòn bẩy tối đa của mã từ 8x, MMR bậc 1 tới 2.5% và giá thanh lý cách giá vào từ 10% (app chưa có MMR từng mã), chờ 4 giờ trước khi vào lại cùng mã, tối đa 6 coin và 3 Long cùng lúc, số dư trống từ $250 mỗi coin (cần tài khoản của bạn).</p>
+    <p class="small mute">Cách đọc: giá chỉ số là giá trung bình của coin trên các sàn Spot lớn, giá Futures chênh xa giá này là đang bị đẩy lệch; funding là phí phe Long và phe Short trả nhau, quy về mỗi 8 giờ; hợp đồng mở là tổng vị thế Futures đang mở; khối lượng 24 giờ ước tính từ nến 1 giờ.</p>
+    <p class="small warnbox">⚠ Quy tắc này đã được đo trên giá quá khứ (28 coin, 25/3–25/12/2026): chưa hơn vào lệnh ngẫu nhiên cùng giờ sau phí (xem ô 🪜 trong chi tiết tín hiệu). Bảng chỉ để xem, chưa kiểm chứng.</p>
+    <p class="small mute rlsrc">Nguồn: Binance Futures, số lúc ${pdT(R.at)}${busy}${lastErr}; tự làm mới mỗi phút khi bảng này đang mở. Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro.</p>`;
+}
+function r25Paint() {
+  const b = $('rlBox'), o = $('rlOut'), h = $('rlHead'); if (!b) return;
+  const hh = r25Head(); if (h && hh !== RLC.head) { RLC.head = hh; h.innerHTML = hh; }
+  if (o && b.open) { const x = r25Inner(); if (x !== RLC.html) { RLC.html = x; o.innerHTML = x; } }
+}
+async function r25Load() {
+  const c = RLC;
+  if (!D.live || c.st === 'busy' || pdStopLeft() > 0) return r25Paint();
+  c.st = 'busy'; c.tryAt = Date.now(); r25Paint();
+  const F = R25.FAPI, get = async u => { try { return await Q.getJSON(u, 10000); } catch (e) { if (/HTTP (418|429)/.test(e && e.message)) e.limit = true; throw e; } };
+  try {
+    const now = Date.now();
+    if (!c.fi || now - c.fiAt > 36e5) {
+      try { const fi = await get(`${F}/fapi/v1/fundingInfo`), m = {}; for (const x of Array.isArray(fi) ? fi : []) if (x && x.symbol && +x.fundingIntervalHours > 0) m[x.symbol] = +x.fundingIntervalHours; c.fi = m; c.fiAt = now; }
+      catch (e) { if (e && e.limit) throw e; c.fi = c.fi || {}; }
+    }
+    const pi = await get(`${F}/fapi/v1/premiumIndex`), P = {};
+    for (const x of Array.isArray(pi) ? pi : []) if (x && x.symbol) P[x.symbol] = { mark: +x.markPrice, index: +x.indexPrice, r: x.lastFundingRate === '' || x.lastFundingRate == null ? NaN : +x.lastFundingRate };
+    const rows = new Array(R25.COINS.length); let k = 0, lim = null;
+    const one = async i => {
+      const id = R25.COINS[i], sym = (Q.perpOf(id) || id) + 'USDT', s = encodeURIComponent(sym);
+      try {
+        const [kl, oi] = await Promise.all([
+          get(`${F}/fapi/v1/klines?symbol=${s}&interval=1h&limit=26`),
+          get(`${F}/futures/data/openInterestHist?symbol=${s}&period=5m&limit=13`).catch(e => { if (e && e.limit) throw e; return null; })
+        ]);
+        rows[i] = { id, sym, ...r25Row(kl, oi, P[sym], c.fi[sym] || 8, now, capOf(id)) };
+      } catch (e) { if (e && e.limit) lim = e; rows[i] = { id, sym, err: e && e.limit ? 'Binance giới hạn lượt gọi' : /HTTP 400/.test(String(e && e.message)) ? 'không có hợp đồng' : 'lỗi mạng' }; }
+    };
+    const work = async () => { while (k < R25.COINS.length && !lim) await one(k++); };
+    await Promise.all(Array.from({ length: R25.POOL }, work));
+    if (lim) throw lim;
+    c.r = { at: now, rows }; c.err = null;
+  } catch (e) {
+    if (e && e.limit) try { localStorage.setItem('qo.upstop.v1', String(Date.now())); } catch {}
+    c.err = e && e.limit ? 'Binance báo giới hạn số lượt gọi' : String((e && e.message) || e).slice(0, 60);
+  }
+  c.st = 'idle'; r25Paint();
+}
+const r25Due = () => !RLC.tryAt || Date.now() - RLC.tryAt >= R25.EVERY - 2000;
+setInterval(() => {   // mỗi 5 giây: vẽ lại khung 20 phút; làm mới số mỗi phút khi bảng đang mở và app ở phía trước
+  const b = $('rlBox'); if (!b) return;
+  if (!b.open || document.hidden) return r25Paint();   // bảng đóng: chỉ cập nhật dòng phụ (không gọi mạng)
+  if (D.live && RLC.st !== 'busy' && pdStopLeft() <= 0 && r25Due()) r25Load(); else r25Paint();
+}, 5000);
+$('rlBox').open = !!S.rlOpen;
+$('rlBox').addEventListener('toggle', () => {
+  const o = $('rlBox').open; if (!!S.rlOpen !== o) { S.rlOpen = o; save(); }
+  if (o) { RLC.html = ''; r25Paint(); if (D.live && RLC.st !== 'busy' && r25Due()) r25Load(); }
+});
+r25Paint();
 renderT4();
 t4Tick();   // bản 21.10: bắt đầu ngay khi mở app; danh sách lần trước đã hiện ở dòng trên
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

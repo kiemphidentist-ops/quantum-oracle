@@ -471,6 +471,18 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .t4box summary>b::before{content:"▸ ";color:var(--mute)}
 .t4box[open] summary>b::before{content:"▾ "}
 .t4head{line-height:1.5}
+/* Bản 21.24: bảng 📐 28 coin theo quy tắc 25/12 */
+.rlout{margin-top:8px;font-size:14px;line-height:1.5}
+.rlout p{margin:6px 0}
+.rlwin{padding:6px 8px;border-radius:8px;background:var(--panel2)}
+.rlrow{border-top:1px solid var(--line);padding:8px 0 2px}
+.rlout .rlh{margin:0 0 5px}
+.rlck{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 6px}
+.rlck li{padding:2px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-size:13px;line-height:1.4}
+.rlck li.no{border-color:#ff4d5e77;color:#ffb3ba}
+.rlck li.na{color:var(--mute)}
+.rlv{font-weight:600}
+@media(max-width:420px){.rlout{font-size:13.5px}.rlck li{font-size:12.5px;padding:2px 6px}}
 .t4head .t4i{white-space:nowrap}
 .t4out{margin-top:8px}
 .t4out table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
