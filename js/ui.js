@@ -13,6 +13,7 @@ const pzOf = (...ps) => { const n = Math.max(0, ...ps.filter(v => v != null && i
 const zB = (lo, hi) => fmtP(lo) === fmtP(hi) ? 'quanh ' + pB(lo) : `${pB(lo)} – ${pB(hi)}`;
 const fmtU = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 2 });
 const fmtPct = v => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + v.toFixed(2) + '%';
+const pctM = v => fmtPct(v).replace('-', '−');   // bản 21.30: số âm trong ô 📐 dùng dấu trừ "−" như các mốc giá
 const fmtQ = q => !isFinite(q) ? '—' : q >= 100 ? Math.round(q).toLocaleString('en-US') : q >= 1 ? q.toLocaleString('en-US', { maximumFractionDigits: 2 }) : q.toPrecision(3);
 const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
 const pct = v => Math.round(v * 100) + '%';
@@ -3325,9 +3326,9 @@ function r25Checks(o) {
   return [
     { k: 'run', ok: n < R25.RUN, t: n >= R25.RUN ? `Đã có ${n} nến 1 giờ ${col} liền (quy tắc bỏ ${sh ? 'Short' : 'Long'} từ ${R25.RUN} nến)` : `Chưa tới ${R25.RUN} nến 1 giờ ${col} liền (đang ${n})` },
     { k: 'vol', ok: fin(o.q24) ? o.q24 >= R25.VOL : null, t: `Khối lượng 24 giờ ${fin(o.q24) ? fmtUsd(o.q24) : 'chưa có'} (cần từ ${fmtUsd(R25.VOL)})` },
-    { k: 'basis', ok: fin(o.basis) ? Math.abs(o.basis) <= R25.BASIS : null, t: `Giá Futures chênh giá chỉ số ${fin(o.basis) ? fmtPct(o.basis * 100) : 'chưa có'} (cần trong ±${r25K(R25.BASIS)})` },
+    { k: 'basis', ok: fin(o.basis) ? Math.abs(o.basis) <= R25.BASIS : null, t: `Giá Futures chênh giá chỉ số ${fin(o.basis) ? pctM(o.basis * 100) : 'chưa có'} (cần trong ±${r25K(R25.BASIS)})` },
     rlFund(sh, o.f8, o.r, o.fh),   // bản 21.29: funding theo chiều của quy tắc 26/12, thay cho ±0.5% của quy tắc 25/12
-    { k: 'oi1h', ok: fin(o.oi1h) ? o.oi1h <= R25.OI1H : null, t: `Hợp đồng mở trong 1 giờ ${fin(o.oi1h) ? fmtPct(o.oi1h * 100) : 'chưa có'} (tăng tối đa ${r25K(R25.OI1H)})` },
+    { k: 'oi1h', ok: fin(o.oi1h) ? o.oi1h <= R25.OI1H : null, t: `Hợp đồng mở trong 1 giờ ${fin(o.oi1h) ? pctM(o.oi1h * 100) : 'chưa có'} (tăng tối đa ${r25K(R25.OI1H)})` },
     { k: 'oimc', ok: fin(o.oimc) ? o.oimc <= R25.OIMC : null, t: `Hợp đồng mở bằng ${fin(o.oimc) ? (o.oimc * 100).toFixed(1) + '%' : '—'} vốn hóa (tối đa ${r25K(R25.OIMC)})` },
     rlLevCk(o.sym),   // bản 21.29: đòn bẩy tối đa từ 8x và MMR bậc 1 tới 2.5% (file Binance 26/12)
   ];
@@ -3360,12 +3361,12 @@ function r25Inner() {
       : miss ? `<p class="rlv warn">${ck.length - miss} trong ${ck.length} bộ lọc đạt, ${miss} bộ lọc chưa có số liệu.</p>`
       : `<p class="rlv">Đạt cả ${ck.length}/${ck.length} bộ lọc app kiểm được${w.inWin ? ', nhưng đang trong 20 phút đầu nến 4h' : ''}${me ? '' : `; ${esc(pk[x.side].id)} ${sh ? 'tăng' : 'giảm'} mạnh hơn nên là mã khớp quy tắc của chiều này`}.</p>`;
     const tag = me ? ` <span class="rltag">${w.inWin ? 'Khớp quy tắc, chờ hết 20 phút đầu' : 'Khớp quy tắc'}</span>` : '';
-    return `<div class="rlrow${me ? ' rlpick' : ''}" data-rl="${esc(x.id)}"><p class="rlh"><b>${esc(x.id)}</b> <b class="${sh ? 'up' : 'dn'}">${fmtPct(x.ch4 * 100)}</b> trong nến 4h → quy tắc xét <b>${sh ? 'SHORT' : 'LONG'}</b>${tag}</p>
+    return `<div class="rlrow${me ? ' rlpick' : ''}" data-rl="${esc(x.id)}"><p class="rlh"><b>${esc(x.id)}</b> <b class="${sh ? 'up' : 'dn'}">${pctM(x.ch4 * 100)}</b> trong nến 4h → quy tắc xét <b>${sh ? 'SHORT' : 'LONG'}</b>${tag}</p>
       <ul class="rlck">${ck.map(z => `<li class="${z.ok === false ? 'no' : z.ok ? 'ok' : 'na'}" data-k="${z.k}">${z.ok === false ? '✗' : z.ok ? '✓' : '?'} ${z.t}</li>`).join('')}</ul>${v}${me ? rlLadder(x.p, !sh, (levOf(x.sym) || {}).mmr, x.id) : ''}</div>`;
   };
   const grp = (a, sh) => a.length ? `<p class="rlst">${sh ? 'Xét <b>SHORT</b> (nến 4h tăng quá 2%)' : 'Xét <b>LONG</b> (nến 4h giảm quá 2%)'}</p>${a.map(card).join('')}` : '';
   const list = hit.length ? grp(sS, true) + grp(sL, false) : '<p class="rlnone">Lúc này chưa mã nào trong 28 coin có nến 4h tăng hoặc giảm quá 2%, nên theo quy tắc thì chưa có lệnh mới.</p>';
-  const others = rest.length ? `<p class="small mute rlrest">Còn lại (nến 4h trong khoảng ±2%): ${rest.map(x => `${esc(x.id)} ${fmtPct(x.ch4 * 100)}`).join(' · ')}</p>` : '';
+  const others = rest.length ? `<p class="small mute rlrest">Còn lại (nến 4h trong khoảng ±2%): ${rest.map(x => `${esc(x.id)} ${pctM(x.ch4 * 100)}`).join(' · ')}</p>` : '';
   const fails = bad.length ? `<p class="small mute">Chưa tải được: ${bad.map(x => `${esc(x.id)}${x.err ? ` (${esc(x.err)})` : ''}`).join(', ')}</p>` : '';
   const busy = RLC.st === 'busy' ? ' · đang làm mới…' : '', lastErr = RLC.err ? ` · lần làm mới gần nhất chưa được (${esc(RLC.err)})` : '';
   return `${intro}${win}${list}${others}${fails}${stopMsg}
@@ -3428,7 +3429,7 @@ const R26 = {
   EXCL: ['BTWUSDT', '龙虾USDT', 'FRAXUSDT'], WIN: { r30: { n: 6, t: '30 phút', src: 3 }, r4h: { n: 48, t: '4 giờ', src: 4 } }
 };
 const levPass = v => !!v && v.lev >= R26.LEV && v.mmr <= R26.MMR + 1e-9;
-const rlF = v => (v > 0 ? '+' : '') + (v * 100).toFixed(3) + '%';
+const rlF = v => ((v > 0 ? '+' : '') + (v * 100).toFixed(3) + '%').replace('-', '−');   // bản 21.30: dấu trừ "−"
 // Funding theo chiều vào lệnh (quy tắc 26/12): bỏ Short khi funding quy về 8 giờ dưới −0.1% (phe Short trả quá 0.1%), hoặc mã thu mỗi 2 giờ
 // hay nhanh hơn mà kỳ này phe Short trả quá 0.02%; Long ngược lại. f8: funding quy về 8 giờ; r: funding kỳ này; fh: số giờ giữa hai lần thu.
 function rlFund(sh, f8, r, fh) {
@@ -3530,14 +3531,14 @@ const rlPick = (W, sh) => rlHits(W, sh).find(x => rlFund(sh, x.f8, x.r, x.fh).ok
 function rlSide(W, k, sh) {
   const L = !sh, win = R26.WIN[k].t, all = W[sh ? 'up' : 'dn'], hit = rlHits(W, sh), pk = rlPick(W, sh), cl = sh ? 'up' : 'dn';
   const ttl = `<p class="rlst">${sh ? `<b class="up">Tăng mạnh nhất</b> trong ${win} → quy tắc xét <b>SHORT</b>` : `<b class="dn">Giảm mạnh nhất</b> trong ${win} → quy tắc xét <b>LONG</b>`}</p>`;
-  if (!hit.length) { const b = all[0]; return `<div class="rlside" data-sd="${sh ? 'S' : 'L'}">${ttl}<p class="rlnone">Chưa mã nào ${sh ? 'tăng' : 'giảm'} từ 2% trong ${win}${b ? `; mạnh nhất lúc này ${esc(b.id)} ${fmtPct(b.ch * 100)}` : ''}, nên theo quy tắc chưa có lệnh ${sh ? 'Short' : 'Long'} mới.</p></div>`; }
+  if (!hit.length) { const b = all[0]; return `<div class="rlside" data-sd="${sh ? 'S' : 'L'}">${ttl}<p class="rlnone">Chưa mã nào ${sh ? 'tăng' : 'giảm'} từ 2% trong ${win}${b ? `; mạnh nhất lúc này ${esc(b.id)} ${pctM(b.ch * 100)}` : ''}, nên theo quy tắc chưa có lệnh ${sh ? 'Short' : 'Long'} mới.</p></div>`; }
   const ck = x => [{ k: 'vol', ok: true, t: `Khối lượng 24 giờ ${fmtUsd(x.q24)} (cần từ ${fmtUsd(R26.VOL)})` }, rlLevCk(x.sym), rlFund(sh, x.f8, x.r, x.fh)];
   const li = z => `<li class="${z.ok === false ? 'no' : z.ok ? 'ok' : 'na'}" data-k="${z.k}">${z.ok === false ? '✗' : z.ok ? '✓' : '?'} ${z.t}</li>`;
   const skip = pk ? hit.slice(0, hit.indexOf(pk)) : hit;
   const note = !pk ? `<p class="rlv dn">${hit.length} mã vượt 2% nhưng chưa mã nào đạt bộ lọc funding, nên theo quy tắc chưa có lệnh ${sh ? 'Short' : 'Long'} mới.</p>`
     : skip.length ? `<p class="small rlskip">${skip.map(x => esc(x.id)).join(', ')} mạnh hơn nhưng không đạt bộ lọc funding, nên mã đầu tiên đạt lọc là ${esc(pk.id)}.</p>` : '';
   const rows = hit.map(x => {
-    const c = ck(x), h = `<b>${esc(x.id)}</b> <b class="${cl}">${fmtPct(x.ch * 100)}</b> trong ${win} · giá lúc đo ${fmtP(x.p)}`;
+    const c = ck(x), h = `<b>${esc(x.id)}</b> <b class="${cl}">${pctM(x.ch * 100)}</b> trong ${win} · giá lúc đo ${fmtP(x.p)}`;
     if (x === pk) return `<div class="rlrow rlpick" data-rl="${esc(x.id)}"><p class="rlh">${h} <span class="rltag">Khớp quy tắc</span></p><ul class="rlck">${c.map(li).join('')}</ul>${rlLadder(x.p, L, x.mmr, x.id)}</div>`;
     const key = `${k}:${sh ? 'S' : 'L'}:${x.sym}`, f = c[2];
     return `<details class="rlmore" data-rk="${esc(key)}"${RL.open.has(key) ? ' open' : ''}><summary><span class="rlsum">${h} · <span class="${f.ok === false ? 'dn' : 'mute'}">${f.ok === false ? '✗ funding không đạt' : f.ok ? (pk && hit.indexOf(x) > hit.indexOf(pk) ? 'mã kế tiếp' : 'đạt lọc') : '? chưa có funding'}</span></span></summary><ul class="rlck">${c.map(li).join('')}</ul>${rlLadder(x.p, L, x.mmr, x.id)}</details>`;
@@ -3549,7 +3550,7 @@ function rlWinHead(k) {
   if (!D.live) return 'Cần dữ liệu thật từ Binance';
   const R = RL.r, win = R26.WIN[k].t, prog = RL.total ? `${RL.done}/${RL.total} mã` : 'danh sách mã';
   if (!R) return RL.st === 'busy' ? `Đang đo ${prog}…` : RL.err ? `Chưa tải được (${esc(RL.err)})` : RL_HEAD0;
-  const W = R.w[k], one = sh => { const x = rlPick(W, sh); return x ? `<b class="${sh ? 'up' : 'dn'}">${esc(x.id)} ${fmtPct(x.ch * 100)}</b> → ${sh ? 'Short' : 'Long'}` : ''; };
+  const W = R.w[k], one = sh => { const x = rlPick(W, sh); return x ? `<b class="${sh ? 'up' : 'dn'}">${esc(x.id)} ${pctM(x.ch * 100)}</b> → ${sh ? 'Short' : 'Long'}` : ''; };
   const a = [one(true), one(false)].filter(Boolean);
   return `Top ${win}: ${a.length ? a.join(' · ') : 'chưa mã nào khớp quy tắc'} · số lúc ${r25Hm(R.at || R.t)}${RL.st === 'busy' ? ` · đang đo lại ${prog}…` : ''}`;
 }
@@ -3561,7 +3562,7 @@ function rlWinInner(k) {
   const prog = RL.st === 'busy' ? `<p class="mute rlprog">Đang đo ${RL.total ? `${RL.done}/${RL.total} mã` : 'danh sách mã'} từ Binance…</p>` : '';
   if (!R) return intro + prog + (RL.err && RL.st !== 'busy' ? `<p class="dn">Chưa tải được số liệu (${esc(RL.err)}).</p>` : '') + stopMsg;
   const W = R.w[k], c = R.cnt || {};
-  const base = `<p class="small mute rlbase">Lọc cơ bản: ${R.n} mã đạt (đòn bẩy tối đa từ ${R26.LEV}x và MMR bậc 1 tới ${pcV(R26.MMR)} theo file Binance ngày ${LEV26.at}, khối lượng 24 giờ từ ${fmtUsd(R26.VOL)}). Đã bỏ ${c.lev || 0} mã không đạt đòn bẩy hoặc MMR, ${c.vol || 0} mã khối lượng thấp, ${c.ex || 0} mã quy tắc loại riêng (BTW, 龙虾, FRAX)${c.nolev ? `, ${c.nolev} mã chưa có trong file đòn bẩy` : ''}${R.bad ? `; ${R.bad} mã chưa tải được nến` : ''}. Chỉ xét hợp đồng coin, không xét cổ phiếu, vàng hay ngoại tệ.</p>`;
+  const base = `<p class="small mute rlbase">Lọc cơ bản: ${R.n} mã đạt (đòn bẩy tối đa từ ${R26.LEV}x và MMR bậc 1 tới ${pcV(R26.MMR)} theo file Binance ngày ${LEV26.at}, khối lượng 24 giờ từ ${fmtUsd(R26.VOL)}). Đã bỏ ${c.lev || 0} mã không đạt đòn bẩy hoặc MMR, ${c.vol || 0} mã khối lượng thấp, ${c.ex || 0} mã quy tắc loại riêng (BTW, 龙虾, FRAX)${c.nolev ? `, ${c.nolev} mã chưa có trong file đòn bẩy` : ''}${R.bad ? `; ${R.bad} mã chưa tải được nến` : ''}. Chỉ xét hợp đồng coin, không xét cổ phiếu, vàng hay ngoại tệ. Số mã đạt đổi theo khối lượng 24 giờ lúc đo. Con số 418 coin trong tài liệu bina bằng đúng số hợp đồng đạt đòn bẩy và MMR khi chưa lọc khối lượng (app đếm ngày 26/12/2026, xem tab 📚).</p>`;
   const busy = RL.st === 'busy' ? ' · đang đo lại…' : '', lastErr = RL.err ? ` · lần đo gần nhất chưa được (${esc(RL.err)})` : '';
   return `${intro}${prog}<div class="rlsides">${rlSide(W, k, true)}${rlSide(W, k, false)}</div>${base}${stopMsg}
     <p class="small mute">Chưa kiểm trong app (cần tài khoản của bạn): số dư trống từ $250 trước khi mở mã mới, tối đa 20 mã cùng lúc, nghỉ 4 giờ sau khi đóng cùng mã, mã đang có lệnh.</p>
@@ -3605,7 +3606,7 @@ function rlDoc() {
     <p class="small">Theo bina, chỉ hai mốc 30 phút và 4 giờ có lãi ở cả hai nửa kỳ, và chủ app đã duyệt dùng cả hai mốc theo 2 chiều.</p>
     <p class="small"><b>28 coin CLASSIC, 2 chiều, 60 ngày</b> (27/10 tới 26/12/2026): 272 lệnh khớp, 243 chốt lời và 23 cắt lỗ, thắng 91.4%, lời ròng +$1,029, sụt tối đa $870. Nửa đầu thắng 88.9%, −$135; nửa sau 93.6%, +$1,164. Short 174 lệnh thắng 94.3%, +$1,472; Long 92 lệnh thắng 85.9%, −$443. Ngưỡng thử thêm: Short 2.5% / Long 3%: 267 lệnh, thắng 93.2%, +$1,869, sụt tối đa $692; Short 3% / Long 2.5%: 238 lệnh, thắng 93.1%, +$1,652, sụt tối đa $549. Quy tắc hiện tại vẫn dùng 2% cho cả hai chiều.</p>
     <p class="small"><b>bina kiểm bảng Tín hiệu của app</b> (bản 21.26, 99 coin, 60% đầu để chọn, 40% sau để kiểm, phí 0.10% hai chiều): Short từ $5 triệu: phần kiểm 278 lệnh, thắng 77.70%, +0.186% mỗi lệnh; Short từ $10 triệu: 209 lệnh, 77.99%, +0.189%; Long: 157 lệnh, 70.70%, −0.211%; cách S4 (ATR 2.0× / 1.5×): 243 lệnh, 56.38%, +0.578%. Trên 89 lệnh thật: 28.1% đi ngược quá 0.5% trong 5 phút đầu; trong 30 phút đầu, 58.4% đi ngược quá 0.5% và 30.3% quá 1% (giữa là 0.59%).</p>
-    <p class="small warnbox">⚠ Cách đọc số của bina: (1) app chưa đo lại vì chủ app tạm dừng kiểm thử từ 26/12 16:15; (2) bảng 11 mốc chỉ đo phía Short, phía Long của nguồn 3 và 4 chưa được đo; (3) mốc 30 phút là mốc tốt nhất trong 11 mốc thử trên cùng 54 ngày, mà chọn mốc tốt nhất sau khi xem kết quả thì kết quả sau này thường thấp hơn; (4) thắng khoảng 90% vì chốt lời gần và có chỗ nhồi, còn mỗi lần cắt lỗ đủ 4 phần mất khoảng $180 cộng phí, bằng khoảng 15 lần chốt lời L0.</p>
+    <p class="small warnbox">⚠ Cách đọc số của bina: (1) app chưa đo lại vì chủ app tạm dừng kiểm thử từ 26/12 16:15; (2) bảng 11 mốc chỉ đo phía Short, phía Long của nguồn 3 và 4 chưa được đo; (3) mốc 30 phút là mốc tốt nhất trong 11 mốc thử trên cùng 54 ngày, mà chọn mốc tốt nhất sau khi xem kết quả thì kết quả sau này thường thấp hơn; (4) thắng khoảng 90% vì chốt lời gần và có chỗ nhồi, còn mỗi lần cắt lỗ đủ 4 phần mất khoảng $180 cộng phí, bằng khoảng 15 lần chốt lời L0; (5) 418 coin bằng đúng số hợp đồng đạt đòn bẩy và MMR khi chưa lọc khối lượng 24 giờ: lúc 20:02 ngày 26/12/2026, lọc thêm khối lượng từ 2 triệu $ thì chỉ còn 208 mã. Chưa rõ bina có lọc khối lượng ở từng lượt đo hay không; nếu không, các bảng trên gồm cả mã ít giao dịch và có thể khác khi áp dụng đủ bộ lọc.</p>
     <h4>Số app tự đo (xong trước khi tạm dừng kiểm thử)</h4>
     <ul class="small">
       <li>Bảng Tín hiệu (dòng 🧪 dưới tiêu đề bảng): 9 giai đoạn từ 7/2023 tới 12/2026, thắng 70–73.5%, cần trên 74.5% mới có lãi sau phí, nên cả 9 giai đoạn đều lỗ sau phí.</li>

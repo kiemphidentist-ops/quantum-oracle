@@ -220,6 +220,7 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - 📚 Quy tắc và số đo: toàn bộ quy tắc, bộ lọc an toàn (số dư trống từ $250, tối đa 20 mã, nghỉ 4 giờ sau khi đóng cùng mã: app không kiểm được vì cần tài khoản), các bảng nghiên cứu của bina ghi rõ "app chưa đo lại", và số app tự đo trước khi chủ app tạm dừng kiểm thử (26/12/2026 16:15).
 - Cách đọc số của bina: bảng 11 mốc chỉ đo phía Short, phía Long của nguồn 3 và 4 chưa được đo; mốc 30 phút là mốc tốt nhất trong 11 mốc thử trên cùng 54 ngày nên kết quả về sau thường thấp hơn. App tự đo nến 4h ±2% trên 28 coin (25/3–25/12/2026): chưa hơn vào lệnh ngẫu nhiên cùng giờ sau phí.
 - Chỉ để xem: app không đặt lệnh và không đổi tín hiệu, điểm, đèn hay js/core.js. Sửa nhỏ cùng bản: số dự kiến trên dòng ⏱ và trong ô ⏱ chi tiết dùng dấu trừ "−" giống các khoảng giá.
+- Bản 21.30 (26/12/2026, sửa nhỏ): số âm trong ô 📐 dùng dấu trừ "−" như các mốc giá. Dòng "Lọc cơ bản" của tab Top 30 phút và Top 4 giờ ghi thêm: số mã đạt đổi theo khối lượng 24 giờ lúc đo, và con số 418 coin trong tài liệu bina bằng đúng số hợp đồng đạt đòn bẩy và MMR khi chưa lọc khối lượng (lúc 20:02 ngày 26/12/2026, lọc thêm khối lượng từ 2 triệu $ thì còn 208 mã). Tab 📚 thêm ý này vào ô "Cách đọc số của bina".
 
 ## Nguồn dữ liệu
 
