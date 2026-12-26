@@ -726,7 +726,7 @@ const TIPS = {
   rr: 'Lãi/Lỗ (còn gọi là R:R): nếu chạm Chốt lời 1 thì lãi gấp bao nhiêu lần số tiền mất khi chạm Cắt lỗ. Ví dụ 0.8x: lãi 0.8 đồng cho mỗi 1 đồng rủi ro. Dưới 1.5x app không bật đèn xanh.',
   nb: 'Chế độ người mới: chỉ hiện coin vốn hóa trên 1 tỷ $, giao dịch trên 10 triệu $ mỗi ngày, bỏ mã có điểm cắt lỗ quá xa; mã đèn xanh xếp lên đầu.',
   cmp: 'Thẻ gọn (màn hình điện thoại và máy tính bảng): mặt trước chỉ hiện nhãn, giá, vùng vào, chốt lời, cắt lỗ, tỷ lệ thắng và biên độ dự kiến. Mã CHỜ chỉ hiện nhãn và biên độ. Bấm vào thẻ để xem điểm số, lãi/lỗ, vốn hóa, bảng 1 giờ đến 6 tháng và các chi tiết khác.',
-  pe: 'Bộ lọc an toàn trước khi vào lệnh (vòng 3, bản 21.34, 26/12/2026): nhãn ĐẠT khi ATR 1 giờ của BTC tới 1.2732%, taker 1 giờ ngược chiều từ 0.8512, lợi suất 4 giờ BTC ngược chiều từ −0.826% và khối lượng 4 giờ nội suy từ 0.5922; ngược lại CẢNH BÁO RỦI RO. Trên phần kiểm ngoài mẫu (418 coin, 9.580 ứng viên), giữ 47.9%, tỷ lệ cắt lỗ 7.23% (bản 21.33: 7.75%; không lọc: 9.02%), nhồi đủ 3 bậc 16.30% (bản 21.33: 16.84%), lời ròng +$21,463, PF 1.340. Nhãn ổn định ĐẠT khi giá nằm từ 29.25% biên 24 giờ trở lên và ATR 1 giờ BTC tới 1.2732%. ATR 4 giờ trên 5.0683% ghi Biến động 4h cao. Đây chỉ là cảnh báo, chưa chặn lệnh. Thiếu số thì ghi chưa có số liệu. Bot tự đếm số lần đã vào cùng mã trong 24 giờ từ nhật ký lệnh; không vào lại lần thứ 3 trở lên.',
+  pe: 'Bộ lọc an toàn trước khi vào lệnh (vòng 4, bản 21.35, 26/12/2026): nhãn ĐẠT khi ATR 1 giờ của BTC tới 1.2732%, taker 1 giờ ngược chiều từ 0.8512, lợi suất 4 giờ BTC ngược chiều từ −0.826%, khối lượng 4 giờ nội suy từ 0.5922 và khoảng cách VWAP 24 giờ ngược chiều từ −1.58%; ngược lại CẢNH BÁO RỦI RO. Trên phần kiểm ngoài mẫu (418 coin, 9.580 ứng viên), giữ 39.8%, tỷ lệ cắt lỗ 6.79% (bản 21.34: 7.23%; không lọc: 9.02%), nhồi đủ 3 bậc 15.93% (bản 21.34: 16.30%), PF 1.415. Nhãn ổn định ĐẠT khi giá nằm từ 29.25% biên 24 giờ trở lên và ATR 1 giờ BTC tới 1.2732%. ATR 4 giờ trên 5.0683% ghi Biến động 4h cao. Đây chỉ là cảnh báo, chưa chặn lệnh. Thiếu số thì ghi chưa có số liệu. Bot tự đếm số lần đã vào cùng mã trong 24 giờ từ nhật ký lệnh; không vào lại lần thứ 3 trở lên.',
   plan: 'Vùng vào: khoảng giá app gợi ý để vào lệnh. Cắt lỗ: giá đi ngược tới đây thì thoát lệnh để giới hạn thua lỗ. Chốt lời: mức giá chốt lãi (chốt lời 1 rồi chốt lời 2).',
   hl: `Cách tính: khung 1 giờ, 4 giờ, 24 giờ dùng biến động 24 nến 1 giờ gần nhất và khoảng 6 tuần nến 4 giờ, hệ số học trên khoảng 0.9 triệu mốc giờ của 165 coin; khung tháng coi giá đi ngẫu nhiên (không tăng kỳ vọng), biến động lấy từ 180 ngày nến ngày (thiếu thì từ nến 4 giờ), biến động quá cao được kéo về vì thường giảm dần. Kiểm chứng trên nến Binance thật 2024–2026 của 530 coin: 1–6 tháng trung bình ${HLC.m[0]}–${HLC.m[1]}% số lần chạm, nhưng từng nửa năm dao động ${HLC.mHalf[0]}–${HLC.mHalf[1]}% vì cả thị trường cùng tăng hoặc cùng giảm; công thức trước bản 21.5 chỉ chạm ${HLC.oldUp[0]}–${HLC.oldUp[1]}% ở mức Cao nhất và ${HLC.oldDn[0]}–${HLC.oldDn[1]}% ở mức Thấp nhất. Mức Thấp nhất 4–6 tháng được chạm nhiều hơn (58–65%) vì altcoin giảm nhiều trong 2024–2026. Mức gần và mức xa (dòng nhỏ trong bảng) tính cùng cách cho khả năng 8/10 và 2/10. Kiểm chứng: 1 giờ, 4 giờ, 24 giờ chạm ${HLC.near[0]}–${HLC.near[1]}% và ${HLC.far[0]}–${HLC.far[1]}% số lần (theo từng nửa thời gian); 1–6 tháng trung bình ${HLC.nearM[0]}–${HLC.nearM[1]}% và ${HLC.farM[0]}–${HLC.farM[1]}%, từng nửa năm ${HLC.nearMHalf[0]}–${HLC.nearMHalf[1]}% và ${HLC.farMHalf[0]}–${HLC.farMHalf[1]}%. Hơn nửa số lần (${HLC.between[0]}–${HLC.between[1]}%), giá cao nhất hoặc thấp nhất thực tế nằm giữa mức gần và mức xa.`
 };
@@ -2077,7 +2077,7 @@ const ROADMAP = [
   ['Đã có', 'Giao diện xanh navy vàng kim (bản 21.27, mặc định, theo bảng màu chủ app chọn): thanh trên cùng xanh navy bo tròn đáy, thẻ tóm tắt và thẻ danh mục vàng ánh kim có vệt sáng, nền xám xanh nhạt, thẻ trắng, nút chính xanh dương đậm, nút phụ xanh nhạt, nhãn nhỏ nền nhạt xanh lá / đỏ / vàng kem; ⚙️ Cài đặt › Giao diện chọn lại được Sáng ánh kim, Tối ánh kim hoặc Tối xanh'],
   ['Đã có', '⏱ Giá sau 30 phút, 1 giờ, 4 giờ trên từng tín hiệu (bản 21.28): khoảng giá có 8/10 khả năng chứa giá lúc hết thời gian, dự kiến, khả năng tăng, và 12 dấu hiệu nhận biết đang bật ở mỗi mã kèm số đã đo trên nến Binance thật (vòng kiểm thử 10). Hướng chỉ khác 50/50 khi có dấu hiệu qua được cả hai lần đo; Long/Short, điểm và đèn không đổi'],
   ['Đã có', 'Quy tắc 26/12 (bản 21.29, theo tài liệu bina gửi chủ app): bảng 📐 có 4 tab: ⚡ Top 30 phút và 🕓 Top 4 giờ (mã tăng hay giảm mạnh nhất từ 2% trong đúng 30 phút hoặc 4 giờ gần nhất, lọc đòn bẩy tối đa, MMR bậc 1, khối lượng và funding theo chiều, kèm các mốc giá Cỡ A), 📐 28 coin (thêm đòn bẩy, MMR, funding theo chiều và mã khớp quy tắc mỗi chiều) và 📚 toàn bộ quy tắc cùng số nghiên cứu của bina (app chưa đo lại)'],
-  ['Đã có', 'Bộ lọc an toàn trước khi vào lệnh (bản 21.34, vòng nghiên cứu 3 ngày 26/12/2026): nhãn ĐẠT hoặc CẢNH BÁO RỦI RO trên thẻ tín hiệu và trong 4 tab của ô 📐, tính từ API công khai Binance Futures (ATR 1 giờ của BTC, taker 1 giờ ngược chiều, lợi suất 4 giờ BTC ngược chiều, khối lượng 4 giờ nội suy, vị trí giá trong biên 24 giờ, ATR 4 giờ). Chỉ để xem, chưa chặn lệnh, không đổi tín hiệu, điểm, đèn hay các bộ lọc đòn bẩy / MMR / funding / khối lượng / nghỉ 4 giờ'],
+  ['Đã có', 'Bộ lọc an toàn trước khi vào lệnh (bản 21.35, vòng nghiên cứu 4 ngày 26/12/2026): nhãn ĐẠT hoặc CẢNH BÁO RỦI RO trên thẻ tín hiệu và trong 4 tab của ô 📐, tính từ API công khai Binance Futures (ATR 1 giờ của BTC, taker 1 giờ ngược chiều, lợi suất 4 giờ BTC ngược chiều, khối lượng 4 giờ nội suy, khoảng cách VWAP 24 giờ ngược chiều, vị trí giá trong biên 24 giờ, ATR 4 giờ). Chỉ để xem, chưa chặn lệnh, không đổi tín hiệu, điểm, đèn hay các bộ lọc đòn bẩy / MMR / funding / khối lượng / nghỉ 4 giờ'],
   ['Đã có', 'Theo quy tắc 25/12: đã đo quy tắc trên giá quá khứ của 28 coin (25/3–25/12/2026) với tiêu chí ghi trước; kết quả ghi trong ô 🪜: chốt lời 89.0%, vào ngẫu nhiên cùng giờ 89.2%, trung bình −$0.10 mỗi lệnh sau phí, chưa hơn vào ngẫu nhiên'],
   ['Đã có', 'Mã đèn đỏ không còn ghi “mạnh”: nhãn to là ⛔ Nên tránh; dòng “Tỷ lệ thắng” không tô xanh vì số đo thật trên 514 coin chưa cho thấy lãi sau phí; chi tiết ghi rõ “mạnh” là điểm cao, chưa phải thắng nhiều hơn'],
   ['Đã có', 'Ô 🔎 Bơm, xả và lệnh lớn trên sàn trong chi tiết mỗi mã và trang coin: khối lượng 5 phút và 1 giờ so với bình thường, mua/bán chủ động, cỡ lệnh trung bình, lệnh lớn vừa khớp, lệnh chờ trong sổ lệnh ±1%, hợp đồng mở 1 giờ và 4 giờ; bấm để tải, tự làm mới mỗi phút. Chỉ để xem, chưa đổi tín hiệu'],
@@ -3781,9 +3781,10 @@ $('fwBox').addEventListener('toggle', () => {
 });
 $('fwOut').addEventListener('click', e => { const b = e.target.closest('[data-fwall]'); if (!b) return; const k = b.dataset.fwall; FWC.all[k] = !FWC.all[k]; FWC.html = ''; fwPaint(); });
 fwPaint();
-/* ---------- Bản 21.34: nhãn Bộ lọc an toàn trước khi vào lệnh (chỉ cảnh báo, không chặn tín hiệu) ---------- */
-// Vòng 3 (26/12/2026): chưa dùng làm điều kiện bỏ lệnh. BTC ATR 1h và lợi suất 4h lấy từ cùng 100 nến 1 giờ đã đóng, một lần mỗi chu kỳ, dùng chung mọi mã.
+/* ---------- Bản 21.35: nhãn Bộ lọc an toàn trước khi vào lệnh (chỉ cảnh báo, không chặn tín hiệu) ---------- */
+// Vòng 4 (26/12/2026): chưa dùng làm điều kiện bỏ lệnh. BTC ATR 1h và lợi suất 4h lấy từ cùng 100 nến 1 giờ đã đóng, một lần mỗi chu kỳ, dùng chung mọi mã.
 // volSurge4h dùng nến 4h đã tải cho ATR (giữ qv và giờ mở) và qv ticker 24h, không gọi Binance thêm.
+// advDistVwap24 dùng weightedAvgPrice ticker 24h đã tải, không gọi Binance thêm.
 // Taker 5m chỉ gọi cho tín hiệu LONG/SHORT đang hiện, mã trong ô 📐 và mã đang mở chi tiết. Lỗi API: "chưa có số liệu", không làm gãy bảng.
 const PE = { EVERY: 5 * 60e3, POOL: 4, CAP: 80, st: 'idle', tryAt: 0, at: 0, btcAtr1h: NaN, btcRet4h: NaN, tick: {}, taker: {}, atr4h: {}, k4h: {}, err: null, key: '' };
 const peFin = v => v != null && isFinite(v);
@@ -3832,6 +3833,16 @@ function peQv24(id, sym) {
   if (t && t.qv > 0 && isFinite(t.qv)) return t.qv;
   return NaN;
 }
+function pePrice24(id, sym, px) {
+  const f = PE.tick[sym], t = D.tick[id];
+  return px > 0 ? px : (f && f.price > 0 ? f.price : (t && t.price > 0 ? t.price : priceOfSafe(id)));
+}
+function peVwap24(id, sym) {
+  const f = PE.tick[sym], t = D.tick[id];
+  if (f && f.vwap > 0 && isFinite(f.vwap)) return f.vwap;
+  if (t && t.vwap > 0 && isFinite(t.vwap)) return t.vwap;
+  return NaN;
+}
 function peMetrics(id, L, px) {
   const sym = peSym(id), live = D.live;
   const btcAtr1h = live ? PE.btcAtr1h : NaN;
@@ -3842,13 +3853,14 @@ function peMetrics(id, L, px) {
   const rangePos = live ? peRange(id, sym, px) : NaN;
   const atr4h = live ? peAtr4hLocal(id, sym) : NaN;
   const volSurge = live ? Q.volSurge4h(peK4hOf(id, sym), peQv24(id, sym)) : NaN;
+  const advDist = live ? Q.advDistVwap24(pePrice24(id, sym, px), peVwap24(id, sym), L) : NaN;
   const rep24 = peRep24(id);
-  return Q.peEval({ id, sym, side: L ? 'long' : 'short', L: !!L, btcAtr1h, btcRet4h: btcRet, btcAdvRet4h: btcAdv, takerMean: mean, advTaker: adv, rangePos, atr4h, volSurge4h: volSurge, rep24, live });
+  return Q.peEval({ id, sym, side: L ? 'long' : 'short', L: !!L, btcAtr1h, btcRet4h: btcRet, btcAdvRet4h: btcAdv, takerMean: mean, advTaker: adv, rangePos, atr4h, volSurge4h: volSurge, advDistVwap24: advDist, rep24, live });
 }
 const peWord = s => s === 'ok' ? 'ĐẠT' : s === 'warn' ? 'CẢNH BÁO RỦI RO' : 'chưa có số liệu';
 const peNum = (v, d = 4) => peFin(v) ? (+v).toFixed(d) : '';
 function peAttrs(m) {
-  return `data-pe="1" data-pe-id="${esc(m.id)}" data-pe-side="${m.side}" data-pe-primary="${m.primary}" data-pe-stable="${m.stable}" data-pe-taker="${peNum(m.advTaker)}" data-pe-btc-atr="${peNum(m.btcAtr1h)}" data-pe-btc-ret4h="${peNum(m.btcRet4h)}" data-pe-btc-adv-ret4h="${peNum(m.btcAdvRet4h)}" data-pe-vol-surge4h="${peNum(m.volSurge4h)}" data-pe-range="${peNum(m.rangePos)}" data-pe-atr4h="${peNum(m.atr4h)}" data-pe-rep24="${m.rep24}" data-pe-atr-high="${m.atrHigh === true ? '1' : m.atrHigh === false ? '0' : ''}"`;
+  return `data-pe="1" data-pe-id="${esc(m.id)}" data-pe-side="${m.side}" data-pe-primary="${m.primary}" data-pe-stable="${m.stable}" data-pe-taker="${peNum(m.advTaker)}" data-pe-btc-atr="${peNum(m.btcAtr1h)}" data-pe-btc-ret4h="${peNum(m.btcRet4h)}" data-pe-btc-adv-ret4h="${peNum(m.btcAdvRet4h)}" data-pe-vol-surge4h="${peNum(m.volSurge4h)}" data-pe-adv-dist-vwap24="${peNum(m.advDistVwap24)}" data-pe-range="${peNum(m.rangePos)}" data-pe-atr4h="${peNum(m.atr4h)}" data-pe-rep24="${m.rep24}" data-pe-atr-high="${m.atrHigh === true ? '1' : m.atrHigh === false ? '0' : ''}"`;
 }
 function peBadge(id, L, px) {
   if (!id) return '';
@@ -3859,7 +3871,7 @@ function peBadge(id, L, px) {
   if (m.repWarn) extra.push(`nhật ký máy này đã vào ${m.rep24} lần / 24h`);
   extra.push('không vào lại lần 3+/24h');
   const tip = !D.live ? 'Cần dữ liệu thật từ Binance Futures.'
-    : `Chính: ${peWord(m.primary)} (ATR 1h BTC ${peFin(m.btcAtr1h) ? m.btcAtr1h.toFixed(4) + '%' : 'chưa có số liệu'}, cần tới ${Q.PE_RULE.BTC_ATR}%; taker ngược chiều ${peFin(m.advTaker) ? m.advTaker.toFixed(4) : 'chưa có số liệu'}, cần từ ${Q.PE_RULE.TAKER}; lợi suất 4h BTC ngược chiều ${peFin(m.btcAdvRet4h) ? m.btcAdvRet4h.toFixed(4) + '%' : 'chưa có số liệu'}, cần từ ${Q.PE_RULE.BTC_RET4H}%; khối lượng 4h nội suy ${peFin(m.volSurge4h) ? m.volSurge4h.toFixed(4) : 'chưa có số liệu'}, cần từ ${Q.PE_RULE.VOL_SURGE}). Ổn định: ${peWord(m.stable)} (vị trí 24h ${peFin(m.rangePos) ? m.rangePos.toFixed(4) : 'chưa có số liệu'}, cần từ ${Q.PE_RULE.RANGE}). ATR 4h ${peFin(m.atr4h) ? m.atr4h.toFixed(4) + '%' : 'chưa có số liệu'}. Chỉ cảnh báo, không chặn lệnh.`;
+    : `Chính: ${peWord(m.primary)} (ATR 1h BTC ${peFin(m.btcAtr1h) ? m.btcAtr1h.toFixed(4) + '%' : 'chưa có số liệu'}, cần tới ${Q.PE_RULE.BTC_ATR}%; taker ngược chiều ${peFin(m.advTaker) ? m.advTaker.toFixed(4) : 'chưa có số liệu'}, cần từ ${Q.PE_RULE.TAKER}; lợi suất 4h BTC ngược chiều ${peFin(m.btcAdvRet4h) ? m.btcAdvRet4h.toFixed(4) + '%' : 'chưa có số liệu'}, cần từ ${Q.PE_RULE.BTC_RET4H}%; khối lượng 4h nội suy ${peFin(m.volSurge4h) ? m.volSurge4h.toFixed(4) : 'chưa có số liệu'}, cần từ ${Q.PE_RULE.VOL_SURGE}; khoảng cách VWAP 24h ngược chiều ${peFin(m.advDistVwap24) ? m.advDistVwap24.toFixed(2) + '%' : 'chưa có số liệu'}, cần từ −1.58%). Ổn định: ${peWord(m.stable)} (vị trí 24h ${peFin(m.rangePos) ? m.rangePos.toFixed(4) : 'chưa có số liệu'}, cần từ ${Q.PE_RULE.RANGE}). ATR 4h ${peFin(m.atr4h) ? m.atr4h.toFixed(4) + '%' : 'chưa có số liệu'}. Chỉ cảnh báo, không chặn lệnh.`;
   return `<span class="peb ${cls}" ${peAttrs(m)} title="${esc(tip)}"><b>An toàn: ${peWord(m.primary)}</b> · ${st}${extra.length ? ' · ' + extra.join(' · ') : ''}</span>`;
 }
 function peRow(g) {
@@ -3873,12 +3885,13 @@ function peBox(g) {
   return `<div class="pebox ${m.primary === 'ok' ? 'okbox' : m.primary === 'warn' ? 'warnbox' : 'capbox'}" ${peAttrs(m)}>
     <p style="margin:0"><b>Bộ lọc an toàn trước khi vào lệnh</b> · phía ${g.L ? 'LONG' : 'SHORT'} · <b>${peWord(m.primary)}</b> ${tipB('pe')}</p>
     <div class="pem">
-      ${row('Nhãn chính', peWord(m.primary), 'ĐẠT khi ATR 1h BTC ≤ 1.2732%, taker ngược chiều ≥ 0.8512, lợi suất 4h BTC ngược chiều ≥ −0.826% và khối lượng 4h nội suy ≥ 0.5922')}
+      ${row('Nhãn chính', peWord(m.primary), 'ĐẠT khi ATR 1h BTC ≤ 1.2732%, taker ngược chiều ≥ 0.8512, lợi suất 4h BTC ngược chiều ≥ −0.826%, khối lượng 4h nội suy ≥ 0.5922 và khoảng cách VWAP 24h ngược chiều ≥ −1.58%')}
       ${row('Nhãn ổn định', peWord(m.stable), 'ĐẠT khi vị trí 24h ≥ 0.2925 và ATR 1h BTC ≤ 1.2732%')}
       ${row('Taker 1h ngược chiều', peFin(m.advTaker) ? m.advTaker.toFixed(4) : 'chưa có số liệu', g.L ? 'Long dùng 1 / tỷ lệ mua bán' : 'Short dùng tỷ lệ mua bán')}
       ${row('ATR 1h BTC', peFin(m.btcAtr1h) ? m.btcAtr1h.toFixed(4) + '%' : 'chưa có số liệu', 'dùng chung mọi mã')}
       ${row('Lợi suất 4h BTC ngược chiều', peFin(m.btcAdvRet4h) ? m.btcAdvRet4h.toFixed(4) + '%' : 'chưa có số liệu', g.L ? 'Long dùng − lợi suất 4h BTC' : 'Short dùng lợi suất 4h BTC')}
       ${row('Khối lượng 4h nội suy', peFin(m.volSurge4h) ? m.volSurge4h.toFixed(4) : 'chưa có số liệu', 'nến 4h đang chạy + phần còn lại của nến trước, chia khối lượng 24h / 6')}
+      ${row('Khoảng cách VWAP 24h ngược chiều', peFin(m.advDistVwap24) ? m.advDistVwap24.toFixed(2) + '%' : 'chưa có số liệu', g.L ? 'Long dùng − khoảng cách giá so với VWAP 24h' : 'Short dùng khoảng cách giá so với VWAP 24h')}
       ${row('Vị trí giá 24h', peFin(m.rangePos) ? m.rangePos.toFixed(4) : 'chưa có số liệu', '(giá − thấp 24h) / (cao 24h − thấp 24h)')}
       ${row('ATR 4h', peFin(m.atr4h) ? m.atr4h.toFixed(4) + '%' : 'chưa có số liệu', m.atrHigh ? 'Biến động 4h cao (> 5.0683%)' : 'cảnh báo khi > 5.0683%')}
       ${row('Vào lại 24h (nhật ký máy này)', String(m.rep24), 'bot tự đếm từ nhật ký lệnh; không vào lại lần thứ 3 trở lên')}
@@ -3928,7 +3941,7 @@ async function peLoad() {
     } catch (e) { if (e && e.limit) throw e; PE.btcAtr1h = NaN; PE.btcRet4h = NaN; }
     try {
       const d = await get(`${F}/fapi/v1/ticker/24hr`), m = {};
-      for (const t of Array.isArray(d) ? d : []) if (t && t.symbol) m[t.symbol] = { price: +t.lastPrice, hi: +t.highPrice, lo: +t.lowPrice, qv: +t.quoteVolume };
+      for (const t of Array.isArray(d) ? d : []) if (t && t.symbol) m[t.symbol] = { price: +t.lastPrice, hi: +t.highPrice, lo: +t.lowPrice, qv: +t.quoteVolume, vwap: +t.weightedAvgPrice };
       if (Object.keys(m).length) PE.tick = m;
     } catch (e) { if (e && e.limit) throw e; }
     const need = peNeed(), todo = [];

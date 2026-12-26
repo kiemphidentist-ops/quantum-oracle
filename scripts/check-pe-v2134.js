@@ -53,7 +53,7 @@ eq('missing k_prev qv', Q.volSurge4h([{ t: t0 - H4 }, kCur], qv24, t0), NaN);
 eq('missing k_cur t', Q.volSurge4h([kPrev, { qv: 60 }], qv24, t0), NaN);
 eq('non-finite result', Q.volSurge4h([{ t: t0 - H4, qv: Infinity }, kCur], qv24, t0), NaN);
 
-const base = { advTaker: 0.8512, btcAtr1h: 1.2732, btcAdvRet4h: -0.826, volSurge4h: 0.5922, rangePos: 0.2925, atr4h: 5.0683, rep24: 0 };
+const base = { advTaker: 0.8512, btcAtr1h: 1.2732, btcAdvRet4h: -0.826, volSurge4h: 0.5922, advDistVwap24: -1.5777, rangePos: 0.2925, atr4h: 5.0683, rep24: 0 };
 eq('filter pass at thresholds', Q.peEval(base).primary, 'ok');
 eq('filter fail volSurge', Q.peEval({ ...base, volSurge4h: 0.59219 }).primary, 'warn');
 eq('filter fail atr', Q.peEval({ ...base, btcAtr1h: 1.27321 }).primary, 'warn');
