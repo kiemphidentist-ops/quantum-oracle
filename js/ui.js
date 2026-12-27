@@ -451,7 +451,7 @@ function renderPlan() {
   $('plan').innerHTML = `<div><b class="warn">${fmtZ(p.eLo, p.eHi)}</b><span>Vùng vào ${L ? 'long' : 'short'}</span></div><div><b class="dn">${fmtP(p.sl)}</b><span>Cắt lỗ (${p.capped ? 'giới hạn 20% từ giá vào' : (L ? 'đáy − ' : 'đỉnh + ') + S.settings.atrMult + ' ATR'})</span></div>
     <div><b class="up">${p.targets.map(fmtP).join(' · ')}</b><span>Mục tiêu theo vùng ${L ? 'kháng cự' : 'hỗ trợ'}</span></div><div><b>${rr}</b><span>Lãi/Lỗ từng mục tiêu (lãi gấp mấy lần lỗ, nên từ 1.5x)</span></div>
     <div><b>${fmtQ(p.qty)} ${selCoin}</b><span>Khối lượng (≈ ${fmtU(p.notional)})</span></div><div><b>${fmtU(p.riskUsd)}</b><span>Rủi ro tối đa (${S.settings.risk}% vốn)</span></div>`;
-  if (Q.hasPerp(selCoin) !== false) $('plan').insertAdjacentHTML('beforeend', `<div style="grid-column:1/-1">${dcaHtml(Q.dcaLadder(L, p.entry, p.sl, p.targets[0]), selCoin, 'coin')}</div>`);   // bản 21.18
+  if (Q.hasPerp(selCoin) !== false) $('plan').insertAdjacentHTML('beforeend', `<div style="grid-column:1/-1">${dcaHtml(dcaRule(L, p.entry, p.sl, p.targets[0], selCoin), selCoin, 'coin')}</div>`);   // bản 21.18
   drawChart($('pkChart'), t, 100, p, lqOf(selCoin));
   if (p.wide) $('plan').insertAdjacentHTML('afterbegin', `<div style="grid-column:1/-1" class="warnbox">${wideMsg(p)}</div>`);
   if ((L ? a.stateL : a.state) === 'calm') $('plan').insertAdjacentHTML('afterbegin', `<div style="grid-column:1/-1" class="warnbox">Trạng thái đang yên tĩnh: kế hoạch chỉ để tham khảo, chưa có tín hiệu ${L ? 'đáy' : 'đỉnh'} đáng kể.</div>`);
@@ -1722,11 +1722,35 @@ function winBox(g) {
 function dcaOf(g) {
   if (!g || g.level < 2 || !(g.st[0] === 'in' || g.st[0] === 'wait') || Q.hasPerp(g.id) === false) return null;
   const pl = g.plan, e0 = Q.entryAt(pl, g.L, g.st[0], g.price > 0 ? g.price : price(g.id)), e = Q.rrAt(g.L, e0, pl.sl, pl.targets[0]) > 0 ? e0 : pl.entry;
-  return Q.dcaLadder(g.L, e, pl.sl, pl.targets[0]);
+  return dcaRule(g.L, e, pl.sl, pl.targets[0], g.id);
+}
+// Bản 21.36: đòn bẩy tối đa và MMR bậc 1 của từng mã cho ô 🪜, cùng file Binance 26/12 với bảng 📐 (levOf). Mã không có trong file
+// (giá giả lập, mã niêm yết sau ngày đó) thì vẫn dùng mức cao nhất quy tắc cho phép như trước. cvOk: mã đạt điều kiện quy tắc 25/12.
+function dcaLev(id) { try { const b = Q.perpOf(id); return b ? levOf(b + 'USDT') : null; } catch { return null; } }
+function dcaRule(L, e, sl1, tp1, id) {
+  const v = dcaLev(id), d = Q.dcaLadder(L, e, sl1, tp1, v && v.mmr >= 0 && v.mmr < 0.5 ? { mmr: v.mmr } : {});
+  if (d) { d.cv = v; d.cvOk = v ? v.lev >= Q.DCA_RULE.lev && v.mmr <= Q.DCA_RULE.mmr + 1e-9 : null; }
+  return d;
+}
+// Mã quy tắc 25/12 loại (đòn bẩy tối đa dưới 8x hoặc MMR bậc 1 trên 2.5%): ghi rõ vì sao, không hiện bảng nhồi
+function dcaOut(d, coin, where) {
+  const v = d.cv, R = Q.DCA_RULE, side = d.L ? 'LONG' : 'SHORT', lowLev = v.lev < R.lev, hiMmr = v.mmr > R.mmr + 1e-9;
+  const why = [lowLev ? `đòn bẩy tối đa ${v.lev}x, cần từ ${R.lev}x` : '', hiMmr ? `MMR bậc 1 ${pcV(v.mmr)}, quy tắc cho tới ${pcV(R.mmr)}` : ''].filter(Boolean).join('; ');
+  const nx = j => j < d.n - 1 ? d.P[j + 1] : d.sl, j = d.st.findIndex((x, k) => d.L ? x.liq > nx(k) : x.liq < nx(k));
+  const who = j === 0 ? `lệnh gốc ${side} Isolated ${R.lev}x` : j === d.n - 1 ? `lệnh đã khớp đủ 4 phần (Isolated ${R.lev}x)` : `lệnh gốc cùng ${j} bậc nhồi (Isolated ${R.lev}x)`;
+  const mm = lowLev ? `<p class="small">Đòn bẩy tối đa ${v.lev}x thấp hơn ${R.lev}x, nên không đặt được lệnh Isolated ${R.lev}x như quy tắc.</p>`
+    : j < 0 ? `<p class="small">Ở MMR ${pcV(v.mmr)}, giá thanh lý vẫn nằm ngoài các bậc nhồi, nhưng MMR vượt mức quy tắc cho phép nên quy tắc vẫn loại mã này.</p>`
+    : `<p class="small">Ở MMR ${pcV(v.mmr)}, ${who} bị thanh lý (sàn tự đóng lệnh) ở giá khoảng <b>${fmtP(d.st[j].liq)}</b>, trước khi giá tới ${j < d.n - 1 ? `bậc nhồi ${j + 1} (${fmtP(d.P[j + 1])})` : `giá cắt lỗ (${fmtP(d.sl)})`}${j < d.n - 1 ? ', nên không nhồi đủ 3 bậc' : ', nên sàn đóng lệnh trước khi tới cắt lỗ của quy tắc'}.</p>`;
+  return `<details class="ckd dcad dcaout"${where === 'coin' ? ' open' : ''}><summary>🪜 Nhồi 3 bậc theo quy tắc 25/12 cho lệnh ${side} này: <b class="dn">quy tắc loại mã này</b> (${why})</summary>
+    <p class="small">Quy tắc 25/12 chỉ nhồi 3 bậc trên mã có đòn bẩy tối đa từ ${R.lev}x và MMR bậc 1 tới ${pcV(R.mmr)} (MMR là tỷ lệ ký quỹ tối thiểu phải giữ, Binance đặt riêng cho từng mã), để lệnh Isolated ${R.lev}x còn chỗ nhồi đủ 3 bậc trước khi bị thanh lý. Mã ${esc(coin)}: đòn bẩy tối đa ${v.lev}x, MMR bậc 1 ${pcV(v.mmr)} (file Binance ngày ${LEV26.at}).</p>
+    ${mm}
+    <p class="small mute">${where === 'board' ? 'Tín hiệu của app cho mã này vẫn hiện như thường; ô 🎯 ở trên là lệnh vào 1 lần.' : 'Tín hiệu của app cho mã này vẫn hiện như thường trên bảng Tín hiệu (lệnh vào 1 lần).'} Chỉ cách nhồi 3 bậc là quy tắc 25/12 không dùng cho mã này. Đây là xác suất kỹ thuật, không phải lời khuyên đầu tư.</p>
+  </details>`;
 }
 const pc1 = x => (x * 100).toFixed(1) + '%', pcV = x => +(x * 100).toFixed(3) + '%', pc2 = x => (x * 100).toFixed(2) + '%';
 function dcaHtml(d, coin, where) {
   if (!d) return '';
+  if (d.cv && d.cvOk === false) return dcaOut(d, coin, where);   // bản 21.36
   const side = d.L ? 'LONG' : 'SHORT', last = d.st[d.n - 1], up = d.L ? '+' : '−', dn = d.L ? '−' : '+', r = d.r;
   const rows = d.st.map((x, j) => `<tr><td>${j ? `Nhồi bậc ${j}<small class="mute">${dn}${pcV(r.lv[j - 1])} so với giá vào</small>` : 'Lệnh gốc<small class="mute">phần 1, ở giá vào</small>'}</td><td><b>${fmtP(x.px)}</b></td>`
     + `<td><b class="up">${fmtP(x.tp)}</b><small class="mute">${j ? `giá trung bình ${fmtP(x.avg)} ${up} ${pcV(r.tpf)}` : `giá vào ${up} ${pcV(r.tp0)}`}; lãi ròng +${fmtU(x.win)}</small></td></tr>`).join('');
@@ -1744,7 +1768,8 @@ function dcaHtml(d, coin, where) {
     <div class="dcat"><table><thead><tr><th>Bước</th><th>Giá</th><th>Chốt lời lúc đó</th></tr></thead><tbody>${rows}
     <tr><td>Cắt lỗ<small class="mute">khi đã khớp đủ 4 phần</small></td><td><b class="dn">${fmtP(d.sl)}</b></td><td class="dn">mất khoảng ${fmtU(d.loss)}<small class="mute">gồm ${fmtU(r.slUsd)} theo quy tắc và phí</small></td></tr></tbody></table></div>
     <p class="small">Mỗi phần: ký quỹ ${fmtU(d.margin)} × ${d.lev} = khoảng <b>${fmtU(d.leg)}</b> (lệnh gốc ≈ ${fmtQ(d.q[0])} ${esc(coin)}). Khớp đủ 4 phần: ký quỹ ${fmtU(d.margin * d.n)}, giá trị khoảng ${fmtU(d.total)}, giá trung bình ${fmtP(d.avg)}. Phí tính theo lệnh Limit (lệnh chờ ở giá đặt sẵn) cho vào lệnh và chốt lời (${pc2(r.mk)}), lệnh Market (khớp ngay theo giá đang có) cho cắt lỗ (${pc2(r.tk)}).</p>
-    <p class="small">Giá thanh lý (giá mà sàn tự đóng lệnh vì ký quỹ không còn đủ) với Isolated ${d.lev}x, nếu MMR bậc 1 của mã là ${pcV(d.mmr)} (MMR là tỷ lệ ký quỹ tối thiểu phải giữ, Binance đặt riêng cho từng mã; ${pcV(d.mmr)} là mức cao nhất quy tắc cho phép): lệnh gốc khoảng <b>${fmtP(d.liq0)}</b>, khớp đủ 4 phần khoảng <b>${fmtP(d.liqAll)}</b>, chỉ cách giá cắt lỗ ${pctS(d.slGap * 100)}%. MMR thật của mã thấp hơn thì giá thanh lý xa hơn. App chưa có MMR từng mã nên chưa tự loại mã có MMR trên ${pcV(d.mmr)}.</p>
+    ${d.cv ? `<p class="small">Giá thanh lý (giá mà sàn tự đóng lệnh vì ký quỹ không còn đủ) với Isolated ${d.lev}x và MMR bậc 1 ${pcV(d.mmr)} của mã này (MMR là tỷ lệ ký quỹ tối thiểu phải giữ, Binance đặt riêng cho từng mã; theo file Binance ngày ${LEV26.at}, mã có đòn bẩy tối đa ${d.cv.lev}x, đạt điều kiện quy tắc: từ ${Q.DCA_RULE.lev}x và MMR tới ${pcV(Q.DCA_RULE.mmr)}): lệnh gốc khoảng <b>${fmtP(d.liq0)}</b>, khớp đủ 4 phần khoảng <b>${fmtP(d.liqAll)}</b>, cách giá cắt lỗ ${pctS(d.slGap * 100)}%.</p>`
+      : `<p class="small">Giá thanh lý (giá mà sàn tự đóng lệnh vì ký quỹ không còn đủ) với Isolated ${d.lev}x, nếu MMR bậc 1 của mã là ${pcV(d.mmr)} (MMR là tỷ lệ ký quỹ tối thiểu phải giữ, Binance đặt riêng cho từng mã; ${pcV(d.mmr)} là mức cao nhất quy tắc cho phép): lệnh gốc khoảng <b>${fmtP(d.liq0)}</b>, khớp đủ 4 phần khoảng <b>${fmtP(d.liqAll)}</b>, chỉ cách giá cắt lỗ ${pctS(d.slGap * 100)}%. MMR thật của mã thấp hơn thì giá thanh lý xa hơn. ${D.live ? `Mã này chưa có trong file đòn bẩy và MMR của Binance ngày ${LEV26.at} (có thể mới niêm yết sau ngày đó), nên app dùng mức cao nhất quy tắc cho phép.` : `Ở chế độ giá giả lập app dùng mức này; với giá thật, app dùng MMR bậc 1 của từng mã theo file Binance ngày ${LEV26.at}.`}</p>`}
     ${liqWarn}${cmp}
     <p class="small">Nếu giá đi ngẫu nhiên: khoảng ${pct(d.st[1].reach)} số lệnh phải nhồi ít nhất 1 bậc, ${pct(last.reach)} phải nhồi đủ 3 bậc, và ${pc1(d.pSl)} chạm cắt lỗ. Một lần cắt lỗ mất bằng khoảng ${isFinite(d.ratio) ? d.ratio.toFixed(0) : '—'} lần chốt lời của lệnh gốc.</p>
     <p class="warnbox small">⚠ Nhồi giá không làm tín hiệu đúng hướng hơn. Tỷ lệ chạm chốt lời cao vì chốt lời gần và có thêm chỗ nhồi, nhưng một lần cắt lỗ mất bằng nhiều lần chốt lời, nên mức cần thắng để có lãi cũng cao theo. Nếu giá đi ngẫu nhiên, nhồi hay không thì trung bình mỗi lệnh vẫn lỗ khoảng bằng phí.</p>
@@ -2070,7 +2095,7 @@ const ROADMAP = [
   ['Đã có', 'Bảng 📈 tăng và 📉 giảm từ 5%: nếu app bị đóng hay tải lại trang khi bảng đang tải dở, lần mở sau app tải tiếp ngay phần còn thiếu thay vì để bảng thiếu mã tới 5 phút; mở app ở hai thẻ cùng lúc thì thẻ sau chờ thẻ đang tải và hiện bảng của thẻ đó; Binance vừa báo giới hạn lượt gọi thì app vẫn chờ đủ 5 phút dù mở lại (lỗi thấy khi đo trên giá thật ngày 24/12) (bản 21.16)'],
   ['Đã có', 'Form 🧪 Giao dịch thử ghi rõ cần thắng trên bao nhiêu % số lệnh như vậy mới có lãi (đã tính phí), tính từ chính giá vào, chốt lời và cắt lỗ bạn nhập, kèm “mỗi lần cắt lỗ mất bằng khoảng mấy lần chốt lời” khi cắt lỗ xa'],
   ['Đã có', '🪜 Kế hoạch nhồi lệnh 3 bậc theo quy tắc 25/12 cho mỗi tín hiệu LONG/SHORT có Futures (chi tiết mã và trang coin): giá các bậc nhồi, giá trung bình, chốt lời, cắt lỗ, tiền lãi và lỗ, giá thanh lý ước tính, và so với vào 1 lần: tỷ lệ chạm chốt lời và mức cần thắng để có lãi'],
-  ['Tiếp theo', 'Ô 🪜 trong chi tiết tín hiệu dùng đòn bẩy tối đa và MMR bậc 1 của từng mã (file Binance 26/12, bảng 📐 đã dùng từ bản 21.29) để tính đúng giá thanh lý và tự loại mã không nhồi đủ 3 bậc'],
+  ['Đã có', 'Ô 🪜 nhồi 3 bậc (bản 21.36) dùng đòn bẩy tối đa và MMR bậc 1 của từng mã theo file Binance 26/12 (như bảng 📐) để tính giá thanh lý; mã có đòn bẩy tối đa dưới 8x hoặc MMR bậc 1 trên 2.5% thì ô ghi rõ quy tắc 25/12 loại mã đó và vì sao, không hiện bảng nhồi'],
   ['Đã có', 'Theo quy tắc 25/12: bảng 📐 dưới hai bảng 📈/📉 cho biết mã nào trong 28 coin của quy tắc đang có nến 4h tăng hoặc giảm quá 2%, kèm từng bộ lọc đạt hay không (chuỗi nến 1 giờ, khối lượng, giá Futures chênh giá chỉ số, funding, hợp đồng mở) và khung 20 phút đầu mỗi nến 4h (bản 21.24, chỉ hiển thị, chưa kiểm chứng)'],
   ['Đã có', 'Cảnh báo coin có phí funding cao (bản 21.25): bảng 💸 dưới bảng 📐 cho biết phe nào đang trả (funding dương: Long trả, âm: Short trả), chu kỳ thu của từng mã (1, 4 hoặc 8 giờ), funding quy về 8 giờ, phí ước tính cho lệnh $100 mỗi ngày và giờ thu tới; tín hiệu LONG/SHORT mà phe đó đang trả từ 0.1% mỗi 8 giờ có nhãn 💸. Chỉ để xem, không đổi tín hiệu, điểm hay màu đèn'],
   ['Đã có', 'Giao diện sáng ánh kim (bản 21.26): nền ngà, thẻ trắng, tiêu đề, viền và nút chính vàng ánh kim có vệt sáng, thanh trên cùng nâu đen giữ logo vàng; xanh/đỏ Long/Short và màu đèn giữ ý nghĩa, cảnh báo màu cam; ⚙️ Cài đặt › Giao diện đổi được sang Tối ánh kim hoặc Tối xanh như trước'],
