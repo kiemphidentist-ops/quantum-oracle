@@ -238,6 +238,19 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Chỉ đổi phần hiển thị (js/ui.js, index.html). Không đổi js/core.js, tín hiệu, điểm, đèn, tỷ lệ thắng hay bảng điểm. App không đặt lệnh.
 - Sửa nhỏ cho người mới cùng bản: màn Vùng Đỉnh/Đáy có thêm dòng "Cách đọc" dưới danh sách hạt bằng chứng (số bên phải là điểm gì; RSI, phân kỳ RSI, EMA20/50/200, ATR, Volume, kháng cự và hỗ trợ là gì).
 
+
+## R-1425: Short hạng 4–6 rolling 2h và cấm 7 ngày sau SL (từ bản 21.37)
+
+- Bản 21.37 (28/12/2026 14:40 UTC+7): Phi duyệt đưa chiến thuật `rolling2h_rank4to6_short_r1425` vào lệnh thật mới, sổ lệnh ảo `book_i_r1425_2h_5x_slbl7d` và tài liệu Quantum Oracle. Vị thế đang mở không đổi. App không đặt lệnh.
+- Chọn SHORT hạng **#4, #5, #6** của các mã tăng rolling 2h từ **+2,0%**, đo lùi từ lúc quét (không nhìn nến cố định). Không lấy bù hạng #7 trở đi. Bỏ mã đang nằm trong top 3 tăng rolling 4h hoặc top 3 tăng rolling 1h. Bỏ `BTWUSDT`, `龙虾USDT`, `FRAXUSDT`. Vũ trụ: USDT-M perpetual, khối lượng 24h từ $2M, đòn bẩy tối đa từ 5x, MMR bậc 1 tới 2,5%.
+- Isolated 5x, khoảng $480 mỗi bậc ($96 ký quỹ), Limit Sell +0,3%, hủy lệnh vào chưa khớp sau 30 phút, 3 bậc nhồi +5,625% / +7,5% / +9,375%.
+- TP giảm dần theo số bậc nhồi đã khớp: chưa nhồi +2,5%, sau DCA1 +3,5%, sau DCA2 +1,2%, sau DCA3 +0,5%.
+- SL Stop Market theo Mark Price, lỗ $240, đóng toàn bộ vị thế, không cắt một phần.
+- Cấm vào lại cùng mã trong **7 ngày (168 giờ)** sau khi mã đó đóng bằng SL hoặc thanh lý.
+- Giữ cổng **v21.35**: `btc_atr1h <= 1.2732`, `adv_taker_1h >= 0.8512`, `btc_adv_ret4h >= -0.826`, `vol_surge_4h_interp >= 0.5922`, `adv_dist_vwap24 >= -1.5777`. Giữ nghỉ 4h sau khi đóng, `rep24 < 2`, dừng lệnh mới hết ngày UTC+7 khi đã có 2 SL, Avbl từ $400, tối đa 15 mã bot.
+- Nghiên cứu khoảng 56 ngày, đã tính phí: bản 2h hạng 4–6 trước khi cấm 7 ngày có 1.451 lệnh, SL 2,69%, lãi ròng +$9.369, PF 1,96, sụt tối đa $575. Thêm cấm 7 ngày sau SL: 1.397 lệnh, SL 2,43%, lãi ròng +$9.856, PF 2,16, sụt tối đa $587.
+- Metadata: `data/r1425_strategy.json`. Nhãn Bộ lọc an toàn v21.35 không đổi ngưỡng.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.

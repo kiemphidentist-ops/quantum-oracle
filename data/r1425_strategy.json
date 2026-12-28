@@ -1,0 +1,74 @@
+{
+  "version": "21.37",
+  "strategy": "rolling2h_rank4to6_short_r1425",
+  "activatedAtLocal": "2026-12-28 14:40 UTC+7",
+  "approvedBy": "Phi Huynh Kiem",
+  "scope": "new live entries, virtual paper book book_i_r1425_2h_5x_slbl7d, and Quantum Oracle documentation; existing open positions unchanged",
+  "side": "SHORT",
+  "window": "rolling 2h measured backward from scan time",
+  "ranks": [
+    4,
+    5,
+    6
+  ],
+  "minGainPct": 2.0,
+  "noBackfill": true,
+  "skipIfInRolling4hTop3": true,
+  "skipIfInRolling1hTop3": true,
+  "alwaysExclude": [
+    "BTWUSDT",
+    "龙虾USDT",
+    "FRAXUSDT"
+  ],
+  "universe": {
+    "minQuoteVolume24hUsd": 2000000,
+    "minMaxLeverage": 5,
+    "maxTier1MmrPct": 2.5
+  },
+  "marginMode": "ISOLATED",
+  "leverage": 5,
+  "notionalPerRungUsd": 480,
+  "marginPerRungUsd": 96,
+  "entry": "Limit Sell +0.3%",
+  "unfilledEntryCancelMinutes": 30,
+  "dcaRungsPct": [
+    5.625,
+    7.5,
+    9.375
+  ],
+  "tpByDcaPct": [
+    2.5,
+    3.5,
+    1.2,
+    0.5
+  ],
+  "slUsd": 240,
+  "sl": "Stop Market Mark Price -$240 full position, never partial close",
+  "slBlacklistHours": 168,
+  "slBlacklistDays": 7,
+  "filter": "v21.35",
+  "filterRule": "btc_atr1h <= 1.2732 AND adv_taker_1h >= 0.8512 AND btc_adv_ret4h >= -0.826 AND vol_surge_4h_interp >= 0.5922 AND adv_dist_vwap24 >= -1.5777",
+  "cooldownHours": 4,
+  "rep24MaxExclusive": 2,
+  "dailySlHalt": 2,
+  "minAvblUsd": 400,
+  "maxBotCoins": 15,
+  "research": {
+    "round": "R-1425",
+    "baseline": {
+      "trades": 1451,
+      "slPct": 2.69,
+      "netPnlUsd": 9369,
+      "profitFactor": 1.96,
+      "maxDdUsd": 575
+    },
+    "withSlBlacklist7d": {
+      "trades": 1397,
+      "slPct": 2.43,
+      "netPnlUsd": 9856,
+      "profitFactor": 2.16,
+      "maxDdUsd": 587
+    }
+  },
+  "note": "Documentation and metadata only. Does not change the v21.35 pre-entry label, signals, or scores. Quantum Oracle does not place orders."
+}
