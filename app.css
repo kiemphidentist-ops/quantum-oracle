@@ -820,6 +820,31 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .sfm small{font-size:12px;color:var(--mute)}
 .sfsig{font-size:13.5px}
 .sfsig ul{margin:4px 0 0;padding-left:18px;line-height:1.45}
+/* Bản 21.38: bảng Top 3 SHORT + Top 3 LONG */
+.trout{margin-top:8px}
+.trgrid{display:grid;gap:12px}
+@media(min-width:900px){.trgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.trcol{min-width:0}
+.trcol h3{margin:0 0 6px;font-size:16px;color:var(--ink)}
+.trcard{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;background:var(--panel2)}
+.trcard.live{border-color:var(--acc)}
+.trcard.research{border-color:#c9a22788}
+.trhd{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}
+.trhd b{font-size:14.5px}
+.trbadge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;line-height:1.5;border:1px solid var(--line)}
+.trbadge.ok{border-color:#1fcf7a77;color:var(--up)}
+.trbadge.live{border-color:var(--acc);color:var(--acc)}
+.trbadge.research{border-color:#c9a227;color:var(--warn);background:#ffb02014}
+.trkpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:6px;margin:6px 0}
+.trkpis div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 7px}
+.trkpis .k{display:block;font-size:11.5px;color:var(--mute)}
+.trkpis b{font-size:13.5px}
+.trmeta,.trstab,.trlive{margin:4px 0;font-size:13px;line-height:1.45}
+.trslot{border-top:1px dashed var(--line);padding:6px 0 2px;font-size:13px}
+.trslot.skip{color:var(--mute)}
+:root[data-skin=navy] .trbadge.research,:root[data-skin=light] .trbadge.research{color:#7a3a06;background:#fff3e5;border-color:#eea45c88}
+:root[data-skin=navy] .trcard.research{border-color:#e0c36a}
+
 /* Bản 21.32–21.35: nhãn Bộ lọc an toàn trước khi vào lệnh (chỉ cảnh báo) */
 .br .c-pe{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:12.5px;line-height:1.4;border-top:1px dashed var(--line);padding-top:4px;min-width:0}
 .peb{display:inline;font-size:12.5px;line-height:1.4}

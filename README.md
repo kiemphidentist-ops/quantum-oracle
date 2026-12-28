@@ -251,6 +251,18 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Nghiên cứu khoảng 56 ngày, đã tính phí: bản 2h hạng 4–6 trước khi cấm 7 ngày có 1.451 lệnh, SL 2,69%, lãi ròng +$9.369, PF 1,96, sụt tối đa $575. Thêm cấm 7 ngày sau SL: 1.397 lệnh, SL 2,43%, lãi ròng +$9.856, PF 2,16, sụt tối đa $587.
 - Metadata: `data/r1425_strategy.json`. Nhãn Bộ lọc an toàn v21.35 không đổi ngưỡng.
 
+## Top quy tắc: Top 3 SHORT và Top 3 LONG (từ bản 21.38)
+
+- Bản 21.38 (28/12/2026): thêm bảng **🏆 Top quy tắc** với 3 quy tắc SHORT lãi cao nhất đã kiểm chứng và 3 quy tắc LONG lãi cao nhất. App không đặt lệnh. Lệnh live vẫn chỉ R-1425 SHORT.
+- SHORT #1 `rolling2h_rank4to6_short_r1425`: 1.397 lệnh, lãi ròng +$9,856.13, PF 2.156, SL 2.43%, sụt tối đa $586.79. Đây là nguồn live hiện tại.
+- SHORT #2 `rolling2h_rank4to6_short_ruleA_x4h3`: 1.212 lệnh, +$9,334.48, PF 1.618, SL 6.68%, sụt $802.38.
+- SHORT #3 `fixed4h_rank4to6_short_ruleA`: 1.246 lệnh, +$8,394.32, PF 1.492, SL 7.46%, sụt $954.93. Quy tắc duy nhất dùng nến 4h cố định.
+- LONG #1 `rolling4h_rank4to5_long_tp45_slbl7d`: 613 lệnh, +$3,697.71, PF 1.262, SL 12.72%, sụt $2,491.28. Lỗ ở nửa đầu.
+- LONG #2 `rolling30m_rank2to4_long_ruleA_x4h3_x1h3`: 909 lệnh, +$3,568.08, PF 1.255, SL 8.58%, sụt $2,279.67.
+- LONG #3 `rolling4h_rank4to6_long_tp45_x1hTopGain3`: 670 lệnh, +$3,408.32, PF 1.216, SL 12.99%, sụt $2,664.54. Lỗ ở nửa đầu.
+- Ba quy tắc LONG gắn nhãn **Research / Tham khảo (không chạy lệnh thật)** trên dữ liệu và giao diện. LONG yếu hơn SHORT (PF 1.22–1.26, sụt $2.28k–$2.66k).
+- Metadata: `data/top_rules.json`. Đánh giá side-aware trong `js/core.js`. Kiểm tra: `node scripts/check-top-rules.js`. Nhãn v21.35 không đổi ngưỡng.
+
 ## Nguồn dữ liệu
 
 - Giá, nến, funding, OI: API công khai của Binance (Spot `data-api.binance.vision`, Futures `fapi.binance.com`); giá từng giây qua WebSocket công khai (`data-stream.binance.vision`, `fstream.binance.com/market`). Chỉ lấy cặp USDT đang giao dịch; bỏ đồng ổn định, cổ phiếu token hóa (bStocks), hợp đồng cổ phiếu, hàng hóa, ngoại hối và mã đã ngừng giao dịch.
