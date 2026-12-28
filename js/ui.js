@@ -2103,6 +2103,7 @@ const ROADMAP = [
   ['Đã có', '⏱ Giá sau 30 phút, 1 giờ, 4 giờ trên từng tín hiệu (bản 21.28): khoảng giá có 8/10 khả năng chứa giá lúc hết thời gian, dự kiến, khả năng tăng, và 12 dấu hiệu nhận biết đang bật ở mỗi mã kèm số đã đo trên nến Binance thật (vòng kiểm thử 10). Hướng chỉ khác 50/50 khi có dấu hiệu qua được cả hai lần đo; Long/Short, điểm và đèn không đổi'],
   ['Đã có', 'Quy tắc 26/12 (bản 21.29, theo tài liệu bina gửi chủ app): bảng 📐 có 4 tab: ⚡ Top 30 phút và 🕓 Top 4 giờ (mã tăng hay giảm mạnh nhất từ 2% trong đúng 30 phút hoặc 4 giờ gần nhất, lọc đòn bẩy tối đa, MMR bậc 1, khối lượng và funding theo chiều, kèm các mốc giá Cỡ A), 📐 28 coin (thêm đòn bẩy, MMR, funding theo chiều và mã khớp quy tắc mỗi chiều) và 📚 toàn bộ quy tắc cùng số nghiên cứu của bina (app chưa đo lại)'],
   ['Đã có', 'Bộ lọc an toàn trước khi vào lệnh (bản 21.35, vòng nghiên cứu 4 ngày 26/12/2026): nhãn ĐẠT hoặc CẢNH BÁO RỦI RO trên thẻ tín hiệu và trong 4 tab của ô 📐, tính từ API công khai Binance Futures (ATR 1 giờ của BTC, taker 1 giờ ngược chiều, lợi suất 4 giờ BTC ngược chiều, khối lượng 4 giờ nội suy, khoảng cách VWAP 24 giờ ngược chiều, vị trí giá trong biên 24 giờ, ATR 4 giờ). Chỉ để xem, chưa chặn lệnh, không đổi tín hiệu, điểm, đèn hay các bộ lọc đòn bẩy / MMR / funding / khối lượng / nghỉ 4 giờ'],
+  ['Đã có', 'Top quy tắc (bản 21.38): bảng Top 3 SHORT đã kiểm chứng và Top 3 LONG nghiên cứu, xếp theo lãi ròng. SHORT #1 là R-1425, nguồn live hiện tại. LONG gắn nhãn Research / Tham khảo (không chạy lệnh thật); lệnh live vẫn chỉ R-1425 SHORT. App không đặt lệnh và không đổi nhãn v21.35'],
   ['Đã có', 'Theo quy tắc 25/12: đã đo quy tắc trên giá quá khứ của 28 coin (25/3–25/12/2026) với tiêu chí ghi trước; kết quả ghi trong ô 🪜: chốt lời 89.0%, vào ngẫu nhiên cùng giờ 89.2%, trung bình −$0.10 mỗi lệnh sau phí, chưa hơn vào ngẫu nhiên'],
   ['Đã có', 'Mã đèn đỏ không còn ghi “mạnh”: nhãn to là ⛔ Nên tránh; dòng “Tỷ lệ thắng” không tô xanh vì số đo thật trên 514 coin chưa cho thấy lãi sau phí; chi tiết ghi rõ “mạnh” là điểm cao, chưa phải thắng nhiều hơn'],
   ['Đã có', 'Ô 🔎 Bơm, xả và lệnh lớn trên sàn trong chi tiết mỗi mã và trang coin: khối lượng 5 phút và 1 giờ so với bình thường, mua/bán chủ động, cỡ lệnh trung bình, lệnh lớn vừa khớp, lệnh chờ trong sổ lệnh ±1%, hợp đồng mở 1 giờ và 4 giờ; bấm để tải, tự làm mới mỗi phút. Chỉ để xem, chưa đổi tín hiệu'],
@@ -3806,6 +3807,172 @@ $('fwBox').addEventListener('toggle', () => {
 });
 $('fwOut').addEventListener('click', e => { const b = e.target.closest('[data-fwall]'); if (!b) return; const k = b.dataset.fwall; FWC.all[k] = !FWC.all[k]; FWC.html = ''; fwPaint(); });
 fwPaint();
+/* ---------- Bản 21.38: Top 3 SHORT + Top 3 LONG (chỉ để xem, không đặt lệnh) ---------- */
+// SHORT đã kiểm chứng; LONG chỉ nghiên cứu / tham khảo. Lệnh live vẫn R-1425 SHORT. Không đổi nhãn v21.35.
+const TR = { meta: null, st: 'idle', r: null, err: null, tryAt: 0, done: 0, total: 0, html: '', head: '', pe: {}, btcAtr1h: NaN, btcRet4h: NaN };
+const trUsd = v => (v > 0 ? '+$' : v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const trNum = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const trPf = v => v == null || !isFinite(v) ? '—' : Number(v).toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+function trWinTxt(w) { return !w ? '' : w.type === 'fixed' ? `nến cố định ${w.minutes / 60}h` : `rolling ${w.minutes >= 60 ? (w.minutes / 60) + 'h' : w.minutes + ' phút'}`; }
+function trSkipTxt(rule) {
+  if (!rule.skipRules || !rule.skipRules.length) return 'không bỏ theo cửa sổ khác';
+  return rule.skipRules.map(sk => `bỏ top ${sk.topK} ${sk.basis === 'losers_asc' ? 'giảm' : 'tăng'} ${trWinTxt(sk.window)}`).join('; ');
+}
+function trTpTxt(rule) {
+  const t = rule.tpByDcaPct || [];
+  if (rule.tpName === 'late-decay') return `TP giảm dần ${t.map(x => String(x).replace('.', ',')).join(' / ')}%`;
+  if (rule.tpName === 'tp45') return `TP +${String(t[0]).replace('.', ',')}% khi chưa nhồi, +${String(t[1]).replace('.', ',')}% sau khi nhồi`;
+  return `TP chuẩn A +${String(t[0]).replace('.', ',')}% / +${String(t[1]).replace('.', ',')}%`;
+}
+async function trLoadMeta() {
+  if (TR.meta) return TR.meta;
+  const r = await fetch('data/top_rules.json');
+  if (!r.ok) throw new Error('không tải được data/top_rules.json');
+  TR.meta = await r.json();
+  return TR.meta;
+}
+function trCard(rule, ev) {
+  const m = rule.metrics || {}, L = rule.side === 'LONG';
+  const badges = [
+    `<span class="trbadge ${rule.researchOnly ? 'research' : 'ok'}">${esc(rule.badgeVi)}</span>`,
+    rule.liveSource ? '<span class="trbadge live">Nguồn live hiện tại</span>' : '',
+    rule.highConsistency ? '<span class="trbadge ok">Độ ổn định cao</span>' : ''
+  ].filter(Boolean).join(' ');
+  const q = (m.quarterPf || []).map((x, i) => `Q${i + 1} ${trPf(x)}`).join(' · ');
+  const slots = ev && ev.slots ? ev.slots.map(s => {
+    if (s.missing) return `<div class="trslot skip">Hạng ${s.rank}: ${esc(s.reason)}</div>`;
+    if (s.skipped) return `<div class="trslot skip">Hạng ${s.rank} ${esc(s.id)} ${pctM((s.move || 0) * 100)} · ${esc(s.reason)} · không lấy bù hạng sau</div>`;
+    const gate = s.pass ? 'đạt cổng v21.35' : s.warn ? 'chưa đạt cổng v21.35 / funding' : 'chưa đủ số liệu cổng';
+    const plan = s.plan ? `Limit ${L ? 'Buy' : 'Sell'} ${fmtP(s.plan.entry)} · SL −$${s.plan.slUsd}` : '';
+    return `<div class="trslot"><b>${esc(s.id)}</b> hạng ${s.rank} · ${pctM((s.move || 0) * 100)} · ${gate}${plan ? ' · ' + plan : ''}</div>`;
+  }).join('') : '<p class="small mute">Mở bảng với dữ liệu thật để xem mã đang khớp quy tắc này.</p>';
+  return `<article class="trcard${rule.liveSource ? ' live' : ''}${rule.researchOnly ? ' research' : ''}" data-tr="${esc(rule.id)}">
+    <p class="trhd"><b>${esc(rule.labelVi)}</b> ${badges}</p>
+    <p class="trmeta">${esc(rule.side)} · ${trWinTxt(rule.window)} · hạng ${rule.ranks.join(', ')} · ${rule.minMovePct > 0 ? 'tăng từ +' : 'giảm từ '}${String(rule.minMovePct).replace('.', ',')}% · ${trSkipTxt(rule)} · không lấy bù hạng</p>
+    <p class="trmeta">Isolated ${rule.leverage}x · $${rule.marginPerRungUsd}/bậc (~$${rule.notionalPerRungUsd}) · Limit ${L ? 'Buy −' : 'Sell +'}${String(rule.entry.offsetPct).replace('.', ',')}% · hủy sau ${rule.unfilledCancelMinutes} phút · nhồi ${rule.dcaRungsPct.map(x => String(x).replace('.', ',')).join(' / ')}% · ${trTpTxt(rule)} · SL −$${rule.slUsd}${rule.slBlacklistHours ? ` · cấm ${rule.slBlacklistHours} giờ sau SL` : ' · không cấm sau SL'}</p>
+    <div class="trkpis">
+      <div><span class="k">Lệnh</span><b>${m.trades.toLocaleString('en-US')}</b></div>
+      <div><span class="k">Lãi ròng</span><b class="${m.netPnlUsd >= 0 ? 'up' : 'dn'}">${trUsd(m.netPnlUsd)}</b></div>
+      <div><span class="k">PF</span><b>${trPf(m.profitFactor)}</b></div>
+      <div><span class="k">SL</span><b>${trNum(m.slPct)}%</b></div>
+      <div><span class="k">Sụt tối đa</span><b>${trUsd(-Math.abs(m.maxDdUsd)).replace('+', '')}</b></div>
+      <div><span class="k">Thắng</span><b>${trNum(m.winPct)}%</b></div>
+    </div>
+    <p class="trstab">H1 PF ${trPf(m.h1.profitFactor)} / ${trUsd(m.h1.netPnlUsd)} · H2 PF ${trPf(m.h2.profitFactor)} / ${trUsd(m.h2.netPnlUsd)} · quý ${q}</p>
+    ${rule.stabilityVi ? `<p class="small warn">${esc(rule.stabilityVi)}</p>` : ''}
+    <div class="trlive">${slots}</div>
+  </article>`;
+}
+function trHead() {
+  if (!TR.meta) return TR.err ? `Chưa tải được (${esc(TR.err)})` : 'Top 3 SHORT đã kiểm chứng · Top 3 LONG nghiên cứu · mở bảng để xem';
+  if (!D.live) return 'Đã tải 6 quy tắc · cần dữ liệu thật để quét mã lúc này';
+  if (TR.st === 'busy') return `Đang đo ${TR.total ? TR.done + '/' + TR.total + ' mã' : 'danh sách mã'}…`;
+  if (TR.r) return `6 quy tắc · số lúc ${r25Hm(TR.r.at)} · live vẫn R-1425 SHORT`;
+  return TR.err ? `Chưa quét được (${esc(TR.err)})` : 'Top 3 SHORT đã kiểm chứng · Top 3 LONG nghiên cứu';
+}
+function trInner() {
+  if (!TR.meta) return TR.err ? `<p class="dn">Chưa tải được danh sách quy tắc (${esc(TR.err)}).</p>` : '<p class="mute">Đang tải danh sách quy tắc…</p>';
+  const meta = TR.meta, evs = TR.r && TR.r.evals ? Object.fromEntries(TR.r.evals.map(x => [x.id, x])) : {};
+  const col = (side, title, note) => {
+    const rules = meta.rules.filter(r => r.side === side).sort((a, b) => a.rankWithinSide - b.rankWithinSide);
+    return `<div class="trcol"><h3>${title}</h3>${note}${rules.map(r => trCard(r, evs[r.id])).join('')}</div>`;
+  };
+  const intro = `<p>Sáu quy tắc đã đo trên cùng khung 4/11–27/12/2026, Isolated 5x, $480 mỗi bậc, tối đa 15 mã. App chỉ đối chiếu và hiển thị, <b>không đặt lệnh</b>, không đổi nhãn Bộ lọc an toàn v21.35. Lệnh live vẫn chỉ <b>R-1425 SHORT</b>.</p>`;
+  const longWarn = `<p class="warnbox">⚠ ${esc(meta.longCaveatVi)}</p>`;
+  const scanNote = !D.live ? '<p class="mute">Phần mã đang khớp cần dữ liệu thật từ Binance. Số đo bên dưới vẫn hiện khi dùng dữ liệu giả lập.</p>'
+    : TR.st === 'busy' ? `<p class="mute">Đang đo ${TR.total ? TR.done + '/' + TR.total + ' mã' : 'danh sách mã'} từ Binance…</p>`
+    : TR.err ? `<p class="dn">Lần quét gần nhất chưa được (${esc(TR.err)}).</p>` : '';
+  const uni = TR.r ? `<p class="small mute">Lọc vũ trụ lúc đo: ${TR.r.n} mã (khối lượng 24h từ $2 triệu, đòn bẩy tối đa từ 5x, MMR bậc 1 tới 2,5%, bỏ BTWUSDT, 龙虾USDT, FRAXUSDT).${TR.r.bad ? ` ${TR.r.bad} mã chưa tải được nến.` : ''}</p>` : '';
+  return `${intro}${longWarn}${scanNote}${uni}<div class="trgrid">${col('SHORT', 'Top 3 SHORT', '<p class="small mute">Đã kiểm chứng, độ ổn định cao. SHORT #1 đang là nguồn live.</p>')}${col('LONG', 'Top 3 LONG', '<p class="small mute">Research / Tham khảo (không chạy lệnh thật).</p>')}</div>
+    <p class="small mute">Cổng vào lệnh: đủ 5 điều kiện v21.35 theo chiều lệnh, cộng bộ lọc funding. Xếp hạng rolling đo lùi từ lúc quét; riêng SHORT #3 dùng nến 4h cố định. Không lấy bù hạng khi một hạng bị bỏ.</p>
+    <p class="small mute rlsrc">Nguồn số đo: backtest đã kiểm trên panel 418 hợp đồng. Nguồn mã lúc này: Binance Futures. Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư.</p>`;
+}
+function trPaint() {
+  const b = $('trBox'), o = $('trOut'), h = $('trHead'); if (!b) return;
+  const hh = trHead(); if (h && hh !== TR.head) { TR.head = hh; h.innerHTML = hh; }
+  if (o && b.open) { const x = trInner(); if (x !== TR.html) { TR.html = x; o.innerHTML = x; } }
+}
+async function trScan() {
+  const c = TR;
+  if (!D.live || c.st === 'busy' || pdStopLeft() > 0) return trPaint();
+  c.st = 'busy'; c.tryAt = Date.now(); c.done = 0; c.total = 0; trPaint();
+  const F = R25.FAPI, get = async u => { try { return await Q.getJSON(u, 10000); } catch (e) { if (/HTTP (418|429)/.test(e && e.message)) e.limit = true; throw e; } };
+  try {
+    await trLoadMeta();
+    const now = Date.now(), fi = await rlFi(now);
+    const [syms, tk, pi] = await Promise.all([Q.t4Syms(), get(`${F}/fapi/v1/ticker/24hr`), get(`${F}/fapi/v1/premiumIndex`)]);
+    const V = new Map(), P = new Map(), T = new Map(), uni = [];
+    for (const t of Array.isArray(tk) ? tk : []) if (t && t.symbol) { V.set(t.symbol, +t.quoteVolume); T.set(t.symbol, t); }
+    for (const x of Array.isArray(pi) ? pi : []) if (x && x.symbol) P.set(x.symbol, x.lastFundingRate === '' || x.lastFundingRate == null ? NaN : +x.lastFundingRate);
+    for (const sym of syms) {
+      if (Q.TOP_UNI.EXCL.includes(sym)) continue;
+      const v = levOf(sym); if (!v || !(v.lev >= Q.TOP_UNI.LEV) || v.mmr > Q.TOP_UNI.MMR + 1e-9) continue;
+      const q = V.get(sym); if (!(q >= Q.TOP_UNI.VOL)) continue;
+      const t = T.get(sym) || {}, r = P.has(sym) ? P.get(sym) : NaN, fh = fi[sym] || 8;
+      uni.push({ sym, id: sym.slice(0, -4), q24: q, lev: v.lev, mmr: v.mmr, r, fh, f8: isFinite(r) ? r * 8 / fh : NaN, p: +t.lastPrice, hi: +t.highPrice, lo: +t.lowPrice, vwap: +t.weightedAvgPrice });
+    }
+    c.total = uni.length; trPaint();
+    let k = 0, lim = null, bad = 0;
+    const one = async x => {
+      try {
+        const m = Q.topMovesFromKlines(await get(`${F}/fapi/v1/klines?symbol=${encodeURIComponent(x.sym)}&interval=5m&limit=${Q.TOP_UNI.K5_LIM}`), Date.now());
+        if (m) Object.assign(x, m); else bad++;
+      } catch (e) { if (e && e.limit) lim = e; else bad++; }
+      c.done++; if (c.done % 40 === 0) trPaint();
+    };
+    const work = async () => { while (k < uni.length && !lim) await one(uni[k++]); };
+    await Promise.all(Array.from({ length: R26.POOL }, work));
+    if (lim) throw lim;
+    try {
+      const bk = Q.peKlines(await get(`${F}/fapi/v1/klines?symbol=BTCUSDT&interval=1h&limit=${Q.PE_RULE.BTC_LIM}`));
+      c.btcAtr1h = Q.atrPct(bk); c.btcRet4h = Q.btcRet4h(bk);
+    } catch (e) { if (e && e.limit) throw e; }
+    const prelim = Q.evalTopRules(TR.meta.rules, uni, { btcAtr1h: c.btcAtr1h, btcRet4h: c.btcRet4h, pe: c.pe });
+    const need = [...new Set(prelim.flatMap(ev => ev.selected.map(x => x.sym)))];
+    let i = 0;
+    const onePe = async () => {
+      while (i < need.length && !lim) {
+        const sym = need[i++], row = uni.find(x => x.sym === sym); if (!row) continue;
+        try {
+          const [taker, k4] = await Promise.all([
+            get(`${F}/futures/data/takerlongshortRatio?symbol=${encodeURIComponent(sym)}&period=5m&limit=${Q.PE_RULE.TAKER_N}`),
+            get(`${F}/fapi/v1/klines?symbol=${encodeURIComponent(sym)}&interval=4h&limit=${Q.PE_RULE.K4_LIM}`)
+          ]);
+          const k4p = Q.peKlines(k4);
+          c.pe[sym] = {
+            takerMean: Q.takerMean(taker), btcAtr1h: c.btcAtr1h, btcRet4h: c.btcRet4h,
+            volSurge4h: Q.volSurge4h(k4p, row.q24), price: row.p, vwap: row.vwap,
+            rangePos: Q.rangePos24(row.p, row.lo, row.hi), atr4h: Q.atrPct(k4p)
+          };
+        } catch (e) { if (e && e.limit) lim = e; }
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, onePe));
+    if (lim) throw lim;
+    c.r = { at: now, n: uni.length, bad, evals: Q.evalTopRules(TR.meta.rules, uni, { btcAtr1h: c.btcAtr1h, btcRet4h: c.btcRet4h, pe: c.pe }) };
+    c.err = null;
+  } catch (e) {
+    const limit = !!(e && e.limit) || /HTTP (418|429)/.test(String(e && e.message));
+    if (limit) try { localStorage.setItem('qo.upstop.v1', String(Date.now())); } catch {}
+    c.err = limit ? 'Binance báo giới hạn số lượt gọi' : String((e && e.message) || e).slice(0, 80);
+  }
+  c.st = 'idle'; TR.html = ''; trPaint();
+}
+const trDue = () => (!TR.r || Date.now() - TR.r.at >= 5 * 60e3) && (!TR.tryAt || Date.now() - TR.tryAt >= 60e3);
+function trTick() {
+  const b = $('trBox'); if (!b) return;
+  if (!TR.meta && TR.st !== 'busy') trLoadMeta().then(() => { TR.html = ''; trPaint(); }).catch(e => { TR.err = String(e.message || e); trPaint(); });
+  if (!b.open || document.hidden) return trPaint();
+  if (D.live && TR.st !== 'busy' && pdStopLeft() <= 0 && trDue()) return trScan();
+  trPaint();
+}
+setInterval(trTick, 5000);
+$('trBox').open = !!S.trOpen;
+$('trBox').addEventListener('toggle', () => {
+  const o = $('trBox').open; if (!!S.trOpen !== o) { S.trOpen = o; save(); }
+  if (o) { TR.html = ''; trTick(); }
+});
+trTick();
 /* ---------- Bản 21.35: nhãn Bộ lọc an toàn trước khi vào lệnh (chỉ cảnh báo, không chặn tín hiệu) ---------- */
 // Vòng 4 (26/12/2026): chưa dùng làm điều kiện bỏ lệnh. BTC ATR 1h và lợi suất 4h lấy từ cùng 100 nến 1 giờ đã đóng, một lần mỗi chu kỳ, dùng chung mọi mã.
 // volSurge4h dùng nến 4h đã tải cho ATR (giữ qv và giờ mở) và qv ticker 24h, không gọi Binance thêm.

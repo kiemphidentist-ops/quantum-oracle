@@ -2873,9 +2873,145 @@ async function fetchFutTicker24() {
   return m;
 }
 
+/* ---------- Bản 21.38: Top 3 SHORT + Top 3 LONG (chỉ đánh giá / hiển thị, không đặt lệnh) ---------- */
+// Rolling đo lùi từ lúc quét trên nến 5 phút đã đóng. SHORT #3 dùng nến 4h cố định theo giờ sàn.
+// Không đổi ngưỡng PE_RULE hay nhãn v21.35. LONG chỉ nghiên cứu, lệnh live vẫn R-1425 SHORT.
+const TOP_UNI = { VOL: 2e6, LEV: 5, MMR: 0.025, EXCL: ['BTWUSDT', '龙虾USDT', 'FRAXUSDT'], K5: 300e3, H4: 14400e3, F8: 0.001, FPER: 0.0002, FH: 2, K5_LIM: 52 };
+function k5Parse(raw) {
+  return (Array.isArray(raw) ? raw : []).map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], ct: k[6] != null ? +k[6] : NaN })).filter(x => x.t > 0 && x.o > 0 && x.c > 0);
+}
+function k5Closed(kl, now = Date.now()) {
+  return k5Parse(kl).filter(x => !(x.ct > 0) || x.ct < now).sort((a, b) => a.t - b.t);
+}
+// Lợi suất rolling: giá đóng nến 5 phút vừa đóng / giá đóng đúng `bars` nến trước − 1. Thiếu nến: NaN.
+function rollRet5m(kl, bars, now = Date.now()) {
+  const k = k5Closed(kl, now);
+  if (!k.length || !(bars > 0)) return NaN;
+  const last = k[k.length - 1], prevT = last.t - bars * TOP_UNI.K5;
+  const prev = k.find(x => x.t === prevT);
+  if (!prev || !(prev.c > 0) || !(last.c > 0)) return NaN;
+  const r = last.c / prev.c - 1;
+  return isFinite(r) ? r : NaN;
+}
+// Nến 4h cố định: giá đóng nến 5 phút vừa đóng / giá mở nến 4h đang chạy − 1.
+function fixed4hRet5m(kl, now = Date.now()) {
+  const k = k5Closed(kl, now);
+  if (!k.length) return NaN;
+  const last = k[k.length - 1], openT = Math.floor(now / TOP_UNI.H4) * TOP_UNI.H4;
+  if (last.t < openT) return NaN;
+  const openBar = k.find(x => x.t === openT) || k.find(x => x.t >= openT);
+  if (!openBar || !(openBar.o > 0) || !(last.c > 0)) return NaN;
+  const r = last.c / openBar.o - 1;
+  return isFinite(r) ? r : NaN;
+}
+function topMovesFromKlines(kl, now = Date.now()) {
+  const k = k5Closed(kl, now);
+  if (!k.length) return null;
+  const last = k[k.length - 1];
+  return { at: (last.ct > 0 ? last.ct : last.t + TOP_UNI.K5 - 1) + 1, p: last.c, r30: rollRet5m(k, 6, now), r60: rollRet5m(k, 12, now), r120: rollRet5m(k, 24, now), r240: rollRet5m(k, 48, now), f240: fixed4hRet5m(k, now) };
+}
+function topMoveKey(win) {
+  if (!win) return '';
+  if (win.type === 'fixed') return 'f' + win.minutes;
+  return 'r' + win.minutes;
+}
+function topIsLong(side) { return side === 'LONG' || side === 'long' || side === true; }
+function topMeetsMove(ret, minMovePct) {
+  if (!isFinite(ret) || minMovePct == null || !isFinite(minMovePct)) return false;
+  const pct = ret * 100;
+  return minMovePct >= 0 ? pct >= minMovePct - 1e-10 : pct <= minMovePct + 1e-10;
+}
+function topRankCoins(coins, key, basis) {
+  const rows = (Array.isArray(coins) ? coins : []).filter(x => x && isFinite(x[key]));
+  const dir = basis === 'losers_asc' ? 1 : -1;
+  rows.sort((a, b) => dir * (a[key] - b[key]) || (a.sym < b.sym ? -1 : a.sym > b.sym ? 1 : 0));
+  return rows.map((x, i) => ({ ...x, rank: i + 1, move: x[key] }));
+}
+function topKSet(coins, key, basis, k) {
+  return new Set(topRankCoins(coins, key, basis).slice(0, k).map(x => x.sym));
+}
+// Funding theo chiều: bỏ SHORT khi funding 8h < −0.10% hoặc chu kỳ ≤ 2h và kỳ này < −0.02%; LONG ngược lại.
+function topFundOk(side, f8, r, fh) {
+  const L = topIsLong(side), h = fh > 0 ? fh : 8;
+  if (f8 == null || !isFinite(f8)) return null;
+  const pay = L ? f8 : -f8, payR = L ? r : -r, fast = h <= TOP_UNI.FH;
+  const bad = pay > TOP_UNI.F8 + 1e-12 || (fast && isFinite(r) && payR > TOP_UNI.FPER + 1e-12);
+  return !bad;
+}
+function topPeFeatures(side, feat = {}) {
+  const L = topIsLong(side);
+  const price = feat.price != null ? feat.price : feat.p;
+  return {
+    advTaker: feat.advTaker != null && isFinite(feat.advTaker) ? feat.advTaker : advTaker(feat.takerMean, L),
+    btcAtr1h: feat.btcAtr1h,
+    btcAdvRet4h: feat.btcAdvRet4h != null && isFinite(feat.btcAdvRet4h) ? feat.btcAdvRet4h : btcAdvRet4h(feat.btcRet4h, L),
+    volSurge4h: feat.volSurge4h,
+    advDistVwap24: feat.advDistVwap24 != null && isFinite(feat.advDistVwap24) ? feat.advDistVwap24 : advDistVwap24(price, feat.vwap, L),
+    rangePos: feat.rangePos,
+    atr4h: feat.atr4h,
+    rep24: feat.rep24
+  };
+}
+function topRulePlan(rule, price) {
+  const L = topIsLong(rule && rule.side), off = ((rule && rule.entry && rule.entry.offsetPct) || 0.3) / 100;
+  if (!(price > 0) || !isFinite(price)) return null;
+  const entry = price * (L ? 1 - off : 1 + off);
+  const dca = ((rule && rule.dcaRungsPct) || [5.625, 7.5, 9.375]).map(p => entry * (L ? 1 - p / 100 : 1 + p / 100));
+  return { side: L ? 'LONG' : 'SHORT', price, entry, dca, tpByDcaPct: (rule && rule.tpByDcaPct) || [], slUsd: rule && rule.slUsd, slBlacklistHours: rule && rule.slBlacklistHours, unfilledCancelMinutes: (rule && rule.unfilledCancelMinutes) || 30 };
+}
+function evalTopRule(rule, coins, ctx = {}) {
+  const key = topMoveKey(rule.window), basis = rule.rankBasis, minMove = rule.minMovePct;
+  const uni = (Array.isArray(coins) ? coins : []).filter(x => x && x.sym);
+  const qualified = uni.filter(x => topMeetsMove(x[key], minMove));
+  const ranked = topRankCoins(qualified, key, basis);
+  const skipSets = (rule.skipRules || []).map(sk => {
+    const skKey = topMoveKey(sk.window);
+    return { ...sk, set: topKSet(uni, skKey, sk.basis, sk.topK) };
+  });
+  const picked = [];
+  for (const rk of rule.ranks || []) {
+    const row = ranked.find(x => x.rank === rk);
+    if (!row) { picked.push({ rank: rk, missing: true, skipped: false, reason: 'không đủ mã đạt ngưỡng ±2%' }); continue; }
+    const hitSkip = skipSets.find(sk => sk.set.has(row.sym));
+    if (hitSkip) {
+      picked.push({ ...row, skipped: true, reason: `bỏ vì nằm trong top ${hitSkip.topK} ${hitSkip.basis === 'losers_asc' ? 'giảm' : 'tăng'} ${hitSkip.window.minutes} phút`, plan: topRulePlan(rule, row.p || row.price) });
+      continue;
+    }
+    const feat = (ctx.pe && (ctx.pe[row.sym] || ctx.pe[row.id])) || row.pe || {};
+    const peIn = topPeFeatures(rule.side, { ...feat, price: row.p || row.price, vwap: feat.vwap != null ? feat.vwap : row.vwap, btcAtr1h: feat.btcAtr1h != null ? feat.btcAtr1h : ctx.btcAtr1h, btcRet4h: feat.btcRet4h != null ? feat.btcRet4h : ctx.btcRet4h });
+    const pe = peEval(peIn);
+    const fund = topFundOk(rule.side, row.f8, row.r, row.fh);
+    const filters = [
+      { k: 'btc_atr1h', ok: pe.btcAtr1h == null || !isFinite(pe.btcAtr1h) ? null : pe.btcAtr1h <= PE_RULE.BTC_ATR, v: pe.btcAtr1h },
+      { k: 'adv_taker_1h', ok: pe.advTaker == null || !isFinite(pe.advTaker) ? null : pe.advTaker >= PE_RULE.TAKER, v: pe.advTaker },
+      { k: 'btc_adv_ret4h', ok: pe.btcAdvRet4h == null || !isFinite(pe.btcAdvRet4h) ? null : pe.btcAdvRet4h >= PE_RULE.BTC_RET4H, v: pe.btcAdvRet4h },
+      { k: 'vol_surge_4h_interp', ok: pe.volSurge4h == null || !isFinite(pe.volSurge4h) ? null : pe.volSurge4h >= PE_RULE.VOL_SURGE, v: pe.volSurge4h },
+      { k: 'adv_dist_vwap24', ok: pe.advDistVwap24 == null || !isFinite(pe.advDistVwap24) ? null : pe.advDistVwap24 >= PE_RULE.VWAP24, v: pe.advDistVwap24 },
+      { k: 'funding', ok: fund, v: row.f8 }
+    ];
+    const fail = filters.some(f => f.ok === false), miss = filters.some(f => f.ok == null);
+    picked.push({
+      ...row, skipped: false, missing: false,
+      pass: !fail && !miss, warn: fail, incomplete: miss && !fail,
+      pe, filters, fundOk: fund, plan: topRulePlan(rule, row.p || row.price),
+      reason: fail ? 'không đạt cổng v21.35 hoặc funding' : miss ? 'chưa đủ số liệu cổng v21.35' : 'đạt chọn hạng và cổng'
+    });
+  }
+  return {
+    id: rule.id, side: rule.side, key, rankedN: ranked.length,
+    candidates: picked.filter(x => !x.missing),
+    selected: picked.filter(x => !x.missing && !x.skipped),
+    slots: picked
+  };
+}
+function evalTopRules(rules, coins, ctx = {}) {
+  return (Array.isArray(rules) ? rules : []).map(rule => evalTopRule(rule, coins, ctx));
+}
+
 const API = { PD, pdNice, pdMed, pdKlines, pdTrades, pdBook, pdOI, pdVerdict, fetchPd, dcaLadder, DCA_RULE, trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, UP_MIN, UP_GAP, UP_TF, UP_NAME, UP_GRP, upOpenT, upCloseT, upPrune, upNeed, upMark, upOpens, upList, UP_WS, UP_WS_N, UP_WS_URL, UP_WS_PAR, UP_WS_WAIT, UP_WS_LINGER, UP_WS_HS, UP_WS_STEPS, UP_WS_TF, upWsOk, upOpensWs, upWsCheck, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights,
-  PE_RULE, peKlines, atrPct, rangePos24, takerMean, advTaker, btcRet4h, btcAdvRet4h, volSurge4h, advDistVwap24, peEval, fetchBtcAtr1h, fetchTakerRatio, fetchPeKlines4h, fetchAtr4h, fetchFutTicker24 };
+  PE_RULE, peKlines, atrPct, rangePos24, takerMean, advTaker, btcRet4h, btcAdvRet4h, volSurge4h, advDistVwap24, peEval, fetchBtcAtr1h, fetchTakerRatio, fetchPeKlines4h, fetchAtr4h, fetchFutTicker24,
+  TOP_UNI, k5Parse, k5Closed, rollRet5m, fixed4hRet5m, topMovesFromKlines, topMoveKey, topIsLong, topMeetsMove, topRankCoins, topKSet, topFundOk, topPeFeatures, topRulePlan, evalTopRule, evalTopRules };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
 })(typeof window !== 'undefined' ? window : globalThis);
