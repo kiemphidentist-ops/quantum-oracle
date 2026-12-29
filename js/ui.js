@@ -109,6 +109,7 @@ function loadCaps(ticks) {
 }
 // Quét toàn sàn: mọi cặp USDT (hoặc N mã khối lượng lớn nhất), khung 4H và 1H
 async function scan() {
+  if ($('qlBoard')) return;
   if (D.scanning) return;
   D.scanning = true; D.lastScan = Date.now();
   const watch = new Set(CL().map(c => c.id)), max = +S.settings.scanMax || 0, live = D.live;
@@ -1030,7 +1031,8 @@ function liveRows(list) {
     if (ch) liveSubs();
   }, { rootMargin: '300px 0px' });
   const G = new Map(list.map(g => [g.id, g]));
-  for (const el of $('board').querySelectorAll('.br[data-id]')) {
+  const boardEl = $('board'); if (!boardEl) return;
+  for (const el of boardEl.querySelectorAll('.br[data-id]')) {
     const g = G.get(el.dataset.id); if (!g) continue;
     LIVE.rows.set(g.id, { el, g, p: el.querySelector('.c-p'), st: el.querySelector('.c-st'), stx: el.querySelector('.c-st .stx'), fc: el.querySelector('.c-fc b') });
     if (LIVE.io) LIVE.io.observe(el);
@@ -1042,6 +1044,7 @@ const SIGC = new Map(); let SIGC_K = '';
 function sigC(id) { const k = D.updated + ':' + D.lastScan; if (k !== SIGC_K) { SIGC.clear(); SIGC_K = k; } if (!SIGC.has(id)) SIGC.set(id, signalOf(id)); return SIGC.get(id); }
 // Mã đang theo dõi có tín hiệu LONG/SHORT: báo ngay khi giá vừa đi vào vùng vào
 function zoneWatch(ids) {
+  if ($('qlBoard')) return;
   if (!S.settings.sigOn) return;
   for (const id of ids) {
     if (!S.watch.includes(id)) continue;
@@ -1886,7 +1889,7 @@ $('dxOut').addEventListener('click', e => {
   if (b.id === 'dxRun') { runScore(); dxRender(); return; }
   if (b.dataset.dx) { const id = dxId, side = b.dataset.side; $('dDx').close(); return b.dataset.dx === 'paper' ? openPaper({ id, side }) : openCalc({ id, side }); }
 });
-$('dxOpen').onclick = () => { const q = $('bdQ').value.trim().toUpperCase().replace(/USDT$/, ''); openDx(q && known(q) ? q : expId && known(expId) ? expId : selCoin); };
+if ($('dxOpen')) $('dxOpen').onclick = () => { const q = ($('bdQ') && $('bdQ').value.trim().toUpperCase().replace(/USDT$/, '')) || ''; openDx(q && known(q) ? q : expId && known(expId) ? expId : selCoin); };
 $('plDx').onclick = () => openDx(selCoin);
 // Bảng điểm: nút Chẩn đoán cho phía chưa có tín hiệu. Bản 21.2: cùng cách tính thận trọng với bảng Tín hiệu, học từ lệnh vào ngẫu nhiên (edx);
 // mô hình chẩn đoán (dx) chỉ còn cho tỷ lệ chung của từng hướng, không dùng cho con số nữa
@@ -1966,6 +1969,7 @@ function infoRow(id) {
   return `<div class="br is-none" data-id="${esc(id)}"><span class="c-m"><b>${esc(id)}</b>${futTag(id)}${flagTag(id)}</span><span class="c-p">${fmtP(t?.price)} <b class="${cls(t?.ch24)}">${fmtPct(t?.ch24)}</b></span><span class="c-note">${why}</span></div>`;
 }
 function renderIdeas() {
+  if ($('qlBoard')) return;
   $('help').open = !S.helpClosed;
   $('bdF').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === bdF));
   BTC_T = Q.btcTrend(D.candles['BTC1d']);
@@ -2585,6 +2589,7 @@ function sigTrack() {
 }
 let scoreBusy = false, scoreProg = '', scoreErrAt = 0;
 function autoScore() {
+  if ($('qlBoard')) return;
   if (!D.live || scoreBusy || document.hidden) return;
   if (S.score && !S.score.sim && Date.now() - S.score.t < 24 * 3600e3 && S.score.dx && S.score.tg === 2 && S.score.yv === 21 && S.score.lp) return;   // tg: đã chấm theo bộ lọc xu hướng 4 giờ (bản 20); yv 21: thắng = chạm chốt lời 1 trước khi giữ tới lúc chạm (bản 21); lp: kiểm tra mô hình có bỏ 30 ngày trước mỗi mốc (bản 21.1)
   if (Date.now() - scoreErrAt < 3600e3) return;
@@ -2738,7 +2743,7 @@ function renderScore() {
     : `App tự ghi mỗi tín hiệu LONG/SHORT mới khi đang mở (từ ${fmtDay(SIG.since, 1)}) rồi chấm khi có kết quả (thường sau 1 đến 5 ngày).`} Đang chờ kết quả: ${SIG.open.length}.${SIG.nofill ? ` Lệnh chờ không khớp: ${SIG.nofill}.` : ''}${F.all.n < 20 ? ' Cần thêm thời gian để đủ mẫu.' : ''}</p>`;
   box.innerHTML = body + fwd + `<div class="row" style="margin-top:10px"><button class="sm ${R ? '' : 'pri'}" id="scRun" ${scoreBusy ? 'disabled' : ''}>${scoreBusy ? esc(scoreProg) : R ? 'Chấm điểm lại' : 'Chấm điểm ngay'}</button><span class="small mute">${R ? `Lần chấm: ${fmtT(sc.t)}.` : ''} ${D.live ? 'App tự chấm lại mỗi ngày khi mở với giá thật.' : ''}</span></div>`;
 }
-$('scOut').addEventListener('click', e => { if (e.target.id === 'scRun') runScore(false); });
+if ($('scOut')) $('scOut').addEventListener('click', e => { if (e.target.id === 'scRun') runScore(false); });
 
 /* ---------- Cảnh báo ---------- */
 function renderAlerts() {
@@ -2830,7 +2835,7 @@ function checkAlerts() {
   const s = S.settings, sigs = [];
   for (const id of Object.keys(D.analysis)) {
     const c = Q.makeCoin(id), a = D.analysis[id]; if (!a) continue; const p = price(c.id);
-    if (s.sigOn && a.verdict !== 'wait') {
+    if (!$('qlBoard') && s.sigOn && a.verdict !== 'wait') {
       const L = a.verdict === 'long', sc = L ? a.scoreL : a.score, conf = L ? a.stateL === 'confirmed' : a.state === 'collapsed';
       if (sc >= s.sigScore || conf) {
         const key = `sig-${id}-${a.verdict}`;
@@ -2841,6 +2846,7 @@ function checkAlerts() {
       }
     }
     if (a.scanned) continue;
+    if ($('qlBoard')) continue;
     if (a.score >= s.alScore) notify('score-' + c.id, `${c.id}: Điểm Xác Suất Đỉnh ${a.score} vượt ngưỡng ${s.alScore}.`);
     if (s.alCollapse && a.state === 'collapsed' && prevState[c.id] !== 'collapsed') notify('col-' + c.id, `${c.id}: tín hiệu chuyển sang “Đã sụp đổ” (nến đóng cửa xác nhận).`);
     prevState[c.id] = a.state;
@@ -3047,22 +3053,19 @@ $('sRes').addEventListener('click', async e => {
     selCoin = v; $('dS').close(); if (location.hash === '#peak') renderPeak(); else location.hash = 'peak';
   }
 });
-$('scanBtn').onclick = () => scan();
+if ($('scanBtn')) $('scanBtn').onclick = () => scan();
 $('sideSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pkSide = b.dataset.s; renderPeak(); } });
-$('bdF').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { bdF = b.dataset.f; bdLimit = 150; renderIdeas(); } });
-$('bdSort').addEventListener('change', e => { bdSort = e.target.value; bdLimit = 150; renderIdeas(); });
-$('bdQ').addEventListener('input', e => { bdQ = e.target.value; bdLimit = 150; renderIdeas(); });
-$('bdNewbie').checked = S.bdNewbie; $('bdCapFirst').checked = S.bdCapFirst;
-$('bdNewbie').addEventListener('change', e => { S.bdNewbie = e.target.checked; save(); bdLimit = 150; renderIdeas(); });
-$('bdCapFirst').addEventListener('change', e => { S.bdCapFirst = e.target.checked; save(); renderIdeas(); });
-$('bdH').value = String(S.bdH);
-$('bdH').addEventListener('change', e => { const v = e.target.value; S.bdH = HL_NAME[v] ? v : +v || 1; save(); renderIdeas(); if (view === 'market') renderForecast(); });
-$('bdLt').addEventListener('click', e => { const b = e.target.closest('button[data-lt]'); if (!b) return; bdLt = bdLt === b.dataset.lt ? '' : b.dataset.lt; bdLimit = 150; renderIdeas(); });
-$('bdCmp').checked = S.bdCmp !== false;
-$('bdCmp').addEventListener('change', e => { S.bdCmp = e.target.checked; save(); renderIdeas(); });
-$('bdTlBtn').onclick = () => { $('bdTl').hidden = !$('bdTl').hidden; renderTlBtn(); };
-$('gdBtn').onclick = () => setGd($('gdBox').hidden);
-$('gdClose').onclick = () => setGd(false, true);
+if ($('bdF')) $('bdF').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { bdF = b.dataset.f; bdLimit = 150; renderIdeas(); } });
+if ($('bdSort')) $('bdSort').addEventListener('change', e => { bdSort = e.target.value; bdLimit = 150; renderIdeas(); });
+if ($('bdQ')) $('bdQ').addEventListener('input', e => { bdQ = e.target.value; bdLimit = 150; renderIdeas(); });
+if ($('bdNewbie')) { $('bdNewbie').checked = S.bdNewbie; $('bdNewbie').addEventListener('change', e => { S.bdNewbie = e.target.checked; save(); bdLimit = 150; renderIdeas(); }); }
+if ($('bdCapFirst')) { $('bdCapFirst').checked = S.bdCapFirst; $('bdCapFirst').addEventListener('change', e => { S.bdCapFirst = e.target.checked; save(); renderIdeas(); }); }
+if ($('bdH')) { $('bdH').value = String(S.bdH); $('bdH').addEventListener('change', e => { const v = e.target.value; S.bdH = HL_NAME[v] ? v : +v || 1; save(); renderIdeas(); if (view === 'market') renderForecast(); }); }
+if ($('bdLt')) $('bdLt').addEventListener('click', e => { const b = e.target.closest('button[data-lt]'); if (!b) return; bdLt = bdLt === b.dataset.lt ? '' : b.dataset.lt; bdLimit = 150; renderIdeas(); });
+if ($('bdCmp')) { $('bdCmp').checked = S.bdCmp !== false; $('bdCmp').addEventListener('change', e => { S.bdCmp = e.target.checked; save(); renderIdeas(); }); }
+if ($('bdTlBtn')) $('bdTlBtn').onclick = () => { $('bdTl').hidden = !$('bdTl').hidden; renderTlBtn(); };
+if ($('gdBtn')) $('gdBtn').onclick = () => setGd($('gdBox').hidden);
+if ($('gdClose')) $('gdClose').onclick = () => setGd(false, true);
 discSet(S.discMin);
 // Chiều cao thanh thẻ dưới cùng (nhãn “Vùng Đỉnh/Đáy” có thể xuống 2 dòng): dòng Lưu ý đặt ngay trên đó
 const navH = () => { const n = $('tabs'); if (n && n.offsetHeight) document.documentElement.style.setProperty('--navh', n.offsetHeight + 'px'); };
@@ -3077,9 +3080,9 @@ document.addEventListener('click', e => {
 }, true);
 addEventListener('scroll', hideTip, { passive: true });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
-$('bdMore').onclick = () => { bdLimit += 150; renderIdeas(); };
-$('help').addEventListener('toggle', () => { const c = !$('help').open; if (c !== !!S.helpClosed) { S.helpClosed = c; save(); } });
-$('board').addEventListener('click', async e => {
+if ($('bdMore')) $('bdMore').onclick = () => { bdLimit += 150; renderIdeas(); };
+if ($('help')) $('help').addEventListener('toggle', () => { const c = !$('help').open; if (c !== !!S.helpClosed) { S.helpClosed = c; save(); } });
+if ($('board')) $('board').addEventListener('click', async e => {
   const go = e.target.closest('[data-go]');
   if (go) return openDetail(go.dataset.go, go.dataset.side);
   const btn = e.target.closest('[data-act]');
@@ -3102,7 +3105,7 @@ $('board').addEventListener('click', async e => {
   if (row) { expId = expId === row.dataset.id ? null : row.dataset.id; renderIdeas(); }
 });
 if ($('pkPd')) $('pkPd').addEventListener('click', e => { if (e.target.closest('[data-act="pd"]')) loadPd(selCoin, true); });   // bản 21.20
-$('board').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.br,[data-go]')) e.target.click(); });
+if ($('board')) $('board').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.br,[data-go]')) e.target.click(); });
 $('refresh').onclick = () => load();
 const ro = new ResizeObserver(() => { if (view === 'market') renderChart(); if (view === 'peak') renderPlan(); });
 ro.observe($('chart')); ro.observe($('pkChart'));
@@ -3111,8 +3114,8 @@ document.addEventListener('visibilitychange', liveSync);
 document.addEventListener('visibilitychange', () => { if (document.hidden) liqSave(); });
 addEventListener('pagehide', liqSave);
 setInterval(liveSec, 1000);
-$('dgBox').addEventListener('toggle', () => { const c = $('dgBox').open ? '' : today(); if ((S.dgClosed || '') !== c) { S.dgClosed = c; save(); } if ($('dgBox').open && lastAll) renderDigest(lastAll); });
-$('dgOut').addEventListener('click', async e => {
+if ($('dgBox')) $('dgBox').addEventListener('toggle', () => { const c = $('dgBox').open ? '' : today(); if ((S.dgClosed || '') !== c) { S.dgClosed = c; save(); } if ($('dgBox').open && lastAll) renderDigest(lastAll); });
+if ($('dgOut')) $('dgOut').addEventListener('click', async e => {
   if (e.target.id === 'dgCopy') { const dg = digestData(lastAll); if (!dg) return; try { await navigator.clipboard.writeText(digestText(dg)); toast('Đã sao chép bản tin.'); } catch { toast('Không sao chép được, hãy chọn chữ và sao chép bằng tay.'); } }
   if (e.target.id === 'dgSend') {
     if (!D.live) return toast('Đang dùng giá giả lập nên không gửi bản tin.');
@@ -3285,16 +3288,17 @@ function t4Due(now) {
   return now - L.t >= Q.T4_EVERY - 5e3;
 }
 function t4Tick() {   // bản 21.10: không chờ bảng tín hiệu tải xong
+  if (!$('t4Box')) return;
   if (T4.busy || t4Sim() || !t4Due(Date.now())) return renderT4();
   t4Run();
 }
-$('t4Out').addEventListener('click', e => {
+if ($('t4Out')) $('t4Out').addEventListener('click', e => {
   const btn = e.target.closest('button'); if (!btn) return;
   const k = btn.dataset.tf;
   if (btn.classList.contains('upTab') && Q.UP_TF.includes(k)) { if (S.upTf !== k) { S.upTf = k; save(); } t4Panel('up'); }
   else if (btn.classList.contains('upMore') && Q.UP_TF.includes(k)) { T4.all[k] = !T4.all[k]; t4Panel('up'); }
 });
-$('dnOut').addEventListener('click', e => {   // bản 21.11: bảng giảm chọn khung riêng
+if ($('dnOut')) $('dnOut').addEventListener('click', e => {   // bản 21.11: bảng giảm chọn khung riêng
   const btn = e.target.closest('button'); if (!btn) return;
   const k = btn.dataset.tf;
   if (btn.classList.contains('upTab') && Q.UP_TF.includes(k)) { if (S.dnTf !== k) { S.dnTf = k; save(); } t4Panel('dn'); }
@@ -3302,12 +3306,12 @@ $('dnOut').addEventListener('click', e => {   // bản 21.11: bảng giảm ch�
 });
 // Mở sẵn trên màn hình rộng; trên điện thoại thu gọn thành một dòng số mã mỗi khung (bấm để mở). Nhớ lựa chọn của người dùng.
 const t4Def = () => innerWidth >= 700;
-$('t4Box').open = S.t4Open ?? t4Def();
-$('t4Box').addEventListener('toggle', () => { const o = $('t4Box').open; if (S.t4Open === undefined && o === t4Def()) return; if (S.t4Open !== o) { S.t4Open = o; save(); } });
+if ($('t4Box')) { $('t4Box').open = S.t4Open ?? t4Def();
+$('t4Box').addEventListener('toggle', () => { const o = $('t4Box').open; if (S.t4Open === undefined && o === t4Def()) return; if (S.t4Open !== o) { S.t4Open = o; save(); } }); }
 // Bảng giảm: lúc chưa chọn thì mở hay thu gọn theo bảng tăng
 const dnDef = () => S.t4Open ?? t4Def();
-$('dnBox').open = S.dnOpen ?? dnDef();
-$('dnBox').addEventListener('toggle', () => { const o = $('dnBox').open; if (S.dnOpen === undefined && o === dnDef()) return; if (S.dnOpen !== o) { S.dnOpen = o; save(); } });
+if ($('dnBox')) { $('dnBox').open = S.dnOpen ?? dnDef();
+$('dnBox').addEventListener('toggle', () => { const o = $('dnBox').open; if (S.dnOpen === undefined && o === dnDef()) return; if (S.dnOpen !== o) { S.dnOpen = o; save(); } }); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) t4Tick(); });
 addEventListener('storage', e => {   // bản 21.16
   if (e.key !== 'qo.uplast.v1' || !e.newValue || T4.busy) return;
@@ -3678,17 +3682,17 @@ function rlTick() {   // mỗi 5 giây: vẽ lại; tab 28 coin làm mới mỗi
   rlPaint();
 }
 setInterval(rlTick, 5000);
-$('rlBox').open = !!S.rlOpen;
+if ($('rlBox')) { $('rlBox').open = !!S.rlOpen;
 $('rlBox').addEventListener('toggle', () => {
   const o = $('rlBox').open; if (!!S.rlOpen !== o) { S.rlOpen = o; save(); }
   if (o) { RLC.html = ''; rlTick(); }
-});
-$('rlTabs').addEventListener('click', e => {
+}); }
+if ($('rlTabs')) $('rlTabs').addEventListener('click', e => {
   const x = e.target.closest('[data-rt]'); if (!x || !RL_TABS.includes(x.dataset.rt)) return;
   if (S.rlTab !== x.dataset.rt) { S.rlTab = x.dataset.rt; save(); }
   RLC.html = ''; RLC.head = ''; rlTick();
 });
-$('rlBody').addEventListener('toggle', e => {   // nhớ các dòng đang mở để lần vẽ lại sau không đóng mất
+if ($('rlBody')) $('rlBody').addEventListener('toggle', e => {   // nhớ các dòng đang mở để lần vẽ lại sau không đóng mất
   const d = e.target; if (d && d.matches && d.matches('details[data-rk]')) { if (d.open) RL.open.add(d.dataset.rk); else RL.open.delete(d.dataset.rk); }
 }, true);
 rlPaint();
@@ -3798,14 +3802,15 @@ async function fwLoad() {
 }
 function fwDue() { return !FWC.tryAt || Date.now() - FWC.tryAt >= (FWC.r ? FW.EVERY : FW.RETRY) - 2000; }
 setInterval(() => {   // mỗi 5 giây: làm mới số mỗi 5 phút khi app ở phía trước (chưa có số nào thì thử lại sau 1 phút)
+  if (!$('fwBox')) return;
   if (D.live && !document.hidden && FWC.st !== 'busy' && pdStopLeft() <= 0 && fwDue()) fwLoad(); else fwPaint();
 }, 5000);
-$('fwBox').open = !!S.fwOpen;
+if ($('fwBox')) { $('fwBox').open = !!S.fwOpen;
 $('fwBox').addEventListener('toggle', () => {
   const o = $('fwBox').open; if (!!S.fwOpen !== o) { S.fwOpen = o; save(); }
   if (o) { FWC.html = ''; fwPaint(); if (D.live && FWC.st !== 'busy' && pdStopLeft() <= 0 && fwDue()) fwLoad(); }
-});
-$('fwOut').addEventListener('click', e => { const b = e.target.closest('[data-fwall]'); if (!b) return; const k = b.dataset.fwall; FWC.all[k] = !FWC.all[k]; FWC.html = ''; fwPaint(); });
+}); }
+if ($('fwOut')) $('fwOut').addEventListener('click', e => { const b = e.target.closest('[data-fwall]'); if (!b) return; const k = b.dataset.fwall; FWC.all[k] = !FWC.all[k]; FWC.html = ''; fwPaint(); });
 fwPaint();
 /* ---------- Bản 21.39: R-1425 Short hạng 4–6 + cổng 72h ≤ +15% (chỉ để xem, không đặt lệnh) ---------- */
 // Xếp hạng rolling 2h cần nến 5 phút của vũ trụ đạt lọc (khối lượng 24h từ $2M, đòn bẩy tối đa từ 5x, MMR bậc 1 tới 2,5%).
@@ -4102,6 +4107,7 @@ function peSync() {
 }
 let peAgain = false;
 async function peLoad() {
+  if ($('qlBoard')) return;
   if (!D.live || pdStopLeft() > 0) return peSync();
   if (PE.st === 'busy') { peAgain = true; return; }
   PE.st = 'busy'; PE.tryAt = Date.now();

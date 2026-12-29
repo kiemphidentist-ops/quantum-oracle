@@ -1,10 +1,14 @@
 # Quantum Oracle
 
-Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance (Spot và Futures). HTML, CSS và JavaScript thuần, không cần build.
+Web app (PWA) bảng tín hiệu Long cho hợp đồng USDT-M vĩnh cửu trên Binance. HTML, CSS và JavaScript thuần, không cần build.
 
+- Bảng Tín hiệu chỉ hiện **Long mạnh** và **Long**, xếp theo điểm mô hình trong `data/long_model.json`. Đổi file này là đổi trọng số, ngưỡng và số liệu kiểm tra, không cần sửa code.
+- Kế hoạch mỗi mã: vào lệnh 1x Isolated, 3 bậc DCA, cắt lỗ bảo vệ, trailing sau khi giá đạt mức kích hoạt, giữ tối đa số ngày trong cấu hình.
+- Tự làm mới mỗi 5 phút trên trình duyệt. Điểm chỉ tính lại khi nến 1 giờ đóng. Nến và đặc trưng được lưu theo giờ đã đóng để không gọi lại Binance trong cùng một giờ.
 - Netlify tự đưa bản mới lên mỗi khi nhánh `main` có commit mới (cấu hình trong `netlify.toml`).
 - Dữ liệu lấy từ API công khai của Binance. App không cần và không lưu mật khẩu, mã 2FA hay API key.
-- Mỗi bản phát hành đổi tên bộ nhớ đệm trong `sw.js` để điện thoại nhận bản mới.
+- Mỗi bản phát hành đổi tên bộ nhớ đệm trong `sw.js` để điện thoại nhận bản mới. `data/long_model.json` luôn lấy mạng trước.
+- Kiểm tra điểm, hạng và kế hoạch: `node scripts/check-quantum-long.js`. Vector ql-1 gắn với `scripts/ql1_model.json`, nên thay `data/long_model.json` không làm hỏng bài kiểm vector.
 
 ## Giao dịch thử và bảng điểm
 
