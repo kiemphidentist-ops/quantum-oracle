@@ -839,3 +839,10 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
   .board.cmp .br .c-pe{grid-area:pe}
 }
 @media(max-width:359px){.br .c-pe,.peb{font-size:12px}}
+/* Bản 21.39: bảng R-1425 hạng 4–6 + cổng 72h ≤ +15% */
+.r1425box .r1425ok{border:1px solid var(--acc);border-radius:10px;padding:8px 10px;margin:6px 0;background:var(--panel2)}
+.r1425box .r1425no{border-top:1px solid var(--line);padding:8px 0}
+.r1425tab{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
+.r1425tab th,.r1425tab td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}
+.r1425tab th:first-child,.r1425tab td:first-child,.r1425tab th:nth-child(2),.r1425tab td:nth-child(2){text-align:left}
+.r1425note{margin:8px 0;padding:8px 10px;border-radius:8px;background:var(--panel2)}

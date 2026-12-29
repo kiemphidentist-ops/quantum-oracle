@@ -1,25 +1,18 @@
 {
-  "version": "21.37",
+  "version": "21.39",
   "strategy": "rolling2h_rank4to6_short_r1425",
   "activatedAtLocal": "2026-12-28 14:40 UTC+7",
+  "gateUpdatedAtLocal": "2026-12-29 10:55 UTC+7",
   "approvedBy": "Phi Huynh Kiem",
-  "scope": "new live entries, virtual paper book book_i_r1425_2h_5x_slbl7d, and Quantum Oracle documentation; existing open positions unchanged",
+  "scope": "Quantum Oracle signals and documentation for R-1425 + 72h <= +15%; live bot trading still uses the +10% 72h gate; existing open positions unchanged",
   "side": "SHORT",
   "window": "rolling 2h measured backward from scan time",
-  "ranks": [
-    4,
-    5,
-    6
-  ],
+  "ranks": [4, 5, 6],
   "minGainPct": 2.0,
   "noBackfill": true,
   "skipIfInRolling4hTop3": true,
   "skipIfInRolling1hTop3": true,
-  "alwaysExclude": [
-    "BTWUSDT",
-    "龙虾USDT",
-    "FRAXUSDT"
-  ],
+  "alwaysExclude": ["BTWUSDT", "龙虾USDT", "FRAXUSDT"],
   "universe": {
     "minQuoteVolume24hUsd": 2000000,
     "minMaxLeverage": 5,
@@ -29,46 +22,79 @@
   "leverage": 5,
   "notionalPerRungUsd": 480,
   "marginPerRungUsd": 96,
+  "maxMarginPerCoinUsd": 384,
   "entry": "Limit Sell +0.3%",
   "unfilledEntryCancelMinutes": 30,
-  "dcaRungsPct": [
-    5.625,
-    7.5,
-    9.375
-  ],
-  "tpByDcaPct": [
-    2.5,
-    3.5,
-    1.2,
-    0.5
-  ],
+  "dcaRungsPct": [5.625, 7.5, 9.375],
+  "tpByDcaPct": [2.5, 3.5, 1.2, 0.5],
+  "tpNote": "late-decay TP by filled DCA count: L0 +2.5%, after DCA1 +3.5%, after DCA2 +1.2%, after DCA3 +0.5%",
   "slUsd": 240,
-  "sl": "Stop Market Mark Price -$240 full position, never partial close",
+  "slMode": "full_ladder_close_position",
+  "slLiqBufferPct": 0.2,
+  "sl": "Stop Market Mark Price Close Position (closePosition flag, never fixed qty). Price = min(full-ladder -$240 price computed from current position plus all unfilled DCA rungs, current liquidation price * 0.998). Re-evaluate after each DCA fill.",
   "slBlacklistHours": 168,
   "slBlacklistDays": 7,
+  "slBlacklist": "block re-entering the same coin for 7 days (168h) after it closed with SL or LIQ",
   "filter": "v21.35",
   "filterRule": "btc_atr1h <= 1.2732 AND adv_taker_1h >= 0.8512 AND btc_adv_ret4h >= -0.826 AND vol_surge_4h_interp >= 0.5922 AND adv_dist_vwap24 >= -1.5777",
   "cooldownHours": 4,
   "rep24MaxExclusive": 2,
   "dailySlHalt": 2,
+  "dailySlHaltTimezone": "UTC+7",
   "minAvblUsd": 400,
   "maxBotCoins": 15,
+  "fundingFilter": "SHORT skip if adverse funding > 0.10%/8h, or interval <= 2h and adverse > 0.02%/period",
+  "maxCoinRet72hPct": 15,
+  "ret72hGate": "After choosing ranks 4-6 of rolling 2h gainers, keep a coin only if its 72h return measured backward from scan time is finite and <= +15%. ret72hPct = (current price / close of the 5m candle 72h before scan - 1)*100. Missing data fails. No backfill with rank 7.",
+  "liveBotRet72hGatePct": 10,
   "research": {
-    "round": "R-1425",
-    "baseline": {
-      "trades": 1451,
-      "slPct": 2.69,
-      "netPnlUsd": 9369,
-      "profitFactor": 1.96,
-      "maxDdUsd": 575
+    "dataEndLocal": "2026-12-29 10:55 UTC+7",
+    "candidate": "ret72h_le15",
+    "score": 508.54,
+    "ranking": {
+      "name": "ret72h_le15",
+      "desc": "Nới lọc 72h: chỉ bỏ coin tăng > +15%/72h",
+      "kind": "adjust",
+      "delta3dVsLive": 203.94,
+      "delta7dVsLive": 304.6,
+      "daysBetter": 6,
+      "daysWorse": 1,
+      "sl7dNotWorse": true,
+      "olderSanityOk": false,
+      "delta3dClosedVsLive": 203.94,
+      "delta7dClosedVsLive": 304.59,
+      "n7d": 193,
+      "supportedOnFreshData": false,
+      "score": 508.54
     },
-    "withSlBlacklist7d": {
-      "trades": 1397,
-      "slPct": 2.43,
-      "netPnlUsd": 9856,
-      "profitFactor": 2.16,
-      "maxDdUsd": 587
-    }
+    "metrics": {
+      "LIVE_R1425_72h": {
+        "24h": { "n": 37, "sl": 0, "slPct": 0.0, "net": 14.78, "pf": 1.04, "maxDD": 330.76 },
+        "3d": { "n": 83, "sl": 1, "slPct": 1.2, "net": 333.7, "pf": 1.57, "maxDD": 330.76 },
+        "7d": { "n": 176, "sl": 3, "slPct": 1.7, "net": 1158.77, "pf": 2.08, "maxDD": 330.76 },
+        "older": { "n": 1029, "sl": 22, "slPct": 2.1, "net": 8396.62, "pf": 2.58, "maxDD": 509.73 },
+        "full": { "n": 1205, "sl": 25, "slPct": 2.1, "net": 9555.39, "pf": 2.49, "maxDD": 509.73 }
+      },
+      "R1425_no72h": {
+        "24h": { "n": 39, "sl": 1, "slPct": 2.6, "net": -47.2, "pf": 0.88, "maxDD": 241.46 },
+        "3d": { "n": 94, "sl": 2, "slPct": 2.1, "net": 391.62, "pf": 1.62, "maxDD": 353.08 },
+        "7d": { "n": 197, "sl": 5, "slPct": 2.5, "net": 1111.53, "pf": 1.81, "maxDD": 330.68 },
+        "older": { "n": 1249, "sl": 31, "slPct": 2.5, "net": 9070.6, "pf": 2.21, "maxDD": 586.79 },
+        "full": { "n": 1446, "sl": 36, "slPct": 2.5, "net": 10182.13, "pf": 2.15, "maxDD": 586.79 }
+      },
+      "ret72h_le15": {
+        "24h": { "n": 42, "sl": 0, "slPct": 0.0, "net": 95.72, "pf": 1.28, "maxDD": 330.76 },
+        "3d": { "n": 97, "sl": 1, "slPct": 1.0, "net": 537.64, "pf": 1.92, "maxDD": 330.76 },
+        "7d": { "n": 193, "sl": 3, "slPct": 1.6, "net": 1463.37, "pf": 2.37, "maxDD": 330.76 },
+        "older": { "n": 1114, "sl": 29, "slPct": 2.6, "net": 7734.51, "pf": 2.1, "maxDD": 509.73 },
+        "full": { "n": 1307, "sl": 32, "slPct": 2.4, "net": 9197.87, "pf": 2.14, "maxDD": 509.73 }
+      }
+    },
+    "notes": [
+      "Top-scoring result on recent market data (score 508.54).",
+      "On older history before the last 7 days it did worse than the +10% live gate.",
+      "Live bot trading still uses the +10% 72h gate."
+    ]
   },
-  "note": "Documentation and metadata only. Does not change the v21.35 pre-entry label, signals, or scores. Quantum Oracle does not place orders."
+  "note": "Quantum Oracle shows live R-1425 + 72h <= +15% candidates for cross-check. Does not change the v21.35 pre-entry label, signals, or scores. Quantum Oracle does not place orders. Live bot trading still uses the +10% 72h gate."
 }

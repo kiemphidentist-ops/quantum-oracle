@@ -245,11 +245,19 @@ Web app (PWA) theo dõi tín hiệu Long/Short cho các cặp USDT trên Binance
 - Chọn SHORT hạng **#4, #5, #6** của các mã tăng rolling 2h từ **+2,0%**, đo lùi từ lúc quét (không nhìn nến cố định). Không lấy bù hạng #7 trở đi. Bỏ mã đang nằm trong top 3 tăng rolling 4h hoặc top 3 tăng rolling 1h. Bỏ `BTWUSDT`, `龙虾USDT`, `FRAXUSDT`. Vũ trụ: USDT-M perpetual, khối lượng 24h từ $2M, đòn bẩy tối đa từ 5x, MMR bậc 1 tới 2,5%.
 - Isolated 5x, khoảng $480 mỗi bậc ($96 ký quỹ), Limit Sell +0,3%, hủy lệnh vào chưa khớp sau 30 phút, 3 bậc nhồi +5,625% / +7,5% / +9,375%.
 - TP giảm dần theo số bậc nhồi đã khớp: chưa nhồi +2,5%, sau DCA1 +3,5%, sau DCA2 +1,2%, sau DCA3 +0,5%.
-- SL Stop Market theo Mark Price, lỗ $240, đóng toàn bộ vị thế, không cắt một phần.
+- SL Stop Market theo Mark Price, đóng toàn bộ vị thế bằng cờ closePosition, không dùng khối lượng cố định. Giá SL = min(giá lỗ $240 khi tính đủ 4 bậc kể cả bậc DCA chưa khớp, giá thanh lý × 0,998). Tính lại sau mỗi lần nhồi khớp.
 - Cấm vào lại cùng mã trong **7 ngày (168 giờ)** sau khi mã đó đóng bằng SL hoặc thanh lý.
 - Giữ cổng **v21.35**: `btc_atr1h <= 1.2732`, `adv_taker_1h >= 0.8512`, `btc_adv_ret4h >= -0.826`, `vol_surge_4h_interp >= 0.5922`, `adv_dist_vwap24 >= -1.5777`. Giữ nghỉ 4h sau khi đóng, `rep24 < 2`, dừng lệnh mới hết ngày UTC+7 khi đã có 2 SL, Avbl từ $400, tối đa 15 mã bot.
 - Nghiên cứu khoảng 56 ngày, đã tính phí: bản 2h hạng 4–6 trước khi cấm 7 ngày có 1.451 lệnh, SL 2,69%, lãi ròng +$9.369, PF 1,96, sụt tối đa $575. Thêm cấm 7 ngày sau SL: 1.397 lệnh, SL 2,43%, lãi ròng +$9.856, PF 2,16, sụt tối đa $587.
 - Metadata: `data/r1425_strategy.json`. Nhãn Bộ lọc an toàn v21.35 không đổi ngưỡng.
+
+## R-1425 + cổng 72h ≤ +15% trên trang Tín hiệu (từ bản 21.39)
+
+- Bản 21.39 (29/12/2026): đưa kết quả nghiên cứu điểm cao nhất `ret72h_le15` lên bảng Tín hiệu. Sau khi chọn hạng 4–6 rolling 2h, chỉ giữ mã có lợi suất 72h hữu hạn và ≤ +15%. `ret72hPct = (giá lúc đo / giá đóng nến 5 phút cách 72 giờ − 1) × 100`. Thiếu dữ liệu 72h thì loại. Không lấy bù hạng #7. Các quy tắc R-1425 khác giữ nguyên.
+- Bảng **🔻 R-1425 Short hạng 4–6 · cổng 72h ≤ +15%** nằm trên trang Tín hiệu, đo từ API công khai Binance USDT-M. Hiện mã đang khớp, lợi suất 72h của từng mã hạng 4–6, và lý do loại (top 3 rolling 4h/1h, 72h > +15%, thiếu số 72h, funding bất lợi). Nến 5 phút rolling chỉ dùng để xếp hạng; nến 72h chỉ tải thêm cho 3 mã hạng 4–6. Ticker 24h dùng lại số nhãn v21.35 đã tải khi còn sẵn.
+- Bot đối chiếu JSON `#r1425Json` / `window.QO_R1425` và thuộc tính `data-r1425-*` trên từng hạng.
+- Điểm nghiên cứu 508,54 (dữ liệu tới 29/12/2026 10:55 UTC+7). So với cổng live +10%: 24h +$95,72 vs +$14,78; 3 ngày +$537,64 vs +$333,70; 7 ngày +$1.463,37 vs +$1.158,77. So với R-1425 gốc không cổng 72h: 24h +$95,72 vs −$47,20; 3 ngày +$537,64 vs +$391,62; 7 ngày +$1.463,37 vs +$1.111,53.
+- Đây là kết quả điểm cao nhất trên dữ liệu gần đây. Trên lịch sử cũ hơn 7 ngày gần nhất, cách ≤ +15% kém cổng +10% (lãi ròng +$7.734,51 vs +$8.396,62; PF 2,10 vs 2,58). **Lệnh bot live vẫn dùng cổng 72h ≤ +10%.** App không đặt lệnh. Ngưỡng nhãn v21.35 không đổi.
 
 ## Nguồn dữ liệu
 

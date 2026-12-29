@@ -2873,9 +2873,94 @@ async function fetchFutTicker24() {
   return m;
 }
 
+/* ---------- Bản 21.39: R-1425 Short hạng 4–6 rolling 2h + cổng 72h ≤ +15% ---------- */
+// Nghiên cứu ret72h_le15 (dữ liệu tới 2026-12-29 10:55 UTC+7): sau khi chọn hạng 4–6, giữ mã khi lợi suất 72h hữu hạn và ≤ +15%.
+// Thiếu số 72h thì loại. Không lấy bù hạng 7. Lệnh bot live vẫn dùng cổng +10%. App không đặt lệnh.
+const R1425 = {
+  VER: '21.39', RANKS: [4, 5, 6], MIN_GAIN: 2, MAX_RET72H: 15, LIVE_RET72H: 10,
+  VOL: 2e6, LEV: 5, MMR: 0.025, K5: 300e3, H72: 72 * 3600e3,
+  BARS_1H: 12, BARS_2H: 24, BARS_4H: 48, KLINE_LIM: 52,
+  FUND8: 0.001, FUND_PER: 0.0002, FUND_H: 2,
+  EXCL: ['BTWUSDT', '龙虾USDT', 'FRAXUSDT']
+};
+function r1425Pct(nowPx, thenPx) {
+  if (!(nowPx > 0) || !(thenPx > 0) || !isFinite(nowPx) || !isFinite(thenPx)) return NaN;
+  const r = (nowPx / thenPx - 1) * 100;
+  return isFinite(r) ? r : NaN;
+}
+function r1425Klines(raw) {
+  return (Array.isArray(raw) ? raw : []).map(k => ({ t: +k[0], c: +k[4], ct: k[6] != null ? +k[6] : NaN })).filter(x => x.t > 0 && x.c > 0);
+}
+// Giá đóng nến 5 phút đã đóng, lùi `bars` nến so với nến đã đóng mới nhất (2h = 24, 1h = 12, 4h = 48).
+function r1425LookbackClose(raw, now, bars) {
+  const k = r1425Klines(raw).filter(x => !(x.ct > 0) || x.ct < now).sort((a, b) => a.t - b.t);
+  if (!k.length || !(bars > 0)) return NaN;
+  const last = k[k.length - 1], want = last.t - bars * R1425.K5;
+  const hit = k.find(x => x.t === want);
+  return hit && hit.c > 0 ? hit.c : NaN;
+}
+function r1425Moves(raw, price, now = Date.now()) {
+  const c1 = r1425LookbackClose(raw, now, R1425.BARS_1H);
+  const c2 = r1425LookbackClose(raw, now, R1425.BARS_2H);
+  const c4 = r1425LookbackClose(raw, now, R1425.BARS_4H);
+  return { r1h: r1425Pct(price, c1), r2h: r1425Pct(price, c2), r4h: r1425Pct(price, c4) };
+}
+// Nến 5 phút 72h trước lúc quét: lấy nến cuối trong phản hồi endTime = scan − 72h.
+function r1425Close72(raw) {
+  const k = r1425Klines(raw);
+  if (!k.length) return NaN;
+  const c = k[k.length - 1].c;
+  return c > 0 && isFinite(c) ? c : NaN;
+}
+function r1425Ret72h(price, close72) { return r1425Pct(price, close72); }
+// Cổng 72h: đạt khi hữu hạn và ≤ +15%. Thiếu số hoặc không hữu hạn thì trượt.
+function r1425Gate72(ret, maxPct = R1425.MAX_RET72H) {
+  if (ret == null || !isFinite(ret)) return { ok: false, why: 'missing', ret: NaN };
+  if (ret > maxPct + 1e-12) return { ok: false, why: 'above', ret };
+  return { ok: true, why: 'pass', ret };
+}
+function r1425UniOk(sym, qv, lev) {
+  if (!sym || R1425.EXCL.includes(sym)) return false;
+  if (!(qv >= R1425.VOL) || !isFinite(qv)) return false;
+  if (!lev || !(lev.lev >= R1425.LEV) || !(lev.mmr <= R1425.MMR + 1e-12)) return false;
+  return true;
+}
+// Short: bỏ khi funding bất lợi > 0.10%/8h, hoặc chu kỳ ≤ 2h và bất lợi > 0.02%/kỳ. Thiếu funding không loại (app không bịa số).
+function r1425FundSkip(f8, r, fh) {
+  if (f8 == null || !isFinite(f8)) return false;
+  const h = fh > 0 ? fh : 8, pay = -f8, payR = r == null || !isFinite(r) ? NaN : -r;
+  return pay > R1425.FUND8 + 1e-12 || (h <= R1425.FUND_H && isFinite(payR) && payR > R1425.FUND_PER + 1e-12);
+}
+const r1425ByRet = key => (a, b) => (b[key] - a[key]) || (a.sym < b.sym ? -1 : a.sym > b.sym ? 1 : 0);
+// Chọn hạng 4–6 trong các mã tăng rolling 2h từ +2%. Không lấy bù hạng 7 khi một hạng bị loại.
+function r1425Select(rows) {
+  const uni = (Array.isArray(rows) ? rows : []).filter(x => x && x.sym);
+  const gainers = uni.filter(x => isFinite(x.r2h) && x.r2h >= R1425.MIN_GAIN - 1e-12).slice().sort(r1425ByRet('r2h'));
+  const top1h = new Set(uni.filter(x => isFinite(x.r1h)).slice().sort(r1425ByRet('r1h')).slice(0, 3).map(x => x.sym));
+  const top4h = new Set(uni.filter(x => isFinite(x.r4h)).slice().sort(r1425ByRet('r4h')).slice(0, 3).map(x => x.sym));
+  const ranks = R1425.RANKS.map(rank => {
+    const x = gainers[rank - 1];
+    if (!x) return { rank, missingRank: true, ok: false, reasons: ['no_rank'], reasonVi: ['Không đủ mã tăng rolling 2h từ +2% để có hạng này'] };
+    const reasons = [], reasonVi = [];
+    if (top4h.has(x.sym)) { reasons.push('top3_4h'); reasonVi.push('đang nằm trong top 3 tăng rolling 4h'); }
+    if (top1h.has(x.sym)) { reasons.push('top3_1h'); reasonVi.push('đang nằm trong top 3 tăng rolling 1h'); }
+    if (r1425FundSkip(x.f8, x.r, x.fh)) { reasons.push('funding'); reasonVi.push('funding bất lợi cho Short'); }
+    const g = r1425Gate72(x.ret72h);
+    if (!g.ok && g.why === 'missing') { reasons.push('ret72_missing'); reasonVi.push('thiếu dữ liệu 72h'); }
+    else if (!g.ok) { reasons.push('ret72_above'); reasonVi.push(`lợi suất 72h ${x.ret72h.toFixed(2)}% > +${R1425.MAX_RET72H}%`); }
+    return { ...x, rank, missingRank: false, ok: reasons.length === 0, reasons, reasonVi, gate: g };
+  });
+  return {
+    gainers: gainers.map((x, i) => ({ sym: x.sym, id: x.id, rank: i + 1, r2h: x.r2h })),
+    ranks, qualified: ranks.filter(x => x.ok && !x.missingRank),
+    nGainers: gainers.length, top1h: [...top1h], top4h: [...top4h]
+  };
+}
+
 const API = { PD, pdNice, pdMed, pdKlines, pdTrades, pdBook, pdOI, pdVerdict, fetchPd, dcaLadder, DCA_RULE, trend4h, trendGate, EXT_SHORT, sideLevel, DX_K, LR_K, dxRow, PW_TXT, pwWhy, dxVerdict, platt, calP, CK_Q, RG_WORD, ckTrend, ckEvent, ckStop, ckSize, ckDayLim, preTrade, ckStopBT, ckCode3, ckStats, FR_BASE, fundNorm, fetchFunding, fetchFundNow, fundGroup, oiChange, OI_BIG, oiGroup, futCoins, MACRO, MACRO_EV, macroNext, macroNear, macroCover, BAPI, parseDelist, tagsOf, fetchFlags, futDelist, LIQ_MS, LIQ_BIG, liqNew, liqAdd, liqMark, liqPrune, liqSum, LIQ_LEV, LIQ_MMR, liqMap, fetchOI4h, gbmFit, gbmTree, gbmPred, mlWalk, liveFeed, WS_SPOT, WS_FUT, volProfile, vpRel, EXITS, STOP_K, exitSim, excursion, exitStats, exitBest, trailM, chandelier, nextClose, REGIMES, regimeOf, regAlign, cvdOf, cvdFlow, cvdDiv, exposure, jWatch, invPhi, tCDF, tQ, zq, tCDFu, volFit, volH, nuH, calG, fcPit, fcDaily, fcCalib, FC_H, FC_OV, betaOf, condOnBtc, LR_F, lrRow, lrFit, lrPred, lrWalk, evR, HOLD_L, holdOut, entryAt, rrAt, ED_MIN, ED_Z, ED_REC, ED_RMIN, ED_LAG, ED_RR, rrBase, edgeEst, edgeFit, edgePred, edgeLow, edgeWalk, edgeOk, solveLin, perpOf, LEVS, mmrOf, liqPrice, sizeCalc, dayStart, paperDay, journalDay, dayCheck, fetchHistory, FEE, hasPerp, paperNew, paperStep, paperClose, paperOpenPnl, paperStats, evalTrade, sigLevel, replayCoin, rStats, scorecard, makeCoin, FUT_ONLY, IDX, STABLE, BSTOCKS, DEAD, RENAMED, BIG_CAP, isStockId, whyNot, excludedIds, capKey, matchCaps, capNow, fetchCaps, unlockData, unlockOf, btcTrend, light, MAX_RISK, WIDE_RISK, extremes, pHit, maxLevel, HL_P, HL_K, HL_S0, HL_F43, HL_CHECK, hlVol, hlX, hlLevels, fetchTickers, T4_MS, T4_EVERY, T4_N, t4Open, t4Syms, t4Opens, t4Prices, t4Rank, UP_MIN, UP_GAP, UP_TF, UP_NAME, UP_GRP, upOpenT, upCloseT, upPrune, upNeed, upMark, upOpens, upList, UP_WS, UP_WS_N, UP_WS_URL, UP_WS_PAR, UP_WS_WAIT, UP_WS_LINGER, UP_WS_HS, UP_WS_STEPS, UP_WS_TF, upWsOk, upOpensWs, upWsCheck, simTickers, SIM_EXTRA, forecast, Phi, COINS, TF, SIGNALS, SIGNALS_L, ALL_SIGNALS, MISTAKES, longPlan, getJSON, simCandles, simDerivs, fetchCandles, fetchMarkets, fetchDerivs, marketFromCandles,
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights,
-  PE_RULE, peKlines, atrPct, rangePos24, takerMean, advTaker, btcRet4h, btcAdvRet4h, volSurge4h, advDistVwap24, peEval, fetchBtcAtr1h, fetchTakerRatio, fetchPeKlines4h, fetchAtr4h, fetchFutTicker24 };
+  PE_RULE, peKlines, atrPct, rangePos24, takerMean, advTaker, btcRet4h, btcAdvRet4h, volSurge4h, advDistVwap24, peEval, fetchBtcAtr1h, fetchTakerRatio, fetchPeKlines4h, fetchAtr4h, fetchFutTicker24,
+  R1425, r1425Pct, r1425Klines, r1425LookbackClose, r1425Moves, r1425Close72, r1425Ret72h, r1425Gate72, r1425UniOk, r1425FundSkip, r1425Select };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
 })(typeof window !== 'undefined' ? window : globalThis);
