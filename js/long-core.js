@@ -84,6 +84,239 @@ function topContribs(parts, n = 3) {
   return (parts || []).filter(p => p.contrib > 0).sort((a, b) => b.contrib - a.contrib).slice(0, n);
 }
 
+function signedContribs(parts) {
+  const list = (parts || []).slice().sort((a, b) => Math.abs(b.contrib) - Math.abs(a.contrib));
+  const maxAbs = list.reduce((m, p) => Math.max(m, Math.abs(p.contrib || 0)), 0) || 1;
+  return {
+    up: list.filter(p => p.contrib > 0),
+    down: list.filter(p => p.contrib < 0),
+    maxAbs
+  };
+}
+
+function hourlySigma(bars, n = 72) {
+  const i = (bars || []).length - 1;
+  if (i < 2) return NaN;
+  const from = Math.max(1, i - n + 1);
+  const rets = [];
+  for (let k = from; k <= i; k++) {
+    const a = +bars[k - 1][4], b = +bars[k][4];
+    if (a > 0 && b > 0) rets.push(Math.log(b / a));
+  }
+  if (rets.length < 24) return NaN;
+  const mean = rets.reduce((s, x) => s + x, 0) / rets.length;
+  const v = rets.reduce((s, x) => s + (x - mean) * (x - mean), 0) / (rets.length - 1);
+  return v > 0 ? Math.sqrt(v) : NaN;
+}
+
+function volRange72(price, sigma1h) {
+  if (!(price > 0) || !(sigma1h > 0)) return null;
+  const s = sigma1h * Math.sqrt(72);
+  return { lo: price * Math.exp(-s), hi: price * Math.exp(s), sigma72: s };
+}
+
+function liqLong(avg, lev, mmr) {
+  if (!(avg > 0) || !(lev > 0)) return NaN;
+  if (lev <= 1) return 0;
+  const m = mmr >= 0 && mmr < 0.5 ? mmr : 0;
+  return Math.max(0, avg * (1 - 1 / lev) / (1 - m));
+}
+
+function ladderRows(plan, fillPct) {
+  const p = plan || {};
+  const R = finite(p.rungUsd) && p.rungUsd > 0 ? p.rungUsd : 100;
+  const prices = [p.entry, ...(p.dca || [])];
+  const armPct = finite(p.trail_arm_pct) ? p.trail_arm_pct : 0;
+  const stop = p.stop;
+  const rows = [];
+  let qty = 0, usd = 0;
+  for (let i = 0; i < prices.length; i++) {
+    const px = prices[i];
+    if (!(px > 0)) continue;
+    qty += R / px;
+    usd += R;
+    const avg = usd / qty;
+    const recovered = finite(stop) && stop > 0 ? qty * stop * 0.995 : 0;
+    rows.push({
+      i,
+      name: i ? 'DCA ' + i : 'Vào lệnh',
+      px,
+      pct: p.entry > 0 ? (px / p.entry - 1) * 100 : 0,
+      usd: R,
+      cum: usd,
+      avg,
+      arm: avg * (1 + armPct / 100),
+      loss: usd - recovered,
+      fill: i === 0 ? 100 : (fillPct && finite(+fillPct[i - 1]) ? +fillPct[i - 1] : null)
+    });
+  }
+  return rows;
+}
+
+function ladderSafeAt(plan, lev, mmr) {
+  const rows = ladderRows(plan);
+  if (!rows.length || !(plan && plan.stop > 0)) return false;
+  for (let j = 0; j < rows.length; j++) {
+    const liq = liqLong(rows[j].avg, lev, mmr);
+    const next = j < rows.length - 1 ? rows[j + 1].px : plan.stop;
+    if (!(liq < next) || !(liq < plan.stop)) return false;
+  }
+  return true;
+}
+
+function maxSafeLeverage(plan, mmr, maxLev) {
+  const cap = Math.max(1, Math.min(125, Math.floor(+maxLev > 0 ? +maxLev : 125)));
+  let best = 1;
+  for (let lev = 1; lev <= cap; lev++) {
+    if (ladderSafeAt(plan, lev, mmr)) best = lev;
+    else break;
+  }
+  return best;
+}
+
+function assumedMmr(symbol) {
+  const s = String(symbol || '');
+  if (s === 'BTCUSDT' || s === 'ETHUSDT' || s === 'BTC' || s === 'ETH') return 0.005;
+  return 0.01;
+}
+
+function recommendationSpec(cfg) {
+  const rec = cfg && cfg.recommendation && typeof cfg.recommendation === 'object' ? cfg.recommendation : null;
+  const strong = ((cfg && cfg.tiers) || []).find(t => t.id === 'strong') || {};
+  const minScore = rec && finite(+rec.min_score) ? +rec.min_score : (finite(+strong.min_score) ? +strong.min_score : 97);
+  const maxItems = rec && finite(+rec.max_items) && +rec.max_items > 0 ? Math.floor(+rec.max_items) : (finite(+strong.max_rows) && +strong.max_rows > 0 ? Math.floor(+strong.max_rows) : 8);
+  return {
+    min_score: minScore,
+    max_items: maxItems,
+    require_positive_recent: !!(rec && rec.require_positive_recent),
+    note: rec && rec.note ? String(rec.note) : '',
+    fromConfig: !!rec
+  };
+}
+
+function recentWindowKey(cfg) {
+  const wins = (cfg && cfg.backtest && cfg.backtest.windows) || {};
+  for (const k of ['14d', '45d', '90d']) if (wins[k]) return k;
+  return wins.full ? 'full' : null;
+}
+
+function recentTierPnl(cfg, tier) {
+  const key = recentWindowKey(cfg);
+  const row = key && cfg.backtest.windows[key] && cfg.backtest.windows[key][tier];
+  const pnl = row && row.trade ? +row.trade.avg_pnl_usd : NaN;
+  return { key, pnl };
+}
+
+function median(xs) {
+  const a = (xs || []).filter(finite).slice().sort((x, y) => x - y);
+  if (!a.length) return NaN;
+  const m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+
+function regimeSpec(cfg) {
+  const rf = cfg && cfg.regime_filter && typeof cfg.regime_filter === 'object' ? cfg.regime_filter : null;
+  const rule = rf && rf.rule ? String(rf.rule) : 'none';
+  return {
+    rule,
+    open_allowed: rf && typeof rf.open_allowed === 'boolean' ? rf.open_allowed : null,
+    fromConfig: !!rf
+  };
+}
+
+function btcCloses(bars) {
+  return (bars || []).map(k => +k[4]).filter(x => x > 0);
+}
+
+function evalRegime(rule, ctx) {
+  const r = rule || 'none';
+  if (r === 'none') return { rule: r, allowed: true, ok: true, detail: 'none' };
+  const bars = ctx && ctx.btcBars;
+  const closes = btcCloses(bars);
+  const last = closes.length ? closes[closes.length - 1] : NaN;
+  const feats = (ctx && ctx.eligible) || [];
+  const r24 = feats.map(f => f && f.r24).filter(finite);
+  const r7d = feats.map(f => f && f.r7d).filter(finite);
+  const breadth = r24.length ? r24.filter(x => x > 0).length / r24.length : NaN;
+  const sma = n => {
+    if (closes.length < n) return NaN;
+    let s = 0;
+    for (let i = closes.length - n; i < closes.length; i++) s += closes[i];
+    return s / n;
+  };
+  const sma720 = sma(720);
+  const btc7 = closes.length >= 169 && closes[closes.length - 169] > 0 ? last / closes[closes.length - 169] - 1 : NaN;
+  const above = finite(last) && finite(sma720) ? last > sma720 : null;
+  const fail = detail => ({ rule: r, allowed: false, ok: false, detail });
+  if (r === 'btc_7d_up') {
+    if (!finite(btc7)) return fail('btc_7d');
+    return { rule: r, allowed: btc7 > 0, ok: true, detail: 'btc_7d', value: btc7 };
+  }
+  if (r === 'btc_above_sma30') {
+    if (above == null) return fail('sma30');
+    return { rule: r, allowed: above, ok: true, detail: 'sma30', value: last - sma720 };
+  }
+  if (r === 'btc_below_sma30') {
+    if (above == null) return fail('sma30');
+    return { rule: r, allowed: !above, ok: true, detail: 'sma30', value: last - sma720 };
+  }
+  if (r === 'breadth24_gt50') {
+    if (!finite(breadth)) return fail('breadth');
+    return { rule: r, allowed: breadth > 0.5, ok: true, detail: 'breadth', value: breadth };
+  }
+  if (r === 'breadth24_lt50') {
+    if (!finite(breadth)) return fail('breadth');
+    return { rule: r, allowed: breadth <= 0.5, ok: true, detail: 'breadth', value: breadth };
+  }
+  if (r === 'mkt7d_up') {
+    const med = median(r7d);
+    if (!finite(med)) return fail('mkt7d');
+    return { rule: r, allowed: med > 0, ok: true, detail: 'mkt7d', value: med };
+  }
+  if (r === 'btc_and_breadth') {
+    if (above == null || !finite(breadth)) return fail('btc_and_breadth');
+    return { rule: r, allowed: above && breadth > 0.5, ok: true, detail: 'btc_and_breadth', value: breadth };
+  }
+  return fail('unknown');
+}
+
+function snapshotRegime(cfg) {
+  const spec = regimeSpec(cfg);
+  if (spec.rule === 'none') return { rule: 'none', allowed: true, ok: true, src: 'none' };
+  if (spec.open_allowed === true || spec.open_allowed === false) {
+    return { rule: spec.rule, allowed: spec.open_allowed, ok: true, src: 'snapshot' };
+  }
+  return { rule: spec.rule, allowed: false, ok: false, src: 'snapshot-missing' };
+}
+
+function demoteStrong(rows, cfg) {
+  const long = ((cfg && cfg.tiers) || []).find(t => t.id === 'long') || { id: 'long', label: 'Long' };
+  return (rows || []).map(r => r.tier === 'strong' ? { ...r, tier: long.id, label: long.label, demoted: true } : r);
+}
+
+function splitRecommendations(rows, cfg, regime) {
+  const spec = recommendationSpec(cfg);
+  const allowed = !regime || regime.allowed !== false;
+  const view = allowed ? (rows || []) : demoteStrong(rows, cfg);
+  const sorted = [...view].sort((a, b) => b.score - a.score || String(a.symbol).localeCompare(String(b.symbol)));
+  let recs = allowed ? sorted.filter(r => r.score >= spec.min_score).slice(0, spec.max_items) : [];
+  if (spec.require_positive_recent) {
+    recs = recs.filter(r => {
+      const x = recentTierPnl(cfg, r.tier);
+      return finite(x.pnl) && x.pnl > 0;
+    });
+  }
+  const keep = new Set(recs.map(r => r.symbol));
+  const watch = sorted.filter(r => !keep.has(r.symbol));
+  return {
+    spec,
+    recs,
+    watch,
+    blocked: spec.require_positive_recent && !recs.length,
+    recentKey: recentWindowKey(cfg)
+  };
+}
+
 function closedBars(klines, now) {
   const raw = [];
   for (const k of klines || []) {
@@ -288,6 +521,8 @@ function planOf(E, tick, plan, rungUsd) {
     entry, dca, stop, arm,
     trail_pct: p.trail_pct,
     trail_arm_pct: p.trail_arm_pct,
+    stop_pct: p.stop_pct,
+    dca_pct: p.dca_pct,
     max_hold_days: p.max_hold_days,
     leverage: p.leverage,
     margin_mode: p.margin_mode,
@@ -357,10 +592,13 @@ function snapshotRows(cfg) {
 
 const API = {
   HOUR, DAY, floorHour, roundTick, transformValue, zScore, interpScore, trunc1,
-  scoreFeatures, topContribs, closedBars, computeFeatures, fundingSum24, oiPoint,
+  scoreFeatures, topContribs, signedContribs, closedBars, computeFeatures, fundingSum24, oiPoint,
   coinMeta, tickSizeOf, baseUniverseOk, fundingFilterOk, prefilterVolume, universeAfterBars,
   planOf, assignTiers, flattenTiers, needsOI, snapshotRows,
-  featureNames, packUsable, symbolsNeedingFeatures
+  featureNames, packUsable, symbolsNeedingFeatures,
+  hourlySigma, volRange72, liqLong, ladderRows, ladderSafeAt, maxSafeLeverage, assumedMmr,
+  recommendationSpec, recentWindowKey, recentTierPnl, splitRecommendations,
+  median, regimeSpec, evalRegime, snapshotRegime, demoteStrong
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;

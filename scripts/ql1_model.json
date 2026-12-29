@@ -422,6 +422,12 @@
    "max_rows": 12
   }
  ],
+ "recommendation": {
+  "min_score": 97,
+  "max_items": 8,
+  "require_positive_recent": false,
+  "note": "fixture"
+ },
  "plan": {
   "leverage": 1,
   "margin_mode": "ISOLATED",

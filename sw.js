@@ -1,6 +1,7 @@
 // Service worker: lưu vỏ app để mở được khi offline; dữ liệu API luôn lấy mới.
 // data/long_model.json luôn lấy mạng trước, không phục vụ bản cũ khi còn mạng.
-const C = 'qo-v22-01', SHELL = ['./', 'index.html', 'app.css', 'data/unlocks.js', 'data/long_model.json', 'js/core.js', 'js/ui.js', 'js/long-core.js', 'js/long-ui.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
+// Vỏ app dùng cache: 'no-cache' để GitHub Pages không giữ bản cũ 10 phút.
+const C = 'qo-v22-04', SHELL = ['./', 'index.html', 'app.css', 'data/unlocks.js', 'data/long_model.json', 'js/core.js', 'js/ui.js', 'js/long-core.js', 'js/long-ui.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
@@ -13,6 +14,6 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match(e.request)));
     return;
   }
-  e.respondWith(fetch(e.request).then(r => { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); return r; }).catch(() => caches.match(e.request)));
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); return r; }).catch(() => caches.match(e.request)));
 });
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(clients.openWindow('./index.html#ideas')); });

@@ -25,13 +25,16 @@ const S = {
   err: '',
   warn: '',
   refreshed: 0,
-  rung: 100,
+  rung: 150,
   filter: 'all',
   q: '',
   open: '',
   busy: false,
   rateStop: false,
-  metaAt: 0
+  metaAt: 0,
+  regime: null,
+  btcBars: null,
+  btcHour: 0
 };
 
 function utc7(ms) {
@@ -41,6 +44,11 @@ function utc7(ms) {
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC+7`;
 }
 
+function fmtLiq(p) {
+  if (p == null || !isFinite(p)) return '—';
+  if (!(p > 0)) return 'Không thanh lý';
+  return fmtP(p);
+}
 function fmtP(p) {
   if (p == null || !isFinite(p)) return '—';
   if (p >= 1000) return p.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -51,6 +59,12 @@ function fmtP(p) {
 function fmtPct(v) {
   if (v == null || !isFinite(v)) return '—';
   return (v > 0 ? '+' : '') + Number(v).toFixed(1) + '%';
+}
+function fmtFund(v) {
+  if (v == null || !isFinite(v)) return '—';
+  const pct = Number(v) * 100;
+  const digits = Math.abs(pct) >= 0.1 ? 3 : 4;
+  return (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct).toFixed(digits) + '%';
 }
 function fmtUsd(v) {
   if (v == null || !isFinite(v)) return '—';
@@ -122,7 +136,7 @@ async function loadConfig() {
   if (!r.ok) throw new Error('config HTTP ' + r.status);
   const cfg = await r.json();
   S.cfg = cfg;
-  if (!(S.rung > 0)) S.rung = (cfg.plan && cfg.plan.example_usd_per_rung) || 100;
+  if (!(S.rung > 0)) S.rung = 150;
   return cfg;
 }
 
@@ -227,7 +241,7 @@ async function featuresForHour(cfg, symbols, hourKey) {
       cfg, symbol: sym, onboardDate: +info.onboardDate, funding: funding[sym] || [], oi
     });
     if (!feat) throw new Error('no features');
-    const pack = { hour: hourKey, feat, tick: QL.tickSizeOf(info), oiLoaded: !!needOI };
+    const pack = { hour: hourKey, feat, tick: QL.tickSizeOf(info), oiLoaded: !!needOI, vol1h: QL.hourlySigma(bars, 72) };
     S.feat[sym] = pack;
     await cacheSet(ck, pack);
   });
@@ -262,7 +276,10 @@ function scoreLive(cfg, hourKey) {
       chg24_pct: +tk.priceChangePercent,
       lastPrice: E,
       plan,
-      feat
+      feat,
+      vol1h: pack.vol1h,
+      fundRate: pr ? +pr.lastFundingRate : NaN,
+      fundIv: iv
     });
   }
   const buckets = QL.assignTiers(rows, cfg.tiers);
@@ -281,9 +298,10 @@ function scoreLive(cfg, hourKey) {
 function applySnapshot(cfg) {
   const rows = QL.snapshotRows(cfg).map(s => {
     const plan = QL.planOf(s.entry, 0, cfg.plan, S.rung);
-    return { ...s, plan, maxLoss: plan.maxLoss, dca: s.dca || plan.dca, stop: s.stop, arm: s.arm, entry: s.entry };
+    return { ...s, plan, maxLoss: plan.maxLoss, dca: s.dca || plan.dca, stop: s.stop, arm: s.arm, entry: s.entry, trail_arm_pct: cfg.plan.trail_arm_pct };
   });
-  S.rows = rows;
+  S.regime = QL.snapshotRegime(cfg);
+  S.rows = S.regime.allowed ? rows : QL.demoteStrong(rows, cfg);
   S.snapshot = true;
   S.live = false;
   S.stale = false;
@@ -291,6 +309,7 @@ function applySnapshot(cfg) {
 
 function applyLastLive() {
   if (!S.lastLive || !S.lastLive.rows || !S.lastLive.rows.length) return false;
+  S.regime = S.lastLive.regime || S.regime;
   S.rows = S.lastLive.rows.map(r => ({ ...r }));
   S.snapshot = false;
   S.live = false;
@@ -304,10 +323,53 @@ function fallbackBoard(cfg, why) {
   if (!applyLastLive()) applySnapshot(cfg);
 }
 
+function eligibleFeats(cfg, hourKey) {
+  const uni = cfg.universe;
+  const out = [];
+  for (const sym of Object.keys(S.feat)) {
+    const pack = S.feat[sym];
+    if (!QL.packUsable(pack, cfg, hourKey)) continue;
+    if (!QL.universeAfterBars(pack.feat, uni)) continue;
+    out.push(pack.feat);
+  }
+  return out;
+}
+
+async function loadBtcBars(cfg, hourKey) {
+  if (S.btcBars && S.btcHour === hourKey && S.btcBars.length >= 720) return S.btcBars;
+  const base = cfg.data.base;
+  const kl = await getJSON(`${base}/fapi/v1/klines?symbol=BTCUSDT&interval=1h&limit=800`);
+  S.btcBars = QL.closedBars(kl, Date.now());
+  S.btcHour = hourKey;
+  return S.btcBars;
+}
+
+async function computeLiveRegime(cfg, hourKey) {
+  const spec = QL.regimeSpec(cfg);
+  if (spec.rule === 'none') {
+    S.regime = { rule: 'none', allowed: true, ok: true, src: 'live' };
+    return S.regime;
+  }
+  try {
+    const needBtc = /btc_/.test(spec.rule);
+    const btcBars = needBtc ? await loadBtcBars(cfg, hourKey) : (S.feat.BTCUSDT && S.btcBars) || null;
+    const ev = QL.evalRegime(spec.rule, { btcBars: needBtc ? btcBars : S.btcBars, eligible: eligibleFeats(cfg, hourKey) });
+    S.regime = { ...ev, src: 'live' };
+  } catch {
+    S.regime = { rule: spec.rule, allowed: false, ok: false, src: 'live-fail' };
+  }
+  return S.regime;
+}
+
+function applyRegimeRows(cfg, rows) {
+  return S.regime && S.regime.allowed === false ? QL.demoteStrong(rows, cfg) : rows;
+}
+
 function reprice(cfg) {
   if (S.snapshot) { applySnapshot(cfg); return; }
   if (S.stale) { applyLastLive(); return; }
-  S.rows = scoreLive(cfg, S.hourKey);
+  const rows = scoreLive(cfg, S.hourKey);
+  S.rows = S.regime && S.regime.allowed === false ? QL.demoteStrong(rows, cfg) : rows;
 }
 
 async function refresh(full) {
@@ -316,7 +378,7 @@ async function refresh(full) {
   paint();
   try {
     const cfg = await loadConfig();
-    if (!S.rung) S.rung = cfg.plan.example_usd_per_rung;
+    if (!(S.rung > 0)) S.rung = 150;
     const now = Date.now();
     await loadMeta(cfg, now);
     await loadMarket(cfg);
@@ -326,12 +388,13 @@ async function refresh(full) {
     let failed = [];
     if (missing.length) failed = await featuresForHour(cfg, missing, hourKey);
     S.hourKey = hourKey;
+    await computeLiveRegime(cfg, hourKey);
     const usable = syms.filter(sym => QL.packUsable(S.feat[sym], cfg, hourKey));
     if (S.rateStop) {
       if (usable.length) {
-        S.rows = scoreLive(cfg, hourKey);
+        S.rows = applyRegimeRows(cfg, scoreLive(cfg, hourKey));
         S.live = true; S.snapshot = false; S.stale = false; S.refreshed = Date.now();
-        S.lastLive = { rows: S.rows.map(r => ({ ...r })), hourKey, at: S.refreshed };
+        S.lastLive = { rows: S.rows.map(r => ({ ...r })), hourKey, at: S.refreshed, regime: S.regime };
         S.warn = 'Binance đang giới hạn số lượt gọi. Giữ các mã đã tải được; mã còn thiếu sẽ thử lại ở lần làm mới sau.';
       } else {
         fallbackBoard(cfg, 'Binance đang giới hạn số lượt gọi. Hiện kết quả đã lưu gần nhất.');
@@ -339,9 +402,9 @@ async function refresh(full) {
     } else if (syms.length && !usable.length) {
       fallbackBoard(cfg, 'Không tải được nến của các mã ứng viên. Hiện kết quả đã lưu gần nhất.');
     } else {
-      S.rows = scoreLive(cfg, hourKey);
+      S.rows = applyRegimeRows(cfg, scoreLive(cfg, hourKey));
       S.live = true; S.snapshot = false; S.stale = false; S.refreshed = Date.now(); S.err = '';
-      S.lastLive = { rows: S.rows.map(r => ({ ...r })), hourKey, at: S.refreshed };
+      S.lastLive = { rows: S.rows.map(r => ({ ...r })), hourKey, at: S.refreshed, regime: S.regime };
       if (failed.length) S.warn = `Chưa tải được nến của ${failed.length} mã. Các mã đó không hiện điểm giờ cũ và sẽ được thử lại ở lần làm mới sau.`;
     }
   } catch (e) {
@@ -392,19 +455,249 @@ function statsTable(cfg) {
   return html;
 }
 
-function rowHtml(r, cfg) {
+function fmtFeat(name, x) {
+  if (x == null || !isFinite(+x)) return '—';
+  const v = +x;
+  if (name === 'r4' || name === 'r24' || name === 'r72' || name === 'r7d' || name === 'dd14' || name === 'rng7d' || name === 'atr7d' || name === 'prior14' || name === 'oi24') return fmtPct(v * 100);
+  if (name === 'pos7d' || name === 'tk24' || name === 'turn') return (v * 100).toFixed(1) + '%';
+  if (name === 'vs24') return v.toFixed(2) + '×';
+  if (name === 'f24') return (v * 100).toFixed(3) + '%';
+  if (name === 'mcap' || name === 'v24') return fmtUsd(v);
+  if (name === 'age') return v.toFixed(0) + ' ngày';
+  if (name === 'nospot') return v ? 'Không có spot' : 'Có spot';
+  if (name === 'oimc') return (v * 100).toFixed(2) + '% vốn hóa';
+  return String(+v.toPrecision(4));
+}
+
+function levMeta(sym) {
+  try {
+    if (window.QO_LEV && typeof window.QO_LEV.of === 'function') {
+      const v = window.QO_LEV.of(sym);
+      if (v && v.mmr >= 0 && v.mmr < 0.5) return { mmr: v.mmr, maxLev: v.lev, src: 'file', at: window.QO_LEV.at || '' };
+    }
+  } catch {}
+  const id = String(sym || '').replace(/USDT$/, '');
+  let mmr = QL.assumedMmr(sym);
+  try { if (window.QO && typeof window.QO.mmrOf === 'function') mmr = window.QO.mmrOf(id); } catch {}
+  return { mmr, maxLev: 125, src: 'assume', at: '' };
+}
+
+function fillPctOf(cfg, tier) {
+  const w = cfg && cfg.backtest && cfg.backtest.windows && cfg.backtest.windows.full;
+  const row = w && w[tier];
+  return row && row.trade && Array.isArray(row.trade.dca_fill_pct) ? row.trade.dca_fill_pct : null;
+}
+
+function windowStats(cfg, tier, key) {
+  const w = cfg && cfg.backtest && cfg.backtest.windows && cfg.backtest.windows[key];
+  return w && w[tier] ? w[tier] : null;
+}
+
+function barHtml(p, maxAbs) {
+  const w = Math.max(4, Math.round(Math.abs(p.contrib) / maxAbs * 100));
+  return `<div class="qlbar ${p.contrib >= 0 ? 'up' : 'dn'}"><span>${esc(p.label)}</span><i style="width:${w}%"></i><b>${fmtFeat(p.name, p.x)}</b></div>`;
+}
+
+function analysisHtml(r, cfg) {
+  if (!r.feat) return '<p class="mute small">Ảnh chụp lúc phát hành không kèm giá trị đặc trưng từng mã. Các số kiểm tra theo hạng vẫn hiện bên dưới.</p>';
+  const feats = (cfg.features || []).map(f => `<div><span>${esc(f.label || f.name)}</span><b>${fmtFeat(f.name, r.feat[f.name])}</b></div>`).join('');
+  const sc = r.parts ? QL.signedContribs(r.parts) : { up: [], down: [], maxAbs: 1 };
+  const up = sc.up.slice(0, 5).map(p => barHtml(p, sc.maxAbs)).join('');
+  const dn = sc.down.slice(0, 5).map(p => barHtml(p, sc.maxAbs)).join('');
+  return `<h4>Phân tích</h4>
+    <div class="qlgrid qlf">${feats}</div>
+    ${up ? `<p class="small"><b>Yếu tố đẩy điểm lên</b></p><div class="qlbars">${up}</div>` : ''}
+    ${dn ? `<p class="small"><b>Yếu tố kéo điểm xuống</b></p><div class="qlbars">${dn}</div>` : ''}
+    <p class="small mute">Thanh dài hơn nghĩa là yếu tố đó đóng góp mạnh hơn so với các yếu tố khác của cùng mã, không phải xác suất thắng.</p>`;
+}
+
+function leverageHtml(r, cfg) {
+  const plan = r.plan || QL.planOf(r.entry, 0, cfg.plan, S.rung);
+  const meta = levMeta(r.symbol);
+  const rec = +((cfg.plan && cfg.plan.leverage) || plan.leverage || 1);
+  const safe = QL.maxSafeLeverage(plan, meta.mmr, meta.maxLev);
+  const full = QL.ladderRows(plan);
+  const avgAll = full.length ? full[full.length - 1].avg : plan.entry;
+  const liqAt = lev => QL.liqLong(avgAll, lev, meta.mmr);
+  const src = meta.src === 'file'
+    ? `MMR bậc 1 ${ (meta.mmr * 100).toFixed(2) }% và đòn bẩy tối đa ${meta.maxLev}x lấy từ file Binance ngày ${esc(meta.at)}.`
+    : `Chưa có MMR từng mã lúc này, app giả định MMR ${ (meta.mmr * 100).toFixed(2) }% (${r.symbol === 'BTCUSDT' || r.symbol === 'ETHUSDT' ? 'BTC/ETH' : 'coin khác'}, cùng mức thận trọng với máy tính khối lượng).`;
+  const warn = rec > safe ? `<p class="warnbox small">Đòn bẩy kế hoạch ${rec}x cao hơn mức ${safe}x mà thang DCA và cắt lỗ còn nằm trên giá thanh lý.</p>` : '';
+  return `<h4>Đòn bẩy</h4>
+    <p>Kế hoạch mô hình: <b>${rec}x ${esc((cfg.plan && cfg.plan.margin_mode) || 'ISOLATED')}</b>.</p>
+    <p class="small">Mức Isolated cao nhất mà đủ 3 bậc DCA và giá cắt lỗ vẫn nằm trên giá thanh lý: <b>${safe}x</b>. ${src} Giá thanh lý tính sau khi khớp đủ các bậc, trên giá trung bình.</p>
+    ${warn}
+    <div class="qlgrid">
+      <div><span>Thanh lý ở ${rec}x</span><b>${fmtLiq(liqAt(rec))}</b></div>
+      <div><span>Thanh lý ở 2x</span><b>${fmtLiq(liqAt(2))}</b></div>
+      <div><span>Thanh lý ở 3x</span><b>${fmtLiq(liqAt(3))}</b></div>
+      <div><span>Cắt lỗ</span><b class="dn">${fmtP(plan.stop)}</b></div>
+    </div>`;
+}
+
+function dcaHtml(r, cfg) {
+  const plan = r.plan || QL.planOf(r.entry, 0, cfg.plan, S.rung);
+  const rows = QL.ladderRows(plan, fillPctOf(cfg, r.tier));
+  const body = rows.map(x => `<article class="qlrungcard">
+    <div class="qlrungtop"><b>${esc(x.name)}</b><span>${fmtP(x.px)}</span><span class="${cls(x.pct)}">${fmtPct(x.pct)}</span></div>
+    <div class="qlrungrid">
+      <div><span>USD bậc này</span><b>${fmtUsd(x.usd)}</b></div>
+      <div><span>Vốn cộng dồn</span><b>${fmtUsd(x.cum)}</b></div>
+      <div><span>Giá trung bình</span><b>${fmtP(x.avg)}</b></div>
+      <div><span>Kích hoạt trail</span><b>${fmtP(x.arm)}</b></div>
+      <div><span>Lỗ nếu cắt</span><b class="dn">${fmtUsd(-Math.abs(x.loss))}</b></div>
+      <div><span>Khớp lịch sử</span><b>${x.fill == null ? '—' : x.fill.toFixed(1) + '%'}</b></div>
+    </div>
+  </article>`).join('');
+  return `<h4>Thang DCA</h4>
+    <div class="qlrungs">${body}</div>
+    <p class="small mute">Mỗi bậc cùng số USD. Giá kích hoạt trailing sau mỗi bậc = giá trung bình lúc đó × (1 + ${esc((cfg.plan && cfg.plan.trail_arm_pct) || 0)}%). Tỷ lệ khớp lấy từ kiểm tra toàn kỳ của hạng tín hiệu. Lỗ nếu cắt đã trừ 0,5% dự phòng trượt giá như kế hoạch mô hình.</p>`;
+}
+
+function statLine(label, st, rung, base) {
+  if (!st) return `<p class="small mute">${esc(label)}: chưa có số.</p>`;
+  const tr = st.trade || {};
+  const scale = base > 0 ? rung / base : 1;
+  const pnl = tr.avg_pnl_usd != null ? tr.avg_pnl_usd * scale : null;
+  return `<div class="qlfc">
+    <b>${esc(label)}</b>
+    <span>n ${st.n ?? '—'}</span>
+    <span>Chạm +10% ${st.hit_up10_pct ?? '—'}%</span>
+    <span>Chạm −10% ${st.hit_dn10_pct ?? '—'}%</span>
+    <span>Lợi suất TB 72h ${st.avg_ret72_pct ?? '—'}%</span>
+    <span>Thắng lệnh ${tr.win_pct ?? '—'}%</span>
+    <span>PF ${tr.pf ?? '—'}</span>
+    <span>Lãi/lỗ TB ${pnl == null ? '—' : fmtUsd(pnl)}</span>
+    <span>Giữ TB ${tr.avg_hold_days ?? '—'} ngày</span>
+    <span>Cắt lỗ ${tr.stop_pct ?? '—'}%</span>
+  </div>`;
+}
+
+function researchScale(cfg) {
+  const rs = cfg && cfg.research_summary;
+  const base = rs && +rs.rung_usd > 0 ? +rs.rung_usd : ((cfg.plan && cfg.plan.example_usd_per_rung) || 100);
+  return base > 0 ? S.rung / base : 1;
+}
+
+function researchHtml(cfg, compact) {
+  const rs = cfg && cfg.research_summary;
+  if (!rs || typeof rs !== 'object') return '';
+  const scale = researchScale(cfg);
+  const day = rs.usd_per_day != null ? fmtUsd(+rs.usd_per_day * scale) : '—';
+  const oos = rs.oos_usd_per_day != null ? fmtUsd(+rs.oos_usd_per_day * scale) : '—';
+  const dd = rs.max_drawdown_usd != null ? fmtUsd(-Math.abs(+rs.max_drawdown_usd * scale)) : '—';
+  return `<div class="${compact ? 'qlfc' : 'card qlresearch'}">
+    <b>Tóm tắt nghiên cứu${rs.period ? ' · ' + esc(rs.period) : ''}</b>
+    <span>Lãi/lỗ mỗi ngày ${day}</span>
+    <span>Ngoài mẫu mỗi ngày ${oos}</span>
+    <span>Sụt tối đa ${dd}</span>
+    <span>Số lệnh ${rs.trades ?? '—'}</span>
+    <span>Cỡ bậc nghiên cứu ${rs.rung_usd != null ? fmtUsd(+rs.rung_usd) : '—'}</span>
+    ${rs.note ? `<p class="small mute" style="margin:4px 0 0">${esc(rs.note)}</p>` : ''}
+  </div>`;
+}
+
+function openNote(st) {
+  const pct = st && st.trade && st.trade.open_pct;
+  if (pct == null || !isFinite(+pct)) return '';
+  if (+pct < 20) return `<p class="small mute">Còn ${(+pct).toFixed(1)}% lệnh của cửa sổ này chưa đóng lúc chấm.</p>`;
+  return `<p class="small warn">Nhiều lệnh của cửa sổ 14 ngày vẫn còn mở lúc chấm (${(+pct).toFixed(1)}%). Kết quả ngắn hạn vì thế chưa đủ để kết luận.</p>`;
+}
+
+function forecastHtml(r, cfg) {
+  const px = r.lastPrice || r.entry;
+  const vr = QL.volRange72(px, r.vol1h);
+  const vol = vr ? `<p class="small"><b>Vùng biến động 72 giờ</b> (không phải dự đoán hướng): khoảng ${fmtP(vr.lo)} – ${fmtP(vr.hi)}, tính từ độ lệch chuẩn lợi suất 1 giờ gần đây của chính mã này, nhân √72.</p>` : '<p class="small mute">Chưa có nến 1 giờ để tính vùng biến động 72 giờ.</p>';
+  if (cfg.research_summary) {
+    const recent = windowStats(cfg, r.tier, '14d');
+    return `<h4>Dự đoán theo nghiên cứu</h4>
+      ${researchHtml(cfg, true)}
+      ${recent ? openNote(recent) : ''}
+      ${vol}`;
+  }
+  const base = (cfg.plan && cfg.plan.example_usd_per_rung) || 100;
+  const full = windowStats(cfg, r.tier, 'full');
+  const d45 = windowStats(cfg, r.tier, '45d');
+  const recent = windowStats(cfg, r.tier, '14d');
+  return `<h4>Dự đoán theo kiểm tra cũ</h4>
+    <p class="small mute">Các số dưới đây là thống kê kiểm tra của hạng <b>${esc(r.label)}</b>, không phải xác suất riêng của mã này.</p>
+    ${statLine('Toàn kỳ', full, S.rung, base)}
+    ${statLine('45 ngày', d45, S.rung, base)}
+    ${statLine('14 ngày gần nhất', recent, S.rung, base)}
+    ${openNote(recent)}
+    ${vol}`;
+}
+
+function fundingHtml(r) {
+  const rate = r.fundRate, iv = r.fundIv > 0 ? r.fundIv : 8;
+  if (!isFinite(rate)) return '<h4>Funding mã này</h4><p class="small mute">Chưa có funding hiện tại. Ảnh chụp hoặc lần tải lỗi không kèm số này.</p>';
+  const r8 = rate * 8 / iv;
+  const n = 1 + ((r.dca || []).length);
+  const notional = S.rung * n;
+  const day = notional * r8 * 3;
+  const who = r8 > 0 ? 'Long trả Short' : r8 < 0 ? 'Short trả Long' : 'gần như không bên nào trả';
+  return `<h4>Funding mã này</h4>
+    <p>Hiện tại ${fmtFund(rate)} mỗi ${iv} giờ, quy về 8 giờ: <b>${fmtFund(r8)}</b> (${who}).</p>
+    <p class="small">Nếu giữ đủ ${n} bậc (${fmtUsd(notional)}) và mức này không đổi, lệnh Long trả khoảng <b>${fmtUsd(day)}</b> mỗi ngày. Phí tính trên giá trị lệnh, không phải tiền ký quỹ.</p>`;
+}
+
+function exitHtml(r, cfg) {
+  const p = cfg.plan || {};
+  return `<h4>Kế hoạch thoát</h4>
+    <div class="qlgrid">
+      <div><span>Giá kích hoạt trailing</span><b>${fmtP(r.arm)}</b></div>
+      <div><span>Trail</span><b>${esc(p.trail_pct)}%</b></div>
+      <div><span>Giữ tối đa</span><b>${esc(p.max_hold_days)} ngày</b></div>
+      <div><span>Cắt lỗ</span><b class="dn">${fmtP(r.stop)}</b></div>
+    </div>
+    <p class="qlrule small">${esc(exitText(cfg))}</p>`;
+}
+
+function recSentence(r, watch) {
+  const name = r.symbol.replace(/USDT$/, '');
+  if (watch) return `Đang theo dõi ${name} quanh ${fmtP(r.entry)}. Đây chưa phải lời khuyên Long.`;
+  return `Nên cân nhắc Long ${name} ở khoảng giá ${fmtP(r.entry)}.`;
+}
+
+function windowBrief(label, st, cfg) {
+  if (!st) return '';
+  if (cfg.research_summary) return '';
+  const base = (cfg.plan && cfg.plan.example_usd_per_rung) || 100;
+  const scale = base > 0 ? S.rung / base : 1;
+  const pnl = st.trade && st.trade.avg_pnl_usd != null ? fmtUsd(st.trade.avg_pnl_usd * scale) : '—';
+  return `${label}: chạm +10% ${st.hit_up10_pct ?? '—'}%, chạm −10% ${st.hit_dn10_pct ?? '—'}%, lãi/lỗ TB ${pnl}`;
+}
+
+function reasonLine(r, cfg) {
+  const bits = [`Nghiên cứu xếp ${r.symbol.replace(/USDT$/, '')} vào ${r.label} với ${(r.score1 != null ? r.score1 : QL.trunc1(r.score)).toFixed(1)} điểm`];
+  if (cfg.research_summary) {
+    const rs = cfg.research_summary;
+    const scale = researchScale(cfg);
+    if (rs.usd_per_day != null) bits.push(`nghiên cứu lãi/lỗ ${fmtUsd(+rs.usd_per_day * scale)} mỗi ngày`);
+    if (rs.oos_usd_per_day != null) bits.push(`ngoài mẫu ${fmtUsd(+rs.oos_usd_per_day * scale)} mỗi ngày`);
+  } else {
+    const full = windowBrief('toàn kỳ', windowStats(cfg, r.tier, 'full'), cfg);
+    const d45 = windowBrief('45 ngày', windowStats(cfg, r.tier, '45d'), cfg);
+    if (full) bits.push(full);
+    if (d45) bits.push(d45);
+  }
+  return bits.join('; ') + '.';
+}
+
+function rowHtml(r, cfg, watch) {
   const open = S.open === r.symbol;
   const dca = r.dca || [];
-  const contrib = r.parts ? QL.topContribs(r.parts, 3) : [];
   const plan = cfg.plan || {};
-  return `<article class="qlrow ${r.tier === 'strong' ? 'strong' : ''}" data-sym="${esc(r.symbol)}">
+  return `<article class="qlrow ${r.tier === 'strong' ? 'strong' : ''} ${watch ? 'watch' : ''}" data-sym="${esc(r.symbol)}">
     <button type="button" class="qlhead" aria-expanded="${open}">
       <span class="qlrk">#${r.rank}</span>
       <span class="qlsym"><b>${esc(r.symbol.replace(/USDT$/, ''))}</b><small>${esc(r.symbol)}</small></span>
-      <span class="pill long ${r.tier === 'strong' ? 'l3' : ''}">${esc(r.label)}</span>
+      <span class="pill long ${r.tier === 'strong' ? 'l3' : ''}">${watch ? 'Đang theo dõi' : 'Lời khuyên Long'}</span>
       <span class="qlsc">${(r.score1 != null ? r.score1 : QL.trunc1(r.score)).toFixed(1)}<small> điểm</small></span>
       <span class="qlchg ${cls(r.chg24_pct)}">${fmtPct(r.chg24_pct)}</span>
     </button>
+    <p class="qlrec">${esc(recSentence(r, watch))}</p>
+    <p class="small mute">${esc(reasonLine(r, cfg))}</p>
     <div class="qlgrid">
       <div><span>Giá vào</span><b>${fmtP(r.entry)}</b></div>
       <div><span>DCA 1</span><b>${fmtP(dca[0])}</b></div>
@@ -415,10 +708,14 @@ function rowHtml(r, cfg) {
       <div><span>Lỗ tối đa (${fmtUsd(S.rung)}/bậc)</span><b class="dn">${fmtUsd(r.maxLoss)}</b></div>
       <div><span>Đòn bẩy</span><b>${esc(plan.leverage)}x ${esc(plan.margin_mode || '')}</b></div>
     </div>
-    <p class="qlrule small">${esc(exitText(cfg))}</p>
     ${open ? `<div class="qlmore">
-      ${contrib.length ? `<p><b>Đóng góp dương lớn nhất</b></p><ul>${contrib.map(c => `<li>${esc(c.label)}: ${(c.contrib).toFixed(4)}</li>`).join('')}</ul>` : '<p class="mute small">Ảnh chụp lúc phát hành không kèm đóng góp từng yếu tố.</p>'}
-      <p class="small mute">Mỗi bậc cùng số USD. Giá đã làm tròn theo tickSize của mã khi có dữ liệu trực tiếp.</p>
+      ${analysisHtml(r, cfg)}
+      ${leverageHtml(r, cfg)}
+      ${dcaHtml(r, cfg)}
+      ${forecastHtml(r, cfg)}
+      ${fundingHtml(r)}
+      ${exitHtml(r, cfg)}
+      <p class="small mute">Mỗi bậc cùng số USD. Giá đã làm tròn theo tickSize của mã khi có dữ liệu trực tiếp. Bấm tiêu đề thẻ để thu gọn.</p>
     </div>` : ''}
   </article>`;
 }
@@ -441,26 +738,54 @@ function paint() {
   const note = $('qlNote');
   if (note) {
     const bits = [];
-    if (S.snapshot) bits.push(`Đang hiện snapshot gắn với generated_at ${cfg.generated_at || '—'}.`);
+    if (S.snapshot) bits.push(`Đang hiện ảnh chụp lúc phát hành mô hình (${cfg.generated_at || '—'}).`);
     if (S.stale) bits.push(`Đang hiện kết quả trực tiếp lần trước lúc ${utc7(S.lastLive && S.lastLive.at)}, chưa phải điểm giờ hiện tại.`);
     if (S.err) bits.push(S.err);
     if (S.warn) bits.push(S.warn);
+    if (S.regime && S.regime.allowed === false) {
+      bits.push(S.regime.ok === false
+        ? 'Chưa tính được điều kiện thị trường cho lời khuyên Long, nên tạm không đưa lời khuyên.'
+        : 'Điều kiện thị trường để đưa lời khuyên Long hiện chưa đạt.');
+    }
+    bits.push(`Nghiên cứu cập nhật lúc ${cfg.generated_at || cfg.trained_at || '—'}${cfg.bars_closed_at ? `, nến đóng ${cfg.bars_closed_at}` : ''}.`);
     bits.push(`Tự làm mới mỗi ${cfg.refresh_seconds || 300} giây. Điểm chỉ đổi khi nến 1 giờ đóng.`);
     note.textContent = bits.join(' ');
   }
-  let list = S.rows.slice();
-  if (S.filter === 'strong') list = list.filter(r => r.tier === 'strong');
-  if (S.filter === 'long') list = list.filter(r => r.tier === 'long');
   const q = S.q.trim().toUpperCase();
-  if (q) list = list.filter(r => r.symbol.includes(q) || r.symbol.replace(/USDT$/, '').includes(q));
-  if (!S.rows.length) board.innerHTML = '<p class="qlempty">Hiện chưa có tín hiệu Long.</p>';
-  else if (!list.length) board.innerHTML = '<p class="mute">Không có mã nào khớp bộ lọc.</p>';
-  else board.innerHTML = list.map(r => rowHtml(r, cfg)).join('');
+  const match = r => !q || r.symbol.includes(q) || r.symbol.replace(/USDT$/, '').includes(q);
+  const split = QL.splitRecommendations(S.rows, cfg, S.regime);
+  const recs = split.recs.filter(match);
+  const watch = split.watch.filter(match);
+  if (split.blocked) {
+    board.innerHTML = '<p class="qlempty">Hiện chưa có lời khuyên Long đủ tin cậy.</p>';
+  } else if (!S.rows.length) {
+    board.innerHTML = '<p class="qlempty">Hiện chưa có lời khuyên Long.</p>';
+  } else if (!recs.length && !watch.length) {
+    board.innerHTML = '<p class="mute">Không có mã nào khớp bộ lọc.</p>';
+  } else {
+    let html = recs.length ? recs.map(r => rowHtml(r, cfg, false)).join('') : '<p class="qlempty">Hiện chưa có lời khuyên Long.</p>';
+    if (S.regime && S.regime.allowed === false) {
+      html = `<p class="warnbox">${S.regime.ok === false ? 'Chưa tính được điều kiện thị trường cho lời khuyên Long, nên tạm không đưa lời khuyên.' : 'Điều kiện thị trường để đưa lời khuyên Long hiện chưa đạt.'}</p>` + html;
+    }
+    if (watch.length) {
+      html += `<details class="card qlwatch"><summary><b>Đang theo dõi</b> · ${watch.length} mã · chưa phải lời khuyên</summary>
+        <p class="small mute">Các mã này chưa qua cổng nghiên cứu để thành lời khuyên Long. Chỉ để theo dõi.</p>
+        ${watch.map(r => rowHtml(r, cfg, true)).join('')}</details>`;
+    }
+    board.innerHTML = html;
+  }
+  const research = $('qlResearch');
+  if (research) {
+    const html = researchHtml(cfg, false);
+    research.hidden = !html;
+    research.innerHTML = html;
+  }
   const stats = $('qlStats'); if (stats) stats.innerHTML = statsTable(cfg);
   const foot = $('qlFoot');
-  if (foot) foot.textContent = `Phiên bản ${cfg.version || '—'} · huấn luyện ${cfg.trained_at || '—'} · làm mới lần cuối ${S.stale && S.lastLive ? utc7(S.lastLive.at) : (S.refreshed ? utc7(S.refreshed) : (cfg.generated_at || '—'))}`;
+  if (foot) foot.textContent = `Phiên bản ${cfg.version || '—'} · nghiên cứu ${cfg.generated_at || cfg.trained_at || '—'} · làm mới lần cuối ${S.stale && S.lastLive ? utc7(S.lastLive.at) : (S.refreshed ? utc7(S.refreshed) : (cfg.generated_at || '—'))}`;
   const help = $('qlTrailNote');
-  if (help) help.textContent = `Binance giới hạn callback của lệnh trailing ở 10%, nên trail ${cfg.plan.trail_pct}% phải tự nâng cắt lỗ. Kế hoạch ${cfg.plan.leverage}x, Isolated, mỗi bậc cùng số USD.`;
+  const spec = split.spec;
+  if (help) help.textContent = `${spec.note ? spec.note + ' ' : ''}Binance giới hạn callback của lệnh trailing ở 10%, nên trail ${cfg.plan.trail_pct}% phải tự nâng cắt lỗ. Kế hoạch ${cfg.plan.leverage}x, Isolated, mỗi bậc cùng số USD.`;
 }
 
 function bind() {
@@ -485,7 +810,8 @@ function bind() {
   });
   const board = $('qlBoard');
   if (board) board.addEventListener('click', e => {
-    const row = e.target.closest('.qlrow'); if (!row) return;
+    const head = e.target.closest('.qlhead'); if (!head) return;
+    const row = head.closest('.qlrow'); if (!row) return;
     S.open = S.open === row.dataset.sym ? '' : row.dataset.sym;
     paint();
   });
@@ -498,7 +824,7 @@ async function boot() {
   bind();
   try {
     const cfg = await loadConfig();
-    if (!(+localStorage.getItem('ql.rung') > 0)) S.rung = cfg.plan.example_usd_per_rung;
+    if (!(+localStorage.getItem('ql.rung') > 0)) S.rung = 150;
     applySnapshot(cfg);
     paint();
   } catch {

@@ -19,7 +19,8 @@ const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
 const pct = v => Math.round(v * 100) + '%';
 const STATE = { calm: 'Yên tĩnh', super: 'Đang chồng chập', collapsed: 'Đã sụp đổ' };
 const STATE_L = { calm: 'Yên tĩnh', forming: 'Đang hình thành đáy', confirmed: 'Đáy đã xác nhận' };
-const VERDICT = { short: 'Ưu tiên Short', long: 'Ưu tiên Long', wait: 'Đứng ngoài, chờ xác nhận' };
+const VERDICT = { short: 'Chưa có lời khuyên Long', long: 'Ưu tiên Long', wait: 'Chưa có lời khuyên Long' };
+const verdictOf = a => a && a.verdict === 'long' ? 'long' : 'wait';
 const COLORS = ['#f7931a', '#8c9eff', '#14f195', '#f3ba2f', '#23a6e0', '#c2a633', '#3468d1', '#e84142', '#2a5ada'];
 
 /* ---------- Lưu trữ ---------- */
@@ -34,7 +35,7 @@ const img = { get: id => { try { return localStorage.getItem('qo.img.' + id); } 
 
 /* ---------- Dữ liệu thị trường ---------- */
 const D = { candles: {}, derivs: {}, market: {}, mk: {}, tick: {}, allIds: [], analysis: {}, skip: {}, caps: {}, capsT: 0, capsBusy: false, live: false, liveDerivs: false, updated: 0, loading: false, lastScan: 0, scanning: false, scanned: [] };
-let selCoin = 'BTC', chartTF = '4h', chartN = 120, view = 'ideas', btTF = '4h', pkSide = 'short';
+let selCoin = 'BTC', chartTF = '4h', chartN = 120, view = 'ideas', btTF = '4h', pkSide = 'long';
 let bdF = 'all', bdLt = '', bdSort = 'strong', bdQ = '', expId = null, bdLimit = 150;
 const MONTHS = [1, 2, 3, 4, 5, 6], HL_KEYS = ['h1', 'h4', 'h24', 1, 2, 3, 4, 5, 6];
 
@@ -94,7 +95,7 @@ async function load() {
   D.liveDerivs = false;
   await pool(CL().map(c => () => loadCoin(c, live)), live ? 3 : 30);
   D.live = live; if (live) D.everLive = true; D.updated = Date.now(); D.loading = false;
-  analyze(); paperTick(); sigTrack(); render(); checkAlerts(); liveSync(); digestCheck(); t4Tick();
+  analyze(); paperTick(); sigTrack(); render(); checkAlerts(); liveSync(); digestCheck(); if ($('t4Box') && !$('qlBoard')) t4Tick();
   if (live) { loadFlags(); flagAlerts(); loadFund(); peLoad(); }
   if (Date.now() - D.lastScan > (+S.settings.scanEvery || 30) * 60e3) scan();
 }
@@ -234,7 +235,7 @@ function renderMarket() {
       <div class="chg"><span>24h <b class="${cls(m.ch24)}">${fmtPct(m.ch24)}</b></span><span>7d <b class="${cls(m.ch7)}">${fmtPct(m.ch7)}</b></span><span>30d <b class="${cls(m.ch30)}">${fmtPct(m.ch30)}</b></span></div>
       <div class="spec"><i class="u" style="width:${sp.up * 100}%"></i><i class="t" style="width:${sp.top * 100}%"></i><i class="f" style="width:${sp.flat * 100}%"></i></div>
       <div class="leg"><span>Khả năng tăng tiếp <b class="up">${pct(sp.up)}</b></span><span>tạo đỉnh <b class="dn">${pct(sp.top)}</b></span><span>đi ngang <b>${pct(sp.flat)}</b></span><span>Độ tin cậy <b>${sp.conf}</b></span></div>
-      <div class="leg"><span class="badge ${a.state}">Điểm đỉnh ${a.score}</span><span class="badge ${a.stateL}">Điểm đáy ${a.scoreL}</span><span class="verdict ${a.verdict}">${VERDICT[a.verdict]}</span></div><div class="leg"><span>${Q.energyLabel(a.main.energyPct)} (biến động lúc này cao hơn ${pct(a.main.energyPct)} số nến gần đây)</span></div>
+      <div class="leg"><span class="badge ${a.stateL}">Điểm đáy ${a.scoreL}</span><span class="verdict ${verdictOf(a)}">${VERDICT[verdictOf(a)]}</span></div><div class="leg"><span>${Q.energyLabel(a.main.energyPct)} (biến động lúc này cao hơn ${pct(a.main.energyPct)} số nến gần đây)</span></div>
     </div>`;
   }).join('');
   renderChart();
@@ -297,7 +298,7 @@ function renderForecast() {
   const f24 = F[0][1], chg = f => (f.median / f.price - 1) * 100, sg = signalOf(selCoin);
   $('fcTitle').textContent = 'Tiên đoán giá ' + selCoin;
   $('fcSum').innerHTML = `<p>Sau <b>24 giờ</b>, giá ${esc(selCoin)} dự kiến quanh <b>${fmtP(f24.median)}</b> (<b class="${cls(chg(f24))}">${fmtPct(chg(f24))}</b>). Khoảng 8 trên 10 khả năng giá nằm trong <b>${fmtP(f24.r80[0])} – ${fmtP(f24.r80[1])}</b>.</p>` +
-    fcModelNote(F) + (sg ? `<p>Tín hiệu hiện tại: <b class="pill ${sg.level ? (sg.L ? 'long' : 'short') : 'wait'} l${sg.level}">${sigLabel(sg)}</b> ${sg.level ? `vào ${fmtZ(sg.plan.eLo, sg.plan.eHi)}, cắt lỗ <b class="dn">${fmtP(sg.plan.sl)}</b>${sg.plan.wide ? ` <b class="warn">(⚠ xa ${sg.plan.slPct.toFixed(0)}%, biến động rất mạnh)</b>` : ''}, chốt lời <b class="up">${sg.plan.targets.slice(0, 2).map(fmtP).join(' · ')}</b>.` : 'chưa có hướng rõ ràng, nên đứng ngoài.'} <a href="#ideas">Xem bảng tín hiệu</a></p>` : '');
+    fcModelNote(F) + (sg ? `<p>Tín hiệu hiện tại: <b class="pill ${sg.level ? (sg.L ? 'long' : 'short') : 'wait'} l${sg.level}">${sigLabel(sg)}</b> ${sg.level ? `vào ${fmtZ(sg.plan.eLo, sg.plan.eHi)}, cắt lỗ <b class="dn">${fmtP(sg.plan.sl)}</b>${sg.plan.wide ? ` <b class="warn">(⚠ xa ${sg.plan.slPct.toFixed(0)}%, biến động rất mạnh)</b>` : ''}, chốt lời <b class="up">${sg.plan.targets.slice(0, 2).map(fmtP).join(' · ')}</b>.` : 'chưa có lời khuyên Long.'} <a href="#ideas">Xem bảng tín hiệu</a></p>` : '');
   $('fcRows').innerHTML = F.map(([lab, f, key]) => `<div class="fc">
     <div class="row"><b>${lab} tới</b><span class="sp"></span><span>Giá dự kiến <b>${fmtP(f.median)}</b> <b class="${cls(chg(f))}">${fmtPct(chg(f))}</b></span></div>
     <div class="fcbar">${fbar(f)}</div>
@@ -342,7 +343,7 @@ function renderChart() {
   const a = D.analysis[selCoin]; if (!a) return;
   const t = a.tfs[chartTF];
   $('chTitle').textContent = selCoin + ' · ' + chartTF.toUpperCase();
-  $('chBadge').className = 'badge ' + a.state; $('chBadge').textContent = STATE[a.state] + ' · điểm đỉnh ' + a.score;
+  $('chBadge').className = 'badge ' + a.stateL; $('chBadge').textContent = STATE_L[a.stateL] + ' · điểm đáy ' + a.scoreL;
   drawChart($('chart'), t, chartN, null, lqOf(selCoin));
   const i = t.c.length - 1, near = t.resAll[0], s1 = t.sup[0];
   $('chInfo').innerHTML = `<div class="kpi"><b>${t.R[i].toFixed(0)}</b><span>RSI 14</span></div><div class="kpi"><b>${fmtP(t.A[i])}</b><span>ATR 14 (${(t.A[i] / t.c[i] * 100).toFixed(1)}%)</span></div><div class="kpi"><b>${pct(t.energyPct)}</b><span>Năng lượng: ${Q.energyLabel(t.energyPct).replace(' năng lượng', '')}</span></div>
@@ -583,7 +584,7 @@ function actLabel(g, lt) {
     const d = g.L ? 'LONG' : 'SHORT', m = g.level === 3 ? ' mạnh' : '';
     return { k: g.L ? 'long' : 'short', ic: g.L ? '▲' : '▼', t: ACT_WORD === 'nen' ? `NÊN ${d}${m ? ' (mạnh)' : ''}` : `Tín hiệu ${d}${m}`, sub: ACT_WORD === 'nen' ? 'theo tín hiệu kỹ thuật, không phải lời khuyên' : '' };
   }
-  return { k: 'wait', ic: '⚪', t: g.level === 1 ? `Nghiêng ${g.L ? 'Long' : 'Short'}, chưa nên vào` : 'CHỜ, chưa nên vào', sub: '' };
+  return { k: 'wait', ic: '⚪', t: g.level === 1 ? 'Long chưa đủ mạnh' : 'Chưa có lời khuyên Long', sub: '' };
 }
 const HLC = Q.HL_CHECK;
 /* ---------- Bản 21.28: dự báo giá sau 30 phút, 1 giờ, 4 giờ và 12 dấu hiệu nhận biết (vòng kiểm thử 10, PREREG-LAB10 sha256 04675792…) ----------
@@ -777,10 +778,10 @@ function signalOf(id) {
   const a = D.analysis[id]; if (!a || !a.tfs['4h']) return null;
   const F = forecasts(id), f = F[0][1];
   const diff = a.scoreL - a.score;
-  const side = diff > 0 ? 'long' : diff < 0 ? 'short' : (f.pUp >= 0.5 ? 'long' : 'short');
-  const L = side === 'long', sc = L ? a.scoreL : a.score, conf = L ? a.stateL === 'confirmed' : a.state === 'collapsed', ad = Math.abs(diff);
+  const side = 'long';
+  const L = true, sc = a.scoreL, conf = a.stateL === 'confirmed', ad = Math.max(0, diff);
   let level = ad >= 15 && sc >= 60 ? 3 : ad >= 15 && sc >= 45 ? 2 : ad >= 8 && sc >= 25 ? 1 : 0;
-  const raw = level, gate = raw ? Q.trendGate(a, L) : null; if (gate) level = 0;   // bản 20: ngược hoặc chưa rõ xu hướng 4 giờ thì ghi CHỜ; bản 21.4: Short khi giá đã rơi quá xa dưới EMA20 4 giờ cũng vậy
+  const raw = level, gate = raw ? Q.trendGate(a, L) : null; if (gate) level = 0;   // bản 20: ngược hoặc chưa rõ xu hướng 4 giờ thì ghi CHỜ
   const p = price(id), pl = plan4h(a, side);
   if (!isFinite(p) || !isFinite(pl.sl) || !isFinite(pl.entry)) return null;
   const tamed = pl.wide && level === 3; if (tamed) level = 2; // biến động quá mạnh: không gắn nhãn "mạnh"
@@ -793,8 +794,8 @@ const gateWhy = g => g.gate === 'stretch' ? `Điểm Short ${g.sc}/100 nhưng gi
 const gateTag = g => `<small class="lean gate" title="${esc(gateWhy(g))}">${g.L ? 'Long' : 'Short'} ${g.gate === 'against' ? 'ngược xu hướng' : g.gate === 'stretch' ? 'khi giá đã rơi xa' : 'chưa rõ xu hướng'}</small>`;
 // Bản 21.19: đèn đỏ (nên tránh) thì không ghi "mạnh". lt = đèn đã tính sẵn; không truyền thì tự tính khi g là tín hiệu đầy đủ
 function sigLabel(g, lt) {
-  if (!g.level) return 'CHỜ';
-  if (g.level === 1) return 'Nghiêng ' + (g.L ? 'Long' : 'Short');
+  if (!g.level) return 'Chưa có lời khuyên Long';
+  if (g.level === 1) return 'Long chưa đủ mạnh';
   const red = g.level === 3 && (lt || (g.id && g.plan && g.st ? lightOf(g) : null))?.c === 'r';
   return (g.L ? 'LONG' : 'SHORT') + (g.level === 3 && !red ? ' mạnh' : '');
 }
@@ -812,7 +813,7 @@ function explain(g) {
 }
 function explain0(g, p, ev, dir) {
   if (!g.level && g.gate) return `${esc(g.id)}: ${gateWhy(g)} ${g.gate === 'stretch' ? 'Nên đứng ngoài, chờ giá hồi về gần đường EMA20 rồi xem lại.' : `Nên đứng ngoài, chờ giá ${g.L ? 'lên lại trên' : 'xuống lại dưới'} các đường trung bình rồi xem lại.`} Vùng giá bên dưới chỉ để tham khảo.`;
-  if (!g.level) return `${esc(g.id)} chưa có hướng rõ ràng (điểm Long ${g.a.scoreL}, Short ${g.a.score}). Nên đứng ngoài. Vùng giá bên dưới chỉ để tham khảo nếu sau này tín hiệu ${dir} mạnh lên.`;
+  if (!g.level) return `${esc(g.id)} chưa có lời khuyên Long rõ ràng (điểm đáy ${g.a.scoreL}). Nên đứng ngoài. Vùng giá bên dưới chỉ để tham khảo nếu sau này tín hiệu Long mạnh lên.`;
   if (g.level === 1) return `${esc(g.id)} mới chỉ nghiêng nhẹ về ${dir} (${g.sc}/100). Chưa đủ bằng chứng, nên chờ điểm lên trên 45 hoặc có nến xác nhận.${ev.length ? ' Bằng chứng đang có: ' + ev.join(', ') + '.' : ''}`;
   return `${esc(g.id)}: tín hiệu <b>${dir}</b> ${g.sc}/100${g.conf ? ', đã có nến xác nhận' : ''}. Kế hoạch: ${g.L ? 'mua' : 'mở short'} trong vùng <b>${fmtZ(p.eLo, p.eHi)}</b>, cắt lỗ nếu giá ${g.L ? 'xuống dưới' : 'lên trên'} <b class="dn">${fmtP(p.sl)}</b>, chốt lời dần ở <b class="up">${p.targets.slice(0, 2).map(fmtP).join(' rồi ')}</b>. Với vốn ${fmtU(+S.settings.account)} và rủi ro ${S.settings.risk}%, khối lượng khoảng ${fmtQ(p.qty)} ${esc(g.id)} (≈ ${fmtU(p.notional)}), lỗ tối đa ${fmtU(p.riskUsd)}.${ev.length ? ' Bằng chứng chính: ' + ev.join(', ') + '.' : ''}`;
 }
@@ -1005,7 +1006,7 @@ function stOf(pl, L, p) {
   const tol = pl.atr * 0.15, dist = (pl.entry / p - 1) * 100;
   return (L ? p <= pl.sl : p >= pl.sl) ? ['x', 'Đã chạm cắt lỗ', dist]
     : p >= pl.eLo - tol && p <= pl.eHi + tol ? ['in', 'Trong vùng vào', dist]
-    : (L ? p > pl.eHi : p < pl.eLo) ? ['wait', 'Chờ giá ' + fmtPct(dist), dist]
+    : (L ? p > pl.eHi : p < pl.eLo) ? ['wait', 'Giá chưa vào vùng ' + fmtPct(dist), dist]
     : ['past', 'Đã qua vùng vào', dist];
 }
 function livePatch(id) {
@@ -1581,10 +1582,9 @@ function digestData(all) {
   all = all || Object.keys(D.analysis).map(signalOf).filter(Boolean);
   if (!all.length) return null;
   const d = new Date(), b = BTC_T || Q.btcTrend(D.candles['BTC1d']), rg = regOf('BTC');
-  const strong = all.filter(g => g.level >= 2), nL = strong.filter(g => g.L).length, nS = strong.length - nL;
+  const strong = all.filter(g => g.level >= 2 && g.L), nL = strong.length, nS = 0;
   const regs = all.map(g => regOf(g.id)?.key).filter(Boolean), nUp = regs.filter(k => k === 'up').length, nDn = regs.filter(k => k === 'down').length;
-  const lean = b?.dir === 'up' && nL >= nS * 1.5 ? 'Nghiêng về Long: BTC đang tăng và tín hiệu Long nhiều hơn hẳn.'
-    : b?.dir === 'down' && nS >= nL * 1.5 ? 'Nghiêng về Short: BTC đang giảm và tín hiệu Short nhiều hơn hẳn.'
+  const lean = b?.dir === 'up' && nL ? 'Nghiêng về Long: BTC đang tăng và đang có lời khuyên Long.'
     : 'Chưa có hướng rõ ràng: nên vào lệnh nhỏ hoặc đứng ngoài.';
   const okPick = g => g.level >= 2 && !g.plan.wide && !flagBad(g.id) && (g.st[0] === 'in' || g.st[0] === 'wait') && !isIdx(g.id) && (!D.live || (D.tick[g.id]?.qv || 0) >= 1e7) && lightOf(g).c !== 'r';
   const rank = g => (lightOf(g).c === 'g' ? 1 : 0) + (wp(g)?.model ? wp(g).ev : 0) * 3 + g.level * 0.2 + g.sc / 200 + (isBig(g.id) ? 0.2 : 0);
@@ -1597,9 +1597,8 @@ function digestData(all) {
   const R = S.score?.res && !!S.score.sim === !D.live ? S.score.res : null;
   const sec = [{ h: 'Thị trường', l: [
     `BTC ${fmtP(price('BTC'))} (${fmtPct(ch24('BTC'))} trong 24 giờ). Xu hướng khung ngày: ${b ? { up: 'tăng', down: 'giảm', flat: 'đi ngang' }[b.dir] : 'chưa rõ'}${rg ? `; mấy ngày gần đây: ${rg.name.toLowerCase()}` : ''}.`,
-    `${all.length} mã đang phân tích: ${nL} tín hiệu LONG, ${nS} tín hiệu SHORT; ${nUp} coin trong xu hướng tăng, ${nDn} coin trong xu hướng giảm.`, lean] },
-  { h: 'Đáng chú ý nhất phía LONG', l: TL.length ? TL.map(pick) : ['Hôm nay không có lệnh LONG đủ tiêu chuẩn. Đứng ngoài cũng là một quyết định tốt.'] },
-  { h: 'Đáng chú ý nhất phía SHORT', l: TS.length ? TS.map(pick) : ['Hôm nay không có lệnh SHORT đủ tiêu chuẩn.'] }];
+    `${all.length} mã đang phân tích: ${nL} lời khuyên LONG; ${nUp} coin trong xu hướng tăng, ${nDn} coin trong xu hướng giảm.`, lean] },
+  { h: 'Lời khuyên LONG đáng chú ý nhất', l: TL.length ? TL.map(pick) : ['Hôm nay không có lời khuyên LONG đủ tiêu chuẩn. Đứng ngoài cũng là một quyết định tốt.'] }];
   if (ul.length) sec.push({ h: 'Mở khóa token trong 3 ngày tới', l: ul.map(([id, n]) => `${id}: ngày ${fmtDay(n.at)} mở khóa ${n.pct.toFixed(1)}% lượng đang lưu hành${n.usd ? ` (khoảng $${fmtBig(n.usd)})` : ''}, giá thường bị áp lực bán quanh ngày này.`) });
   const mev = Q.macroNext(Date.now(), 72);
   if (mev.length) sec.push({ h: 'Lịch tin vĩ mô Mỹ 3 ngày tới', l: mev.map(e => `${e.name}: ${fmtWhen(e.t)}${e.tent ? ' (lịch dự kiến)' : ''}. Quanh giờ này giá dễ giật mạnh, nên vào lệnh nhỏ hoặc chờ sau tin.`) });
@@ -1623,8 +1622,8 @@ function renderDigest(all) {
   box.hidden = false;
   const want = S.dgClosed !== today();
   if (box.open !== want && !box.dataset.touched) box.open = want;
-  const nL = all.filter(g => g.level >= 2 && g.L).length, nS = all.filter(g => g.level >= 2 && !g.L).length, b = BTC_T;
-  $('dgHead').textContent = `${D.live ? '' : 'Giá giả lập · '}BTC ${b ? { up: 'tăng', down: 'giảm', flat: 'đi ngang' }[b.dir] : '…'} · ${nL} LONG · ${nS} SHORT`;
+  const nL = all.filter(g => g.level >= 2 && g.L).length, b = BTC_T;
+  $('dgHead').textContent = `${D.live ? '' : 'Giá giả lập · '}BTC ${b ? { up: 'tăng', down: 'giảm', flat: 'đi ngang' }[b.dir] : '…'} · ${nL} LONG`;
   if (!box.open) return;
   const dg = digestData(all); if (!dg) return;
   const sent = S.fired['dg-' + today()];
@@ -1643,8 +1642,8 @@ function digestCheck() {
   if (new Date().getHours() < dgH() || S.fired[key]) return;
   for (const x in S.fired) if (/^(dg|zone)-/.test(x) && now - S.fired[x] > 7 * 864e5) delete S.fired[x];
   const dg = digestData(); if (!dg) return;
-  S.fired[key] = now; S.log.unshift({ t: now, msg: `☀️ Bản tin hôm nay: ${dg.nL} tín hiệu LONG, ${dg.nS} tín hiệu SHORT.` }); S.log = S.log.slice(0, 100); save();
-  push('☀️ Bản tin hôm nay', `${dg.nL} tín hiệu LONG, ${dg.nS} tín hiệu SHORT. Mở app để xem 3 lệnh đáng chú ý nhất mỗi phía.`, 'digest');
+  S.fired[key] = now; S.log.unshift({ t: now, msg: `☀️ Bản tin hôm nay: ${dg.nL} lời khuyên LONG.` }); S.log = S.log.slice(0, 100); save();
+  push('☀️ Bản tin hôm nay', `${dg.nL} lời khuyên LONG. Mở app để xem các mã đáng chú ý nhất.`, 'digest');
   if (s.dgOn && tgReady()) telegram(digestText(dg));
   if (view === 'ideas') renderIdeas();
 }
@@ -1818,12 +1817,12 @@ function dxWhy(L) {
 }
 // Nút ở đầu phần chi tiết mỗi mã, kèm sẵn % của hai phía
 function dxBtn(g) {
-  const q = [true, false].map(L => { const s = dxSide(g.id, L); return s.p != null ? `<b class="${s.model ? Q.dxVerdict(s.ev).c : ''}">${L ? 'Long' : 'Short'} ${Math.round(s.p * 100)}%${s.model ? '' : ' (tỷ lệ chung)'}</b>` : ''; }).filter(Boolean);
+  const q = [true].map(L => { const s = dxSide(g.id, L); return s.p != null ? `<b class="${s.model ? Q.dxVerdict(s.ev).c : ''}">Long ${Math.round(s.p * 100)}%${s.model ? '' : ' (tỷ lệ chung)'}</b>` : ''; }).filter(Boolean);
   return `<button type="button" class="dxbtn" data-act="dx">🔍 Kiểm tra mã: khả năng thắng${q.length ? `<small>${q.join(' · ')}</small>` : ''}</button>`;
 }
 const DX_ERR = { x: 'Giá đã chạm mức cắt lỗ của kế hoạch phía này: không vào.', past: 'Giá đã chạy qua vùng vào của phía này: không đuổi theo, chờ kế hoạch mới.', data: 'Chưa đủ dữ liệu giá để lập kế hoạch cho phía này.', few: 'Chưa đủ lệnh quá khứ để ước tính (cần ít nhất 30 lệnh).', noscore: 'Chưa có số liệu.', old: 'Chưa có số liệu theo cách tính mới.' };
 function dxCard(s) {
-  const L = s.L, hd = `<div class="dxh"><b class="${L ? 'up' : 'dn'}">${L ? 'LONG' : 'SHORT'}</b><span class="small mute">${s.lv ? sigLabel({ level: s.lv, L }) : 'chưa có tín hiệu'}${s.sc != null ? ` · điểm ${s.sc}` : ''}</span></div>`;
+  const L = s.L, hd = `<div class="dxh"><b class="${L ? 'up' : 'dn'}">${L ? 'LONG' : 'SHORT'}</b><span class="small mute">${s.lv ? sigLabel({ level: s.lv, L }) : 'chưa có lời khuyên Long'}${s.sc != null ? ` · điểm ${s.sc}` : ''}</span></div>`;
   if (s.p == null) return `<div class="dxs">${hd}<p class="small ${s.err === 'noscore' || s.err === 'old' ? 'mute' : 'warn'}" style="margin:0">${DX_ERR[s.err] || DX_ERR.data}</p></div>`;
   const P = Math.round(s.p * 100), BE = Math.round(s.be * 100), v = s.model ? Q.dxVerdict(s.ev) : { c: 'warn', t: 'tỷ lệ chung' }, pl = s.pl, rf = s.rf ?? pl.rr[0], ef = s.ef ?? pl.entry;
   const r$ = risk$(), e$ = s.ev * r$;
@@ -1841,19 +1840,19 @@ function dxCard(s) {
 function dxHTML(id) {
   const g = signalOf(id);
   if (!g) return `<p class="mute">${D.scanning ? 'Đang quét toàn sàn, mã này sẽ có dữ liệu sau ít phút.' : `Chưa có dữ liệu nến của ${esc(id)}.`}</p>`;
-  const SS = [dxSide(id, true), dxSide(id, false)], sc = S.score, ok = SS.filter(s => s.p != null);
+  const SS = [dxSide(id, true)], sc = S.score, ok = SS.filter(s => s.p != null);
   const need = SS.find(s => s.err === 'noscore' || s.err === 'old');
   const ask = !need ? '' : scoreBusy ? `<div class="warnbox">Đang chấm điểm tín hiệu trên dữ liệu quá khứ: <span id="dxProg">${esc(scoreProg)}</span></div>`
     : `<div class="warnbox">${need.err === 'noscore' ? 'App cần chấm điểm tín hiệu trên dữ liệu quá khứ trước khi kiểm tra (khoảng 1–2 phút).' : 'Bảng điểm hiện có được chấm theo cách tính cũ, nên chưa có số liệu cho phía chưa có tín hiệu. Chấm lại một lần (khoảng 1–2 phút).'}
       <div class="row" style="margin-top:6px"><button type="button" class="sm pri" id="dxRun">Chấm điểm ngay</button></div></div>`;
   // Sự kiện mà con số chưa tính: hủy niêm yết, ngừng hợp đồng, nhãn theo dõi, tin vĩ mô Mỹ sắp ra
-  const fl = flagOf(id), dead = !!(fl && fl.del), rw = [...new Set([...riskWarns(id, true), ...riskWarns(id, false)])];
+  const fl = flagOf(id), dead = !!(fl && fl.del), rw = [...new Set(riskWarns(id, true))];
   const warnB = rw.length ? `<div class="warnbox">${rw.map(w => '⚠ ' + esc(w)).join('<br>')}<br><span class="small">Khả năng thắng ở trên chưa tính các sự kiện này.</span></div>` : '';
   const good = ok.filter(s => s.model && s.ev > 0.05).sort((a, b) => b.ev - a.ev), best = dead ? null : good[0];
   const concl = !ok.length ? '' : dead ? `<div class="warnbox dxc">⛔ Không nên mở lệnh mới với ${esc(id)} vì Binance ${fl.del > Date.now() ? 'sắp hủy' : 'đã hủy'} niêm yết, dù con số ở trên thế nào.</div>` : best
-    ? `<div class="okbox dxc">${good.length > 1 ? 'Cả hai phía đều có lợi thế trên số liệu quá khứ, phía' : 'Nếu vào lệnh, phía'} <b>${best.L ? 'LONG' : 'SHORT'}</b> ${good.length > 1 ? 'tốt hơn' : 'có lợi thế'}: khả năng thắng ${pct(best.p)}, cần trên ${pct(best.be)} mới có lãi. Vẫn có thể thua; luôn đặt cắt lỗ ngay khi vào lệnh.</div>`
-    : !ok.some(s => s.model) ? `<div class="warnbox dxc">Bảng điểm chưa đủ dữ liệu để tính riêng cho mã này, nên app chưa kết luận phía nào có lợi thế. Người mới nên đứng ngoài, chờ tín hiệu tốt hơn.</div>`
-    : `<div class="warnbox dxc">${ok.length > 1 ? 'Cả hai phía' : `Phía ${ok[0].L ? 'Long' : 'Short'}`} chưa có lợi thế: khả năng thắng chưa vượt rõ mức cần để có lãi. Người mới nên đứng ngoài, chờ tín hiệu tốt hơn.</div>`;
+    ? `<div class="okbox dxc">Nếu vào lệnh, phía <b>LONG</b> có lợi thế: khả năng thắng ${pct(best.p)}, cần trên ${pct(best.be)} mới có lãi. Vẫn có thể thua; luôn đặt cắt lỗ ngay khi vào lệnh.</div>`
+    : !ok.some(s => s.model) ? `<div class="warnbox dxc">Bảng điểm chưa đủ dữ liệu để tính riêng cho mã này, nên app chưa kết luận lời khuyên Long. Người mới nên đứng ngoài, chờ tín hiệu tốt hơn.</div>`
+    : `<div class="warnbox dxc">Phía Long chưa có lợi thế: khả năng thắng chưa vượt rõ mức cần để có lãi. Người mới nên đứng ngoài, chờ tín hiệu tốt hơn.</div>`;
   const ck = best ? ckPlan(id, best.L, best.pl) : null, sd = best ? (best.L ? 'long' : 'short') : '';
   const lr = lrSet(), dx = dxSet(), src = new Set(ok.map(s => s.src)), notes = ['Thắng nghĩa là giá chạm chốt lời 1 trước khi chạm cắt lỗ, nếu giữ lệnh tới khi chạm một trong hai mức (app theo dõi tối đa 30 ngày; phần lớn lệnh chạm trong vài ngày). Khả năng thắng và mức cần đều tính tại giá vào dự kiến: giá hiện tại khi đang trong vùng vào, mép vùng khi chờ giá. Mức cần để có lãi đã tính phí Binance (Futures 0.05%, Spot 0.1% mỗi chiều).'];
   if (src.has('sig') && lr) notes.push(`Phía có tín hiệu LONG/SHORT dùng đúng con số trên bảng Tín hiệu, học từ ${nVi(lr.n)} lệnh có tín hiệu trong quá khứ.`);
@@ -1929,7 +1928,7 @@ function detail(g) {
     ${flagBox(g.id)}${fwNote(g)}${macBox()}${ckDetail(g)}
     ${winBox(g)}${dcaHtml(dcaOf(g), g.id, 'board')}
     <p style="margin:0">${explain(g)}</p>
-    <div class="sides">${['long', 'short'].map(sd => sideBox(g.a, g.id, sd, sd === g.side && g.level > 0)).join('')}</div>
+    <div class="sides">${sideBox(g.a, g.id, 'long', g.level > 0)}</div>
     ${capBox(g.id)}
     ${extTable(g.id)}
     ${sfBox(g.id)}
@@ -2575,8 +2574,8 @@ function sigTrack() {
   const busy = new Set(SIG.open.map(e => e.id));
   for (const id of Object.keys(D.analysis)) {
     if (busy.has(id) || isIdx(id)) continue;
-    const g = signalOf(id); if (!g || g.level < 2 || (g.st[0] !== 'in' && g.st[0] !== 'wait')) continue;
-    const key = id + (g.L ? 'L' : 'S');
+    const g = signalOf(id); if (!g || !g.L || g.level < 2 || (g.st[0] !== 'in' && g.st[0] !== 'wait')) continue;
+    const key = id + 'L';
     if (SIG.last[key] && now - SIG.last[key] < DAY) continue;
     const pl = g.plan;
     SIG.open.push({ id, t: now, L: g.L, lv: g.level, p0: g.price, eLo: pl.eLo, eHi: pl.eHi, sl: pl.sl, tp: pl.targets[0], tol: pl.atr * 0.15, fee: g.L && !isFut(id) ? Q.FEE.spot : Q.FEE.fut, lt: lightOf(g).c, big: isBig(id) ? 1 : 0 });
@@ -2826,7 +2825,7 @@ function notifyMany(items) {
   S.log = S.log.slice(0, 100); save();
   const tags = items.map(i => i.tag).join(', ');
   toast(`🔔 ${items.length} tín hiệu mới: ${tags}. Xem ở thẻ Tín hiệu.`);
-  push(`${items.length} tín hiệu Long/Short mới`, tags, 'sig-batch');
+  push(`${items.length} lời khuyên Long mới`, tags, 'sig-batch');
   const body = items.slice(0, 15).map(i => i.msg).join('\n\n') + (items.length > 15 ? `\n\n…và ${items.length - 15} mã khác, xem trong app.` : '');
   telegram(`Quantum Oracle: ${items.length} tín hiệu mới\n\n` + body);
 }
@@ -2835,20 +2834,18 @@ function checkAlerts() {
   const s = S.settings, sigs = [];
   for (const id of Object.keys(D.analysis)) {
     const c = Q.makeCoin(id), a = D.analysis[id]; if (!a) continue; const p = price(c.id);
-    if (!$('qlBoard') && s.sigOn && a.verdict !== 'wait') {
-      const L = a.verdict === 'long', sc = L ? a.scoreL : a.score, conf = L ? a.stateL === 'confirmed' : a.state === 'collapsed';
+    if (!$('qlBoard') && s.sigOn && a.verdict === 'long') {
+      const L = true, sc = a.scoreL, conf = a.stateL === 'confirmed';
       if (sc >= s.sigScore || conf) {
-        const key = `sig-${id}-${a.verdict}`;
+        const key = `sig-${id}-long`;
         if (due(key, 8)) {
-          const pl = plan4h(a, a.verdict), f = forecasts(id)[0][1], g = signalOf(id), w = g && g.L === L && wp(g);
-          sigs.push({ key, tag: `${L ? 'LONG' : 'SHORT'} ${id}`, msg: `${L ? 'LONG' : 'SHORT'} ${id} (điểm ${sc}${conf ? ', đã xác nhận' : ''}): vào ${fmtZ(pl.eLo, pl.eHi)}, cắt lỗ ${fmtP(pl.sl)}, chốt lời ${pl.targets.slice(0, 2).map(fmtP).join(' / ')}.${pl.wide ? ` ⚠ Biến động rất mạnh, cắt lỗ cách giá vào ${pl.slPct.toFixed(0)}%.` : ''} Tiên đoán 24h ${fmtP(f.median)} (80%: ${fmtP(f.r80[0])}–${fmtP(f.r80[1])}).${w && w.model ? ` Tỷ lệ thắng ~${Math.round(w.p * 100)}% (chạm chốt lời 1 trước cắt lỗ; cần trên ${Math.round(w.be * 100)}% mới có lãi).` : ''}` });
+          const pl = plan4h(a, 'long'), f = forecasts(id)[0][1], g = signalOf(id), w = g && g.L && wp(g);
+          sigs.push({ key, tag: `LONG ${id}`, msg: `LONG ${id} (điểm ${sc}${conf ? ', đã xác nhận' : ''}): vào ${fmtZ(pl.eLo, pl.eHi)}, cắt lỗ ${fmtP(pl.sl)}, chốt lời ${pl.targets.slice(0, 2).map(fmtP).join(' / ')}.${pl.wide ? ` ⚠ Biến động rất mạnh, cắt lỗ cách giá vào ${pl.slPct.toFixed(0)}%.` : ''} Tiên đoán 24h ${fmtP(f.median)} (80%: ${fmtP(f.r80[0])}–${fmtP(f.r80[1])}).${w && w.model ? ` Tỷ lệ thắng ~${Math.round(w.p * 100)}% (chạm chốt lời 1 trước cắt lỗ; cần trên ${Math.round(w.be * 100)}% mới có lãi).` : ''}` });
         }
       }
     }
     if (a.scanned) continue;
     if ($('qlBoard')) continue;
-    if (a.score >= s.alScore) notify('score-' + c.id, `${c.id}: Điểm Xác Suất Đỉnh ${a.score} vượt ngưỡng ${s.alScore}.`);
-    if (s.alCollapse && a.state === 'collapsed' && prevState[c.id] !== 'collapsed') notify('col-' + c.id, `${c.id}: tín hiệu chuyển sang “Đã sụp đổ” (nến đóng cửa xác nhận).`);
     prevState[c.id] = a.state;
     if (a.scoreL >= s.alScore) notify('scoreL-' + c.id, `${c.id}: Điểm Xác Suất Đáy ${a.scoreL} vượt ngưỡng ${s.alScore}, cân nhắc kế hoạch Long.`);
     if (s.alCollapse && a.stateL === 'confirmed' && prevState['L' + c.id] !== 'confirmed') notify('conf-' + c.id, `${c.id}: đáy đã xác nhận (nến đóng cửa vượt đỉnh nến tạo đáy).`);
@@ -2905,7 +2902,7 @@ function summary(js) {
 let jEdit = null;
 function openJ(e) {
   jEdit = e?.id || null;
-  $('jCoin').value = e?.coin || selCoin; $('jDir').value = e?.dir || 'short'; $('jEntry').value = e?.entry ?? ''; $('jSL').value = e?.sl ?? ''; $('jTP').value = e?.tp ?? ''; $('jExit').value = e?.exit ?? ''; $('jDate').value = e?.date || today();
+  $('jCoin').value = e?.coin || selCoin; $('jDir').value = e?.dir || 'long'; $('jEntry').value = e?.entry ?? ''; $('jSL').value = e?.sl ?? ''; $('jTP').value = e?.tp ?? ''; $('jExit').value = e?.exit ?? ''; $('jDate').value = e?.date || today();
   $('jWhy').value = e?.why || ''; $('jOut').value = e?.out || ''; $('jEmo').value = e?.emotion || ''; $('jImg').value = '';
   document.querySelectorAll('#jSigs input').forEach(x => x.checked = !!e?.signals?.includes(x.value));
   document.querySelectorAll('#jMists input').forEach(x => x.checked = !!e?.mistakes?.includes(x.value));
@@ -3031,7 +3028,7 @@ function renderSearch() {
   $('sRes').innerHTML = ids.length ? ids.map(id => {
     const t = D.tick[id], a = D.analysis[id], w = S.watch.includes(id);
     return `<div class="li"><div class="grow"><b>${esc(id)}</b>${futTag(id)} <span class="small mute">${fmtP(t?.price)}</span> <b class="small ${cls(t?.ch24)}">${fmtPct(t?.ch24)}</b>
-      ${a ? `<div class="small"><span class="dn">Đỉnh ${a.score}</span> · <span class="up">Đáy ${a.scoreL}</span> · <span class="verdict ${a.verdict}">${VERDICT[a.verdict]}</span></div>` : ''}</div>
+      ${a ? `<div class="small"><span class="up">Đáy ${a.scoreL}</span> · <span class="verdict ${verdictOf(a)}">${VERDICT[verdictOf(a)]}</span></div>` : ''}</div>
       <button class="sm" data-view="${esc(id)}">Xem</button><button class="sm ${w ? '' : 'pri'}" data-watch="${esc(id)}">${w ? 'Bỏ theo dõi' : '+ Theo dõi'}</button></div>`;
   }).join('') : '<p class="mute">Không có mã nào khớp.</p>';
 }
@@ -3288,7 +3285,7 @@ function t4Due(now) {
   return now - L.t >= Q.T4_EVERY - 5e3;
 }
 function t4Tick() {   // bản 21.10: không chờ bảng tín hiệu tải xong
-  if (!$('t4Box')) return;
+  if (!$('t4Box') || $('qlBoard')) return;
   if (T4.busy || t4Sim() || !t4Due(Date.now())) return renderT4();
   t4Run();
 }
@@ -3672,6 +3669,7 @@ function rlPaint() {
 }
 const rlDue = () => (!RL.r || rlSlot(RL.r.t) !== rlSlot(Date.now())) && (!RL.tryAt || Date.now() - RL.tryAt >= 60e3);
 function rlTick() {   // mỗi 5 giây: vẽ lại; tab 28 coin làm mới mỗi phút, tab Top 30 phút / 4 giờ đo lại mỗi 5 phút, chỉ khi bảng mở và app ở phía trước
+  if ($('qlBoard')) return;
   const b = $('rlBox'); if (!b) return;
   if (!b.open || document.hidden) return rlPaint();
   const t = rlTab();
@@ -3776,6 +3774,7 @@ function fwSync() {
 }
 async function fwLoad() {
   const c = FWC;
+  if ($('qlBoard') || !$('fwBox')) return;
   if (!D.live || c.st === 'busy' || pdStopLeft() > 0) return fwPaint();
   c.st = 'busy'; c.tryAt = Date.now(); fwPaint();
   const F = FW.FAPI, get = async u => { try { return await Q.getJSON(u, 15000); } catch (e) { if (/HTTP (418|429)/.test(e && e.message)) e.limit = true; throw e; } };
@@ -3955,6 +3954,7 @@ async function r1425Scan() {
 }
 const r1425Due = () => (!R1425C.r || Date.now() - R1425C.r.t >= 5 * 60e3) && (!R1425C.tryAt || Date.now() - R1425C.tryAt >= 60e3);
 function r1425Tick() {
+  if ($('qlBoard')) return;
   const b = $('r1425Box'); if (!b) return;
   if (b.open && D.live && !document.hidden && pdStopLeft() <= 0 && R1425C.st !== 'busy' && r1425Due()) return r1425Scan();
   r1425Paint();
@@ -4172,10 +4172,19 @@ if ($('r1425Box')) {
     if (o) { R1425C.html = ''; r1425Tick(); }
   });
 }
-r1425Paint();
+if ($('r1425Box') && !$('qlBoard')) r1425Paint();
 skinApply();   // bản 21.26: khớp giao diện với lựa chọn đã lưu
-renderT4();
-t4Tick();   // bản 21.10: bắt đầu ngay khi mở app; danh sách lần trước đã hiện ở dòng trên
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ($('t4Box') && !$('qlBoard')) { renderT4(); t4Tick(); }
+try { window.QO_LEV = { of: levOf, at: LEV26.at }; } catch {}
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const hadSw = !!navigator.serviceWorker.controller;
+  let swReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSw || swReloaded) return;
+    swReloaded = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 go(); load(); schedule();
 }

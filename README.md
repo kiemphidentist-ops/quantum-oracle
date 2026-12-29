@@ -2,12 +2,12 @@
 
 Web app (PWA) bảng tín hiệu Long cho hợp đồng USDT-M vĩnh cửu trên Binance. HTML, CSS và JavaScript thuần, không cần build.
 
-- Bảng Tín hiệu chỉ hiện **Long mạnh** và **Long**, xếp theo điểm mô hình trong `data/long_model.json`. Đổi file này là đổi trọng số, ngưỡng và số liệu kiểm tra, không cần sửa code.
+- Thẻ Tín hiệu là **Lời khuyên Long**: mỗi mục là một lời khuyên sau nghiên cứu, không phải danh sách Short. Mặc định chỉ hạng Long mạnh qua cổng `recommendation` trong `data/long_model.json`; hạng yếu hơn nằm ở danh sách đang theo dõi. Có thể thêm `regime_filter` để chỉ đưa lời khuyên khi điều kiện thị trường đang mở; app tự tính lại từ nến 1 giờ đã đóng. Đổi file này là đổi trọng số, ngưỡng và số liệu kiểm tra, không cần sửa code.
 - Kế hoạch mỗi mã: vào lệnh 1x Isolated, 3 bậc DCA, cắt lỗ bảo vệ, trailing sau khi giá đạt mức kích hoạt, giữ tối đa số ngày trong cấu hình.
 - Tự làm mới mỗi 5 phút trên trình duyệt. Điểm chỉ tính lại khi nến 1 giờ đóng. Nến và đặc trưng được lưu theo giờ đã đóng để không gọi lại Binance trong cùng một giờ.
 - Netlify tự đưa bản mới lên mỗi khi nhánh `main` có commit mới (cấu hình trong `netlify.toml`).
 - Dữ liệu lấy từ API công khai của Binance. App không cần và không lưu mật khẩu, mã 2FA hay API key.
-- Mỗi bản phát hành đổi tên bộ nhớ đệm trong `sw.js` để điện thoại nhận bản mới. `data/long_model.json` luôn lấy mạng trước.
+- Mỗi bản phát hành đổi tên bộ nhớ đệm trong `sw.js` để điện thoại nhận bản mới. Vỏ app lấy lại với `cache: 'no-cache'`; trang đang mở tự tải lại một lần khi service worker mới nắm quyền. `data/long_model.json` luôn lấy mạng trước.
 - Kiểm tra điểm, hạng và kế hoạch: `node scripts/check-quantum-long.js`. Vector ql-1 gắn với `scripts/ql1_model.json`, nên thay `data/long_model.json` không làm hỏng bài kiểm vector.
 
 ## Giao dịch thử và bảng điểm

@@ -435,7 +435,7 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .dkpi .k{color:var(--mute)}
 .board:not(.cmp) .dkpi{display:none}
 .ext tr.sh td{background:#1fcf7a0a}
-@media(max-width:699px){.bdh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+@media(max-width:699px){.bdh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#v-ideas .bdh{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}}
 @media(max-width:1279px){
   .board.cmp .br{grid-template-areas:"top top" "e sl" "tp tp" "st st" "rg rg";contain-intrinsic-size:auto 190px}
   .board.cmp .br.lt-r{grid-template-areas:"top top" "why why" "e sl" "tp tp" "st st" "rg rg"}
@@ -859,8 +859,29 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .qlgrid span{display:block;color:var(--mute);font-size:12px}
 .qlgrid b{font-size:14.5px}
 .qlrule{margin:0;line-height:1.45}
-.qlmore{border-top:1px dashed var(--line);padding-top:8px}
+.qlrec{margin:0;font-weight:650;line-height:1.4}
+.qlmore{border-top:1px dashed var(--line);padding-top:8px;display:grid;gap:8px}
+.qlmore h4{margin:6px 0 0}
 .qlmore ul{margin:4px 0 0;padding-left:18px}
+.qlrow.watch{border-left-color:var(--mute);opacity:.96}
+.qlwatch{margin-top:12px}
+.qlwatch summary{cursor:pointer;font-weight:650}
+.qlbars{display:grid;gap:6px}
+.qlbar{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.qlbar i{display:block;height:8px;border-radius:99px;background:var(--up)}
+.qlbar.dn i{background:var(--dn)}
+.qlfc{display:flex;flex-wrap:wrap;gap:6px 10px;background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:13px}
+.qlfc b{flex:1 0 100%}
+.qldca{font-size:12px}
+.qlrungs{display:grid;gap:8px}
+.qlrungcard{background:var(--panel2);border-radius:12px;padding:8px 10px;display:grid;gap:6px}
+.qlrungtop{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.qlrungtop b{margin-right:auto}
+.qlrungrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.qlrungrid div{background:var(--panel);border-radius:8px;padding:6px 8px}
+.qlrungrid span{display:block;color:var(--mute);font-size:11.5px}
+.qlrungrid b{font-size:13.5px;overflow-wrap:anywhere}
+.qlresearch{margin:8px 0}
 .qlempty{padding:16px;border:1px dashed var(--line);border-radius:12px;text-align:center}
 .qlstats{margin-top:8px}
 .qlstats summary{cursor:pointer;font-weight:650}
