@@ -37,6 +37,8 @@ const S = {
   btcHour: 0
 };
 
+const REGIME_LOOKBACK_MS = 168 * HOUR;
+
 function utc7(ms) {
   if (!ms) return '—';
   const d = new Date(+ms + 7 * 3600000);
@@ -296,11 +298,11 @@ function scoreLive(cfg, hourKey) {
 }
 
 function applySnapshot(cfg) {
-  const rows = QL.snapshotRows(cfg).map(s => {
+  const rows = QL.retierRows(QL.snapshotRows(cfg).map(s => {
     const plan = QL.planOf(s.entry, 0, cfg.plan, S.rung);
     return { ...s, plan, maxLoss: plan.maxLoss, dca: s.dca || plan.dca, stop: s.stop, arm: s.arm, entry: s.entry, trail_arm_pct: cfg.plan.trail_arm_pct };
-  });
-  S.regime = QL.snapshotRegime(cfg);
+  }), cfg);
+  if (!S.regime) S.regime = QL.snapshotRegime(cfg);
   S.rows = S.regime.allowed ? rows : QL.demoteStrong(rows, cfg);
   S.snapshot = true;
   S.live = false;
@@ -309,8 +311,9 @@ function applySnapshot(cfg) {
 
 function applyLastLive() {
   if (!S.lastLive || !S.lastLive.rows || !S.lastLive.rows.length) return false;
-  S.regime = S.lastLive.regime || S.regime;
-  S.rows = S.lastLive.rows.map(r => ({ ...r }));
+  let rows = S.lastLive.rows.map(r => ({ ...r }));
+  if (S.cfg) rows = QL.retierRows(rows, S.cfg);
+  S.rows = S.regime && S.regime.allowed === false ? QL.demoteStrong(rows, S.cfg) : rows;
   S.snapshot = false;
   S.live = false;
   S.stale = true;
@@ -344,6 +347,20 @@ async function loadBtcBars(cfg, hourKey) {
   return S.btcBars;
 }
 
+async function loadBtc7dLive(cfg, now = Date.now()) {
+  const base = cfg.data.base;
+  const then = now - REGIME_LOOKBACK_MS;
+  const tickP = getJSON(`${base}/fapi/v1/ticker/price?symbol=BTCUSDT`).then(x => +x.price);
+  const klP = getJSON(`${base}/fapi/v1/klines?symbol=BTCUSDT&interval=1m&startTime=${then - 120000}&endTime=${then + 60000}&limit=5`);
+  const [btcNow, kl] = await Promise.all([tickP, klP]);
+  const btcThen = QL.priceAtTime(kl, then);
+  if (!(btcNow > 0) || !(btcThen > 0)) {
+    const e = new Error('btc 7d');
+    throw e;
+  }
+  return { btcNow, btcThen, at: now, thenAt: then };
+}
+
 async function computeLiveRegime(cfg, hourKey) {
   const spec = QL.regimeSpec(cfg);
   if (spec.rule === 'none') {
@@ -351,6 +368,12 @@ async function computeLiveRegime(cfg, hourKey) {
     return S.regime;
   }
   try {
+    if (spec.rule === 'btc_7d_up') {
+      const live = await loadBtc7dLive(cfg, Date.now());
+      const ev = QL.evalRegime(spec.rule, live);
+      S.regime = { ...ev, src: 'live', at: live.at, thenAt: live.thenAt };
+      return S.regime;
+    }
     const needBtc = /btc_/.test(spec.rule);
     const btcBars = needBtc ? await loadBtcBars(cfg, hourKey) : (S.feat.BTCUSDT && S.btcBars) || null;
     const ev = QL.evalRegime(spec.rule, { btcBars: needBtc ? btcBars : S.btcBars, eligible: eligibleFeats(cfg, hourKey) });
@@ -383,12 +406,13 @@ async function refresh(full) {
     await loadMeta(cfg, now);
     await loadMarket(cfg);
     const hourKey = closedHourKey(now);
+    await computeLiveRegime(cfg, hourKey);
     const syms = candidates(cfg, now);
     const missing = QL.symbolsNeedingFeatures(syms, S.feat, cfg, hourKey);
     let failed = [];
     if (missing.length) failed = await featuresForHour(cfg, missing, hourKey);
     S.hourKey = hourKey;
-    await computeLiveRegime(cfg, hourKey);
+    if (!(S.regime && S.regime.src === 'live' && S.regime.ok)) await computeLiveRegime(cfg, hourKey);
     const usable = syms.filter(sym => QL.packUsable(S.feat[sym], cfg, hourKey));
     if (S.rateStop) {
       if (usable.length) {
@@ -409,6 +433,9 @@ async function refresh(full) {
     }
   } catch (e) {
     const cfg = S.cfg || await loadConfig().catch(() => S.cfg);
+    if (cfg) await computeLiveRegime(cfg, closedHourKey()).catch(() => {
+      S.regime = { rule: QL.regimeSpec(cfg).rule, allowed: false, ok: false, src: 'live-fail' };
+    });
     fallbackBoard(cfg, e && e.limit ? 'Binance đang giới hạn số lượt gọi. Hiện kết quả đã lưu gần nhất.' : 'Không tải được Binance. Hiện ảnh chụp lúc phát hành mô hình.');
   }
   S.loading = false; S.busy = false;
@@ -742,6 +769,10 @@ function paint() {
     if (S.stale) bits.push(`Đang hiện kết quả trực tiếp lần trước lúc ${utc7(S.lastLive && S.lastLive.at)}, chưa phải điểm giờ hiện tại.`);
     if (S.err) bits.push(S.err);
     if (S.warn) bits.push(S.warn);
+    if (S.regime && S.regime.rule === 'btc_7d_up' && S.regime.ok && isFinite(S.regime.value)) {
+      const pct = (S.regime.value * 100);
+      bits.push(`BTC 7 ngày đo lùi 168 giờ từ lúc này: ${pct > 0 ? '+' : ''}${pct.toFixed(2)}% (${S.regime.allowed ? 'đang mở' : 'đang đóng'}).`);
+    }
     if (S.regime && S.regime.allowed === false) {
       bits.push(S.regime.ok === false
         ? 'Chưa tính được điều kiện thị trường cho lời khuyên Long, nên tạm không đưa lời khuyên.'
@@ -825,6 +856,10 @@ async function boot() {
   try {
     const cfg = await loadConfig();
     if (!(+localStorage.getItem('ql.rung') > 0)) S.rung = 150;
+    S.regime = QL.snapshotRegime(cfg);
+    applySnapshot(cfg);
+    paint();
+    await computeLiveRegime(cfg, closedHourKey());
     applySnapshot(cfg);
     paint();
   } catch {
