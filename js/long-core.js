@@ -219,9 +219,31 @@ function regimeSpec(cfg) {
   const rule = rf && rf.rule ? String(rf.rule) : 'none';
   return {
     rule,
-    open_allowed: rf && typeof rf.open_allowed === 'boolean' ? rf.open_allowed : null,
     fromConfig: !!rf
   };
+}
+
+function priceAtTime(klines, t) {
+  if (!finite(t)) return NaN;
+  let best = null;
+  for (const k of klines || []) {
+    if (!k) continue;
+    const t0 = +k[0], t1 = +k[6];
+    const close = +k[4], open = +k[1];
+    if (finite(t0) && finite(t1) && t0 <= t && t <= t1) {
+      if (open > 0 && close > 0 && t1 > t0) {
+        const f = Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
+        return open + (close - open) * f;
+      }
+      if (close > 0) return close;
+      if (open > 0) return open;
+    }
+    if (finite(t0) && t0 <= t && (!best || t0 > +best[0])) best = k;
+  }
+  if (!best) return NaN;
+  if (t - +best[6] > 120000) return NaN;
+  const close = +best[4], open = +best[1];
+  return close > 0 ? close : (open > 0 ? open : NaN);
 }
 
 function btcCloses(bars) {
@@ -245,12 +267,14 @@ function evalRegime(rule, ctx) {
     return s / n;
   };
   const sma720 = sma(720);
-  const btc7 = closes.length >= 169 && closes[closes.length - 169] > 0 ? last / closes[closes.length - 169] - 1 : NaN;
+  const btcNow = ctx && finite(+ctx.btcNow) ? +ctx.btcNow : NaN;
+  const btcThen = ctx && finite(+ctx.btcThen) ? +ctx.btcThen : NaN;
+  const btc7 = btcNow > 0 && btcThen > 0 ? btcNow / btcThen - 1 : NaN;
   const above = finite(last) && finite(sma720) ? last > sma720 : null;
   const fail = detail => ({ rule: r, allowed: false, ok: false, detail });
   if (r === 'btc_7d_up') {
     if (!finite(btc7)) return fail('btc_7d');
-    return { rule: r, allowed: btc7 > 0, ok: true, detail: 'btc_7d', value: btc7 };
+    return { rule: r, allowed: btc7 > 0, ok: true, detail: 'btc_7d', value: btc7, now: btcNow, then: btcThen };
   }
   if (r === 'btc_above_sma30') {
     if (above == null) return fail('sma30');
@@ -283,10 +307,17 @@ function evalRegime(rule, ctx) {
 function snapshotRegime(cfg) {
   const spec = regimeSpec(cfg);
   if (spec.rule === 'none') return { rule: 'none', allowed: true, ok: true, src: 'none' };
-  if (spec.open_allowed === true || spec.open_allowed === false) {
-    return { rule: spec.rule, allowed: spec.open_allowed, ok: true, src: 'snapshot' };
-  }
-  return { rule: spec.rule, allowed: false, ok: false, src: 'snapshot-missing' };
+  return { rule: spec.rule, allowed: false, ok: false, src: 'pending-live' };
+}
+
+function retierRows(rows, cfg) {
+  const scored = (rows || []).map(r => ({ symbol: r.symbol, score: r.score }));
+  const ranked = flattenTiers(assignTiers(scored, cfg && cfg.tiers));
+  const by = new Map((rows || []).map(r => [r.symbol, r]));
+  return ranked.map(x => {
+    const src = by.get(x.symbol) || {};
+    return { ...src, rank: x.rank, tier: x.tier, label: x.label, demoted: false };
+  });
 }
 
 function demoteStrong(rows, cfg) {
@@ -506,6 +537,14 @@ function universeAfterBars(feat, uni) {
   return true;
 }
 
+function defaultRungUsd(cfg) {
+  const rs = cfg && cfg.research_summary;
+  if (rs && finite(+rs.rung_usd) && +rs.rung_usd > 0) return +rs.rung_usd;
+  const p = cfg && cfg.plan;
+  if (p && finite(+p.example_usd_per_rung) && +p.example_usd_per_rung > 0) return +p.example_usd_per_rung;
+  return 100;
+}
+
 function planOf(E, tick, plan, rungUsd) {
   const p = plan || {};
   const R = finite(rungUsd) && rungUsd > 0 ? rungUsd : (p.example_usd_per_rung || 100);
@@ -594,11 +633,11 @@ const API = {
   HOUR, DAY, floorHour, roundTick, transformValue, zScore, interpScore, trunc1,
   scoreFeatures, topContribs, signedContribs, closedBars, computeFeatures, fundingSum24, oiPoint,
   coinMeta, tickSizeOf, baseUniverseOk, fundingFilterOk, prefilterVolume, universeAfterBars,
-  planOf, assignTiers, flattenTiers, needsOI, snapshotRows,
+  defaultRungUsd, planOf, assignTiers, flattenTiers, needsOI, snapshotRows,
   featureNames, packUsable, symbolsNeedingFeatures,
   hourlySigma, volRange72, liqLong, ladderRows, ladderSafeAt, maxSafeLeverage, assumedMmr,
   recommendationSpec, recentWindowKey, recentTierPnl, splitRecommendations,
-  median, regimeSpec, evalRegime, snapshotRegime, demoteStrong
+  median, regimeSpec, evalRegime, snapshotRegime, demoteStrong, priceAtTime, retierRows
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;

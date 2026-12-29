@@ -87,6 +87,18 @@ near('arm before DCA', plan.arm, E * (1 + cfg.plan.trail_arm_pct / 100), 1e-9);
 near('max loss per 100 rung', plan.maxLoss, cfg.plan.max_loss_usd_per_100_rung, 0.05);
 ok('plan leverage from config', plan.leverage === cfg.plan.leverage);
 ok('three DCA levels', plan.dca.length === 3);
+ok('plan DCA count follows config', QL.planOf(E, 0.01, { ...cfg.plan, dca_pct: [-10, -20] }, 100).dca.length === 2);
+ok('plan supports four DCA levels', QL.planOf(E, 0.01, { ...cfg.plan, dca_pct: [-8, -16, -24, -32] }, 100).dca.length === 4);
+ok('plan with no DCA still prices entry and stop', QL.planOf(E, 0.01, { ...cfg.plan, dca_pct: [] }, 100).dca.length === 0);
+ok('default rung prefers research_summary.rung_usd', QL.defaultRungUsd({ research_summary: { rung_usd: 150 }, plan: { example_usd_per_rung: 100 } }) === 150);
+ok('default rung falls back to plan example', QL.defaultRungUsd({ plan: { example_usd_per_rung: 100 } }) === 100);
+ok('live default rung comes from file', QL.defaultRungUsd(live) === +(live.research_summary && live.research_summary.rung_usd > 0 ? live.research_summary.rung_usd : live.plan.example_usd_per_rung));
+ok('live DCA count matches file', QL.planOf(100, 0, live.plan, QL.defaultRungUsd(live)).dca.length === live.plan.dca_pct.length);
+ok('live max loss scales with file rung', (() => {
+  const a = QL.planOf(100, 0, live.plan, 100);
+  const b = QL.planOf(100, 0, live.plan, QL.defaultRungUsd(live));
+  return Math.abs(b.maxLoss - a.maxLoss * QL.defaultRungUsd(live) / 100) < 0.05;
+})());
 
 const plan2 = QL.planOf(E, 0.01, cfg.plan, 50);
 near('max loss scales with rung', plan2.maxLoss, plan.maxLoss / 2, 0.05);
@@ -135,8 +147,19 @@ const upBars = [];
 for (let i = 0; i < 800; i++) upBars.push([i, '1', '1', '1', String(100 + i), '1', i + 1, '1']);
 const dnBars = [];
 for (let i = 0; i < 800; i++) dnBars.push([i, '1', '1', '1', String(900 - i), '1', i + 1, '1']);
-ok('btc_7d_up true on rising closes', QL.evalRegime('btc_7d_up', { btcBars: upBars }).allowed === true);
-ok('btc_7d_up false on falling closes', QL.evalRegime('btc_7d_up', { btcBars: dnBars }).allowed === false);
+ok('btc_7d_up ignores closed 1h bars', QL.evalRegime('btc_7d_up', { btcBars: upBars }).allowed === false);
+ok('btc_7d_up true when live price is above price 168h earlier', QL.evalRegime('btc_7d_up', { btcNow: 110, btcThen: 100 }).allowed === true);
+ok('btc_7d_up false when live price is below price 168h earlier', QL.evalRegime('btc_7d_up', { btcNow: 90, btcThen: 100 }).allowed === false);
+ok('btc_7d_up fails closed without live prices', QL.evalRegime('btc_7d_up', {}).ok === false && QL.evalRegime('btc_7d_up', {}).allowed === false);
+const t0 = 1_700_000_000_000;
+const m1 = [
+  [t0 - 120000, '100', '101', '99', '100.5', '1', t0 - 60001],
+  [t0 - 60000, '100.5', '102', '100', '101.2', '1', t0 - 1],
+  [t0, '101.2', '103', '101', '102.4', '1', t0 + 59999]
+];
+ok('priceAtTime interpolates inside the 1m futures bar covering the lookback time', Math.abs(QL.priceAtTime(m1, t0 + 15000) - (101.2 + (102.4 - 101.2) * (15000 / 59999))) < 1e-9);
+ok('priceAtTime uses the open at the exact start of the lookback minute', QL.priceAtTime(m1, t0) === 101.2);
+ok('priceAtTime fails when lookback bar is missing', !isFinite(QL.priceAtTime([], t0)));
 ok('btc_above_sma30 true on rising closes', QL.evalRegime('btc_above_sma30', { btcBars: upBars }).allowed === true);
 ok('btc_below_sma30 true on falling closes', QL.evalRegime('btc_below_sma30', { btcBars: dnBars }).allowed === true);
 ok('sma rule fails closed without 720 bars', QL.evalRegime('btc_above_sma30', { btcBars: upBars.slice(0, 100) }).allowed === false);
@@ -147,7 +170,14 @@ ok('breadth24_lt50', QL.evalRegime('breadth24_lt50', { eligible: breadthLo }).al
 ok('mkt7d_up', QL.evalRegime('mkt7d_up', { eligible: [{ r7d: 0.1 }, { r7d: 0.2 }, { r7d: -0.01 }] }).allowed === true);
 ok('btc_and_breadth needs both', QL.evalRegime('btc_and_breadth', { btcBars: upBars, eligible: breadthHi }).allowed === true);
 ok('unknown rule not allowed', QL.evalRegime('nope', {}).allowed === false);
-ok('snapshot uses stored open_allowed', QL.snapshotRegime({ regime_filter: { rule: 'btc_7d_up', open_allowed: false } }).allowed === false);
+ok('snapshot does not trust stored open_allowed', QL.snapshotRegime({ regime_filter: { rule: 'btc_7d_up', open_allowed: true } }).allowed === false);
+ok('snapshot regime stays closed until live prices exist', QL.snapshotRegime({ regime_filter: { rule: 'btc_7d_up', open_allowed: true } }).ok === false);
+ok('regimeSpec ignores stored open_allowed', QL.regimeSpec({ regime_filter: { rule: 'btc_7d_up', open_allowed: true } }).open_allowed == null);
+const retiered = QL.retierRows([
+  { symbol: 'AAAUSDT', score: 99, tier: 'long', label: 'Long' },
+  { symbol: 'BBBUSDT', score: 91, tier: 'long', label: 'Long' }
+], cfg);
+ok('retier restores strong from score', retiered[0].tier === 'strong' && retiered[0].label === cfg.tiers[0].label);
 const gated = QL.splitRecommendations([{ symbol: 'AAAUSDT', score: 99, tier: 'strong', label: 'Long mạnh' }], cfg, { allowed: false });
 ok('closed regime yields no recommendations', gated.recs.length === 0);
 ok('closed regime demotes strong to watch', gated.watch[0].tier === 'long' && gated.watch[0].demoted);
