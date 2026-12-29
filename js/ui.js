@@ -2108,6 +2108,7 @@ const ROADMAP = [
   ['Đã có', 'Ô 🔎 Bơm, xả và lệnh lớn trên sàn trong chi tiết mỗi mã và trang coin: khối lượng 5 phút và 1 giờ so với bình thường, mua/bán chủ động, cỡ lệnh trung bình, lệnh lớn vừa khớp, lệnh chờ trong sổ lệnh ±1%, hợp đồng mở 1 giờ và 4 giờ; bấm để tải, tự làm mới mỗi phút. Chỉ để xem, chưa đổi tín hiệu'],
   ['Đã có', 'Logo mới: chữ Q vàng với quỹ đạo và ngôi sao trên nền xanh đen, dùng chung cho đầu trang, biểu tượng trên màn hình chính và tab trình duyệt'],
   ['Đã có', '🧪 Ghi chú độ tin cậy ngay dưới tiêu đề bảng tín hiệu: số đã kiểm trên 9 giai đoạn (7/2023–12/2026, 183–514 coin tùy giai đoạn) cho thấy tín hiệu thắng 70–73.5%, cần trên 74.5% mới có lãi, nên vẫn lỗ sau phí, giải thích vì sao, kèm số của đèn đỏ'],
+  ['Đã có', 'Bảng 🔻 R-1425 Short hạng 4–6 trên trang Tín hiệu (bản 21.39): đo rolling 2h từ Binance, giữ mã có lợi suất 72h ≤ +15%, ghi rõ mã hạng 4–6 bị loại và vì sao. Đây là kết quả điểm cao nhất trên dữ liệu gần đây; lịch sử cũ hơn 7 ngày kém cổng +10%; lệnh bot live vẫn dùng cổng +10%. App không đặt lệnh'],
   ['Tiếp theo', 'Theo dõi bơm, xả và lệnh lớn: kiểm thử trên dữ liệu chưa dùng xem khối lượng đột biến, mua/bán chủ động và cỡ lệnh có giúp tín hiệu thắng hơn sau phí không. Chỉ khi qua kiểm thử mới dùng để đổi tín hiệu LONG/SHORT'],
   ];
 function renderRoadmap() { $('roadmap').innerHTML = ROADMAP.map(([s, t]) => `<div class="li"><span class="badge ${s === 'Đã có' ? 'forming' : ''}">${s}</span><div class="grow">${t}</div></div>`).join(''); }
@@ -3806,6 +3807,153 @@ $('fwBox').addEventListener('toggle', () => {
 });
 $('fwOut').addEventListener('click', e => { const b = e.target.closest('[data-fwall]'); if (!b) return; const k = b.dataset.fwall; FWC.all[k] = !FWC.all[k]; FWC.html = ''; fwPaint(); });
 fwPaint();
+/* ---------- Bản 21.39: R-1425 Short hạng 4–6 + cổng 72h ≤ +15% (chỉ để xem, không đặt lệnh) ---------- */
+// Xếp hạng rolling 2h cần nến 5 phút của vũ trụ đạt lọc (khối lượng 24h từ $2M, đòn bẩy tối đa từ 5x, MMR bậc 1 tới 2,5%).
+// Giá hiện tại lấy từ nến 5 phút mới nhất lúc quét (kể cả nến đang chạy), cùng timestamp cho 1h/2h/4h/72h. Ticker 24h chỉ dùng khối lượng.
+// Lợi suất 72h chỉ gọi thêm cho 3 mã hạng 4–6.
+const R1425C = { st: 'idle', r: null, err: null, tryAt: 0, done: 0, total: 0, html: '', head: '' };
+const R1425_HEAD0 = 'Mở bảng để đo rolling 2h và lợi suất 72h từ Binance';
+try { const c = JSON.parse(localStorage.getItem('qo.r1425.v1') || 'null'); if (c && c.v === 1 && c.sel && c.t > Date.now() - 864e5) R1425C.r = c; } catch {}
+const r1425Get = async u => { try { return await Q.getJSON(u, 12000); } catch (e) { if (/HTTP (418|429)/.test(e && e.message)) e.limit = true; throw e; } };
+function r1425Publish(snap) {
+  try { window.QO_R1425 = snap; } catch {}
+  const el = $('r1425Json'); if (el) el.textContent = JSON.stringify(snap);
+}
+function r1425Snap(R) {
+  const sel = R && R.sel;
+  return {
+    v: 1, version: '21.39', strategy: 'rolling2h_rank4to6_short_r1425',
+    at: R ? R.t : Date.now(), live: !!D.live, maxCoinRet72hPct: Q.R1425.MAX_RET72H, liveBotRet72hGatePct: Q.R1425.LIVE_RET72H,
+    liveBotUses: '+10% 72h gate', noBackfill: true,
+    ranks: sel ? sel.ranks.map(x => ({ rank: x.rank, sym: x.sym || null, id: x.id || null, price: x.p, priceAt: x.at, r2h: x.r2h, r1h: x.r1h, r4h: x.r4h, ret72hPct: x.ret72h, ok: !!x.ok, reasons: x.reasons || [], reasonVi: x.reasonVi || [] })) : [],
+    qualified: sel ? sel.qualified.map(x => ({ rank: x.rank, sym: x.sym, id: x.id, price: x.p, priceAt: x.at, r2h: x.r2h, ret72hPct: x.ret72h })) : [],
+    nGainers: sel ? sel.nGainers : 0, note: 'warning/display only; Quantum Oracle never places orders; live bot still uses +10% 72h gate'
+  };
+}
+function r1425Head() {
+  if (!D.live) return 'Cần dữ liệu thật từ Binance';
+  const R = R1425C.r, prog = R1425C.total ? `${R1425C.done}/${R1425C.total} mã` : 'danh sách mã';
+  if (!R) return R1425C.st === 'busy' ? `Đang đo ${prog}…` : R1425C.err ? `Chưa tải được (${esc(R1425C.err)})` : R1425_HEAD0;
+  if (Date.now() - R.t > 10 * 60e3) return `<b class="warn">số cũ</b> lúc ${r25Hm(R.t)} · ${($('r1425Box') || {}).open ? (R1425C.st === 'busy' ? 'đang đo lại…' : 'sắp đo lại') : 'mở bảng để đo lại'}`;
+  const q = (R.sel.qualified || []).map(x => `${esc(x.id)} 72h ${pctM(x.ret72h)}`);
+  return `${q.length ? q.join(' · ') : 'chưa mã nào khớp cổng 72h ≤ +15%'} · số lúc ${r25Hm(R.t)}${R1425C.st === 'busy' ? ` · đang đo lại ${prog}…` : ''}`;
+}
+function r1425Research() {
+  const m = (k, p) => {
+    const x = { LIVE_R1425_72h: { '24h': [37, 14.78, 1.04, 0.0], '3d': [83, 333.7, 1.57, 1.2], '7d': [176, 1158.77, 2.08, 1.7], older: [1029, 8396.62, 2.58, 2.1] },
+      R1425_no72h: { '24h': [39, -47.2, 0.88, 2.6], '3d': [94, 391.62, 1.62, 2.1], '7d': [197, 1111.53, 1.81, 2.5], older: [1249, 9070.6, 2.21, 2.5] },
+      ret72h_le15: { '24h': [42, 95.72, 1.28, 0.0], '3d': [97, 537.64, 1.92, 1.0], '7d': [193, 1463.37, 2.37, 1.6], older: [1114, 7734.51, 2.1, 2.6] } }[k][p];
+    const net = (x[1] >= 0 ? '+' : '−') + '$' + Math.abs(x[1]).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `<td>${x[0]}</td><td class="${x[1] >= 0 ? 'up' : 'dn'}">${net}</td><td>${x[2].toFixed(2)}</td><td>${x[3].toFixed(1)}%</td>`;
+  };
+  const row = (name, k) => `<tr><td>${name}</td>${m(k, '24h')}${m(k, '3d')}${m(k, '7d')}${m(k, 'older')}</tr>`;
+  return `<div class="r1425note small">
+    <p style="margin:0 0 6px"><b>Nghiên cứu điểm cao nhất trên dữ liệu gần đây</b> (điểm 508,54; dữ liệu tới 29/12/2026 10:55 UTC+7). Cách nới cổng 72h lên +15% hơn quy tắc live +10% khoảng +$203,94 trong 3 ngày và +$304,60 trong 7 ngày (6 ngày tốt hơn, 1 ngày kém hơn). <b>Trên lịch sử cũ hơn 7 ngày gần nhất, cách này kém cổng +10%</b> (lãi ròng +$7.734,51 so với +$8.396,62). <b>Lệnh bot live vẫn dùng cổng 72h ≤ +10%.</b> App chỉ hiện tín hiệu để đối chiếu, không đặt lệnh.</p>
+    <div class="rlscroll"><table class="r1425tab"><thead><tr><th>Cách</th><th colspan="4">24 giờ (lệnh / ròng / PF / SL)</th><th colspan="4">3 ngày</th><th colspan="4">7 ngày</th><th colspan="4">Cũ hơn 7 ngày</th></tr>
+    <tr><th></th><th>n</th><th>ròng</th><th>PF</th><th>SL</th><th>n</th><th>ròng</th><th>PF</th><th>SL</th><th>n</th><th>ròng</th><th>PF</th><th>SL</th><th>n</th><th>ròng</th><th>PF</th><th>SL</th></tr></thead>
+    <tbody>
+      ${row('R-1425 + 72h ≤ +15% (điểm cao nhất)', 'ret72h_le15')}
+      ${row('Live hiện tại: 72h ≤ +10%', 'LIVE_R1425_72h')}
+      ${row('R-1425 gốc, không cổng 72h', 'R1425_no72h')}
+    </tbody></table></div>
+  </div>`;
+}
+function r1425Inner() {
+  const intro = `<p>SHORT hạng <b>#4, #5, #6</b> của mã tăng rolling 2h từ <b>+2,0%</b>, đo lùi từ lúc quét. Bỏ mã đang top 3 tăng rolling 4h hoặc 1h. Không lấy bù hạng #7. Sau khi chọn hạng 4–6, chỉ giữ mã có lợi suất 72h hữu hạn và <b>≤ +15%</b>. Thiếu dữ liệu 72h thì loại. Vũ trụ: USDT-M perpetual, khối lượng 24h từ $2 triệu, đòn bẩy tối đa từ 5x, MMR bậc 1 tới 2,5%; bỏ BTWUSDT, 龙虾USDT, FRAXUSDT.</p>
+    <p class="small">SL: Stop Market theo giá Mark, đóng toàn bộ vị thế (cờ closePosition, không dùng khối lượng cố định). Giá SL = min(giá lỗ $240 khi tính đủ 4 bậc kể cả bậc chưa khớp, giá thanh lý × 0,998), tính lại sau mỗi lần nhồi khớp. Isolated 5x, khoảng $480 mỗi bậc. App không đặt lệnh.</p>`;
+  if (!D.live) return intro + '<p class="mute">Bảng này cần dữ liệu thật từ Binance Futures (app đang dùng dữ liệu giả lập).</p>' + r1425Research();
+  const R = R1425C.r, left = pdStopLeft();
+  const stopMsg = left > 0 ? `<p class="warn">Binance đang giới hạn số lượt gọi. App sẽ thử lại sau khoảng ${Math.max(1, Math.ceil(left / 60000))} phút.</p>` : '';
+  const prog = R1425C.st === 'busy' ? `<p class="mute">Đang đo ${R1425C.total ? `${R1425C.done}/${R1425C.total} mã` : 'danh sách mã'} từ Binance… lợi suất 72h chỉ tải cho hạng 4–6.</p>` : '';
+  if (!R) return intro + prog + (R1425C.err && R1425C.st !== 'busy' ? `<p class="dn">Chưa tải được số liệu (${esc(R1425C.err)}).</p>` : '') + stopMsg + r1425Research();
+  const sel = R.sel, stale = Date.now() - R.t > 10 * 60e3 ? `<p class="warn">⚠ Số đo lúc ${r25Hm(R.t)}, đã cũ hơn 10 phút. App tự đo lại khi bảng đang mở.</p>` : '';
+  const row = x => {
+    if (x.missingRank) return `<div class="r1425no" data-r1425-rank="${x.rank}" data-r1425-ok="0"><b>Hạng #${x.rank}</b> · chưa có mã (không lấy bù hạng #7)</div>`;
+    const ret = isFinite(x.ret72h) ? pctM(x.ret72h) : 'thiếu số';
+    const why = x.ok ? '<span class="rltag">Khớp R-1425 + 72h ≤ +15%</span>' : `<span class="dn">Loại: ${esc((x.reasonVi || []).join('; '))}</span>`;
+    return `<div class="${x.ok ? 'r1425ok' : 'r1425no'}" data-r1425-rank="${x.rank}" data-r1425-sym="${esc(x.sym)}" data-r1425-ok="${x.ok ? '1' : '0'}" data-r1425-ret72h="${isFinite(x.ret72h) ? x.ret72h.toFixed(4) : ''}" data-r1425-why="${esc((x.reasons || []).join(','))}">
+      <p class="rlh"><b>#${x.rank} ${esc(x.id)}</b> · rolling 2h <b class="up">${pctM(x.r2h)}</b> · 72h <b>${ret}</b> ${why}</p>
+      ${x.id && typeof peBadge === 'function' ? peBadge(x.id, false, x.p) : ''}
+    </div>`;
+  };
+  const qn = (sel.qualified || []).length;
+  return `${intro}${prog}${stale}
+    <p class="rlst">${qn ? `${qn} mã đang khớp cổng Quantum 72h ≤ +15%` : 'Hiện chưa mã hạng 4–6 nào qua cổng 72h ≤ +15%'}</p>
+    ${sel.ranks.map(row).join('')}
+    <p class="small mute">Đã xếp ${R.n} mã đạt lọc; ${sel.nGainers} mã tăng rolling 2h từ +2%. Giá hiện tại = giá đóng nến 5 phút mới nhất lúc quét, kể cả nến đang chạy. 1h/2h/4h/72h đo lùi từ timestamp của giá đó. 72h lấy nến 5 phút có giờ đóng gần nhất với timestamp − 72 giờ; lệch quá 7,5 phút thì thiếu số. Chỉ gọi nến 72h cho hạng 4–6. Số lúc ${pdT(R.t)}.${R1425C.err ? ` Lần đo gần nhất chưa đủ (${esc(R1425C.err)}).` : ''}</p>
+    ${stopMsg}${r1425Research()}
+    <p class="small mute">Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro. App không đặt lệnh.</p>`;
+}
+function r1425Paint() {
+  const b = $('r1425Box'), o = $('r1425Out'), h = $('r1425Head'); if (!b) return;
+  const hh = r1425Head(); if (h && hh !== R1425C.head) { R1425C.head = hh; h.innerHTML = hh; }
+  if (o && b.open) { const x = r1425Inner(); if (x !== R1425C.html) { R1425C.html = x; o.innerHTML = x; } }
+  r1425Publish(r1425Snap(R1425C.r));
+}
+async function r1425Scan() {
+  const c = R1425C;
+  if (!D.live || c.st === 'busy' || pdStopLeft() > 0) return r1425Paint();
+  c.st = 'busy'; c.tryAt = Date.now(); c.done = 0; c.total = 0; r1425Paint();
+  const F = 'https://fapi.binance.com';
+  try {
+    const now = Date.now();
+    const [syms, tk, pi, fiRaw] = await Promise.all([
+      Q.t4Syms(),
+      r1425Get(`${F}/fapi/v1/ticker/24hr`),
+      r1425Get(`${F}/fapi/v1/premiumIndex`),
+      r1425Get(`${F}/fapi/v1/fundingInfo`).catch(e => { if (e && e.limit) throw e; return []; })
+    ]);
+    const tick = {};
+    for (const t of Array.isArray(tk) ? tk : []) if (t && t.symbol) tick[t.symbol] = { qv: +t.quoteVolume };
+    const P = new Map(), FI = {};
+    for (const x of Array.isArray(pi) ? pi : []) if (x && x.symbol) P.set(x.symbol, x.lastFundingRate === '' || x.lastFundingRate == null ? NaN : +x.lastFundingRate);
+    for (const x of Array.isArray(fiRaw) ? fiRaw : []) if (x && x.symbol && +x.fundingIntervalHours > 0) FI[x.symbol] = +x.fundingIntervalHours;
+    const uni = [];
+    for (const sym of syms) {
+      const t = tick[sym], v = levOf(sym);
+      if (!Q.r1425UniOk(sym, t && t.qv, v)) continue;
+      const r = P.has(sym) ? P.get(sym) : NaN, fh = FI[sym] || 8;
+      uni.push({ sym, id: sym.slice(0, -4), p: NaN, at: NaN, q24: t.qv, lev: v.lev, mmr: v.mmr, r, fh, f8: isFinite(r) ? r * 8 / fh : NaN });
+    }
+    c.total = uni.length; r1425Paint();
+    let k = 0, lim = null, bad = 0;
+    const one = async x => {
+      try {
+        const kl = await r1425Get(`${F}/fapi/v1/klines?symbol=${encodeURIComponent(x.sym)}&interval=5m&limit=${Q.R1425.KLINE_LIM}`);
+        Object.assign(x, Q.r1425Moves(kl, Date.now()));
+      } catch (e) { if (e && e.limit) lim = e; else { bad++; x.r1h = x.r2h = x.r4h = NaN; } }
+      c.done++; if (c.done % 40 === 0) r1425Paint();
+    };
+    const work = async () => { while (k < uni.length && !lim) await one(uni[k++]); };
+    await Promise.all(Array.from({ length: 6 }, work));
+    if (lim) throw lim;
+    const pre = Q.r1425Select(uni);
+    for (const x of pre.ranks) {
+      if (x.missingRank || !x.sym) continue;
+      const row = uni.find(u => u.sym === x.sym); if (!row || !(row.at > 0)) { if (row) { row.close72 = NaN; row.ret72h = NaN; } continue; }
+      try {
+        const target = row.at - Q.R1425.H72, pad = 15 * 60e3;
+        const kl = await r1425Get(`${F}/fapi/v1/klines?symbol=${encodeURIComponent(x.sym)}&interval=5m&startTime=${Math.floor(target - pad)}&endTime=${Math.ceil(target + pad)}&limit=8`);
+        row.close72 = Q.r1425Close72(kl, row.at);
+        row.ret72h = Q.r1425Ret72h(row.p, row.close72);
+      } catch (e) { if (e && e.limit) throw e; row.close72 = NaN; row.ret72h = NaN; }
+    }
+    const sel = Q.r1425Select(uni);
+    c.r = { v: 1, t: now, n: uni.length, bad, sel }; c.err = null;
+    try { localStorage.setItem('qo.r1425.v1', JSON.stringify(c.r)); } catch {}
+  } catch (e) {
+    const limit = !!(e && e.limit) || /HTTP (418|429)/.test(String(e && e.message));
+    if (limit) try { localStorage.setItem('qo.upstop.v1', String(Date.now())); } catch {}
+    c.err = limit ? 'Binance báo giới hạn số lượt gọi' : String((e && e.message) || e).slice(0, 80);
+  }
+  c.st = 'idle'; c.html = ''; r1425Paint();
+}
+const r1425Due = () => (!R1425C.r || Date.now() - R1425C.r.t >= 5 * 60e3) && (!R1425C.tryAt || Date.now() - R1425C.tryAt >= 60e3);
+function r1425Tick() {
+  const b = $('r1425Box'); if (!b) return;
+  if (b.open && D.live && !document.hidden && pdStopLeft() <= 0 && R1425C.st !== 'busy' && r1425Due()) return r1425Scan();
+  r1425Paint();
+}
 /* ---------- Bản 21.35: nhãn Bộ lọc an toàn trước khi vào lệnh (chỉ cảnh báo, không chặn tín hiệu) ---------- */
 // Vòng 4 (26/12/2026): chưa dùng làm điều kiện bỏ lệnh. BTC ATR 1h và lợi suất 4h lấy từ cùng 100 nến 1 giờ đã đóng, một lần mỗi chu kỳ, dùng chung mọi mã.
 // volSurge4h dùng nến 4h đã tải cho ATR (giữ qv và giờ mở) và qv ticker 24h, không gọi Binance thêm.
@@ -3934,6 +4082,7 @@ function peNeed() {
   const R = RL.r;
   if (R && R.w) for (const k of Object.keys(R.w)) for (const side of ['up', 'dn']) for (const x of R.w[k][side] || []) if (x && x.id) ids.add(x.id);
   if (RLC.r && RLC.r.rows) for (const x of RLC.r.rows) if (x && x.id && x.side) ids.add(x.id);
+  if (R1425C.r && R1425C.r.sel) for (const x of R1425C.r.sel.ranks || []) if (x && x.id) ids.add(x.id);
   return [...ids];
 }
 function pePublish() {
@@ -4009,6 +4158,15 @@ async function peLoad() {
 const peMissing = () => peNeed().some(id => { const s = peSym(id); return s && (!peFin(PE.taker[s]) || Date.now() - ((PE.takerAt && PE.takerAt[s]) || 0) > PE.EVERY || !peK4hHasQv(peK4hOf(id, s))); });
 const peDue = () => peMissing() || !PE.tryAt || Date.now() - PE.tryAt >= (PE.at ? PE.EVERY : 20e3) - 1000;
 setInterval(() => { if (D.live && !document.hidden && PE.st !== 'busy' && pdStopLeft() <= 0 && peDue()) peLoad(); else pePublish(); }, 5000);
+setInterval(r1425Tick, 5000);
+if ($('r1425Box')) {
+  $('r1425Box').open = !!S.r1425Open;
+  $('r1425Box').addEventListener('toggle', () => {
+    const o = $('r1425Box').open; if (!!S.r1425Open !== o) { S.r1425Open = o; save(); }
+    if (o) { R1425C.html = ''; r1425Tick(); }
+  });
+}
+r1425Paint();
 skinApply();   // bản 21.26: khớp giao diện với lựa chọn đã lưu
 renderT4();
 t4Tick();   // bản 21.10: bắt đầu ngay khi mở app; danh sách lần trước đã hiện ở dòng trên
