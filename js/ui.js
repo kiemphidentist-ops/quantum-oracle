@@ -3809,19 +3809,12 @@ $('fwOut').addEventListener('click', e => { const b = e.target.closest('[data-fw
 fwPaint();
 /* ---------- Bản 21.39: R-1425 Short hạng 4–6 + cổng 72h ≤ +15% (chỉ để xem, không đặt lệnh) ---------- */
 // Xếp hạng rolling 2h cần nến 5 phút của vũ trụ đạt lọc (khối lượng 24h từ $2M, đòn bẩy tối đa từ 5x, MMR bậc 1 tới 2,5%).
-// Lợi suất 72h chỉ gọi thêm cho 3 mã hạng 4–6. Tái sử dụng ticker 24h mà nhãn v21.35 đã tải khi còn mới.
+// Giá hiện tại lấy từ nến 5 phút mới nhất lúc quét (kể cả nến đang chạy), cùng timestamp cho 1h/2h/4h/72h. Ticker 24h chỉ dùng khối lượng.
+// Lợi suất 72h chỉ gọi thêm cho 3 mã hạng 4–6.
 const R1425C = { st: 'idle', r: null, err: null, tryAt: 0, done: 0, total: 0, html: '', head: '' };
 const R1425_HEAD0 = 'Mở bảng để đo rolling 2h và lợi suất 72h từ Binance';
 try { const c = JSON.parse(localStorage.getItem('qo.r1425.v1') || 'null'); if (c && c.v === 1 && c.sel && c.t > Date.now() - 864e5) R1425C.r = c; } catch {}
 const r1425Get = async u => { try { return await Q.getJSON(u, 12000); } catch (e) { if (/HTTP (418|429)/.test(e && e.message)) e.limit = true; throw e; } };
-function r1425TickMap() {
-  const m = {};
-  if (PE.tick && Object.keys(PE.tick).length) {
-    for (const [sym, t] of Object.entries(PE.tick)) if (t) m[sym] = { price: t.price, qv: t.qv };
-    return m;
-  }
-  return null;
-}
 function r1425Publish(snap) {
   try { window.QO_R1425 = snap; } catch {}
   const el = $('r1425Json'); if (el) el.textContent = JSON.stringify(snap);
@@ -3832,8 +3825,8 @@ function r1425Snap(R) {
     v: 1, version: '21.39', strategy: 'rolling2h_rank4to6_short_r1425',
     at: R ? R.t : Date.now(), live: !!D.live, maxCoinRet72hPct: Q.R1425.MAX_RET72H, liveBotRet72hGatePct: Q.R1425.LIVE_RET72H,
     liveBotUses: '+10% 72h gate', noBackfill: true,
-    ranks: sel ? sel.ranks.map(x => ({ rank: x.rank, sym: x.sym || null, id: x.id || null, r2h: x.r2h, r1h: x.r1h, r4h: x.r4h, ret72hPct: x.ret72h, ok: !!x.ok, reasons: x.reasons || [], reasonVi: x.reasonVi || [] })) : [],
-    qualified: sel ? sel.qualified.map(x => ({ rank: x.rank, sym: x.sym, id: x.id, r2h: x.r2h, ret72hPct: x.ret72h })) : [],
+    ranks: sel ? sel.ranks.map(x => ({ rank: x.rank, sym: x.sym || null, id: x.id || null, price: x.p, priceAt: x.at, r2h: x.r2h, r1h: x.r1h, r4h: x.r4h, ret72hPct: x.ret72h, ok: !!x.ok, reasons: x.reasons || [], reasonVi: x.reasonVi || [] })) : [],
+    qualified: sel ? sel.qualified.map(x => ({ rank: x.rank, sym: x.sym, id: x.id, price: x.p, priceAt: x.at, r2h: x.r2h, ret72hPct: x.ret72h })) : [],
     nGainers: sel ? sel.nGainers : 0, note: 'warning/display only; Quantum Oracle never places orders; live bot still uses +10% 72h gate'
   };
 }
@@ -3887,7 +3880,7 @@ function r1425Inner() {
   return `${intro}${prog}${stale}
     <p class="rlst">${qn ? `${qn} mã đang khớp cổng Quantum 72h ≤ +15%` : 'Hiện chưa mã hạng 4–6 nào qua cổng 72h ≤ +15%'}</p>
     ${sel.ranks.map(row).join('')}
-    <p class="small mute">Đã xếp ${R.n} mã đạt lọc; ${sel.nGainers} mã tăng rolling 2h từ +2%. 72h = giá lúc đo ÷ giá đóng nến 5 phút cách 72 giờ − 1. Chỉ gọi nến 72h cho hạng 4–6. Số lúc ${pdT(R.t)}.${R1425C.err ? ` Lần đo gần nhất chưa đủ (${esc(R1425C.err)}).` : ''}</p>
+    <p class="small mute">Đã xếp ${R.n} mã đạt lọc; ${sel.nGainers} mã tăng rolling 2h từ +2%. Giá hiện tại = giá đóng nến 5 phút mới nhất lúc quét, kể cả nến đang chạy. 1h/2h/4h/72h đo lùi từ timestamp của giá đó. 72h lấy nến 5 phút có giờ đóng gần nhất với timestamp − 72 giờ; lệch quá 7,5 phút thì thiếu số. Chỉ gọi nến 72h cho hạng 4–6. Số lúc ${pdT(R.t)}.${R1425C.err ? ` Lần đo gần nhất chưa đủ (${esc(R1425C.err)}).` : ''}</p>
     ${stopMsg}${r1425Research()}
     <p class="small mute">Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro. App không đặt lệnh.</p>`;
 }
@@ -3904,17 +3897,14 @@ async function r1425Scan() {
   const F = 'https://fapi.binance.com';
   try {
     const now = Date.now();
-    let tick = r1425TickMap();
     const [syms, tk, pi, fiRaw] = await Promise.all([
       Q.t4Syms(),
-      tick ? Promise.resolve(null) : r1425Get(`${F}/fapi/v1/ticker/24hr`),
+      r1425Get(`${F}/fapi/v1/ticker/24hr`),
       r1425Get(`${F}/fapi/v1/premiumIndex`),
       r1425Get(`${F}/fapi/v1/fundingInfo`).catch(e => { if (e && e.limit) throw e; return []; })
     ]);
-    if (!tick) {
-      tick = {};
-      for (const t of Array.isArray(tk) ? tk : []) if (t && t.symbol) tick[t.symbol] = { price: +t.lastPrice, qv: +t.quoteVolume };
-    }
+    const tick = {};
+    for (const t of Array.isArray(tk) ? tk : []) if (t && t.symbol) tick[t.symbol] = { qv: +t.quoteVolume };
     const P = new Map(), FI = {};
     for (const x of Array.isArray(pi) ? pi : []) if (x && x.symbol) P.set(x.symbol, x.lastFundingRate === '' || x.lastFundingRate == null ? NaN : +x.lastFundingRate);
     for (const x of Array.isArray(fiRaw) ? fiRaw : []) if (x && x.symbol && +x.fundingIntervalHours > 0) FI[x.symbol] = +x.fundingIntervalHours;
@@ -3923,14 +3913,14 @@ async function r1425Scan() {
       const t = tick[sym], v = levOf(sym);
       if (!Q.r1425UniOk(sym, t && t.qv, v)) continue;
       const r = P.has(sym) ? P.get(sym) : NaN, fh = FI[sym] || 8;
-      uni.push({ sym, id: sym.slice(0, -4), p: t.price, q24: t.qv, lev: v.lev, mmr: v.mmr, r, fh, f8: isFinite(r) ? r * 8 / fh : NaN });
+      uni.push({ sym, id: sym.slice(0, -4), p: NaN, at: NaN, q24: t.qv, lev: v.lev, mmr: v.mmr, r, fh, f8: isFinite(r) ? r * 8 / fh : NaN });
     }
     c.total = uni.length; r1425Paint();
     let k = 0, lim = null, bad = 0;
     const one = async x => {
       try {
         const kl = await r1425Get(`${F}/fapi/v1/klines?symbol=${encodeURIComponent(x.sym)}&interval=5m&limit=${Q.R1425.KLINE_LIM}`);
-        Object.assign(x, Q.r1425Moves(kl, x.p, Date.now()));
+        Object.assign(x, Q.r1425Moves(kl, Date.now()));
       } catch (e) { if (e && e.limit) lim = e; else { bad++; x.r1h = x.r2h = x.r4h = NaN; } }
       c.done++; if (c.done % 40 === 0) r1425Paint();
     };
@@ -3938,13 +3928,13 @@ async function r1425Scan() {
     await Promise.all(Array.from({ length: 6 }, work));
     if (lim) throw lim;
     const pre = Q.r1425Select(uni);
-    const look = now - Q.R1425.H72;
     for (const x of pre.ranks) {
       if (x.missingRank || !x.sym) continue;
-      const row = uni.find(u => u.sym === x.sym); if (!row) continue;
+      const row = uni.find(u => u.sym === x.sym); if (!row || !(row.at > 0)) { if (row) { row.close72 = NaN; row.ret72h = NaN; } continue; }
       try {
-        const kl = await r1425Get(`${F}/fapi/v1/klines?symbol=${encodeURIComponent(x.sym)}&interval=5m&endTime=${look}&limit=2`);
-        row.close72 = Q.r1425Close72(kl);
+        const target = row.at - Q.R1425.H72, pad = 15 * 60e3;
+        const kl = await r1425Get(`${F}/fapi/v1/klines?symbol=${encodeURIComponent(x.sym)}&interval=5m&startTime=${Math.floor(target - pad)}&endTime=${Math.ceil(target + pad)}&limit=8`);
+        row.close72 = Q.r1425Close72(kl, row.at);
         row.ret72h = Q.r1425Ret72h(row.p, row.close72);
       } catch (e) { if (e && e.limit) throw e; row.close72 = NaN; row.ret72h = NaN; }
     }

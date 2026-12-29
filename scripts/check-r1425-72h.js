@@ -26,6 +26,60 @@ truth('ret72 formula', Math.abs(Q.r1425Ret72h(115, 100) - 15) < 1e-9);
 eq('ret72 missing close', Number.isNaN(Q.r1425Ret72h(100, NaN)), true);
 eq('ret72 missing price', Number.isNaN(Q.r1425Ret72h(0, 100)), true);
 
+const K5 = Q.R1425.K5;
+function kl(open, close, closeTime) { return [open, '1', '1', '1', String(close), '1', closeTime != null ? closeTime : open + K5 - 1]; }
+// Nến đang chạy mở lúc T0, now = T0+3 phút: giá hiện tại = close nến đang chạy, timestamp = now.
+const T0 = 1_700_000_000_000 - (1_700_000_000_000 % K5);
+const now = T0 + 3 * 60e3;
+const forming = [];
+for (let i = 53; i >= 1; i--) forming.push(kl(T0 - i * K5, 100));
+forming.push(kl(T0, 110, T0 + K5 - 1)); // forming candle, close 110
+const cur = Q.r1425Now(forming, now);
+eq('now price from forming close', cur.p, 110);
+eq('now timestamp is scan time while candle forming', cur.t, now);
+const mv = Q.r1425Moves(forming, now);
+eq('moves use forming close as current price', mv.p, 110);
+eq('moves timestamp matches current price', mv.at, now);
+// 2h trước now = T0+3m-2h. Nến đóng gần nhất phải quanh đó, không phải 24 nến trước nến đã đóng cuối.
+const ref2 = Q.r1425NearestClose(forming, now - Q.R1425.H2);
+truth('2h ref close exists', ref2.close > 0);
+truth('2h ref within 7.5m of timestamp-2h', ref2.dist <= Q.R1425.NEAR_MS);
+truth('2h window not stretched by last closed candle', Math.abs((now - ref2.ct) - Q.R1425.H2) <= Q.R1425.NEAR_MS);
+truth('2h return uses same current price', Math.abs(mv.r2h - Q.r1425Pct(110, ref2.close)) < 1e-9);
+truth('1h and 4h use same current price', Math.abs(mv.r1h - Q.r1425Pct(110, Q.r1425LookbackClose(forming, now, Q.R1425.H1))) < 1e-9);
+
+// Nếu lấy ticker live + lookback từ nến đã đóng cuối, cửa sổ 2h bị kéo dài. Cách mới không làm vậy.
+const oldRefOpen = T0 - K5 - 24 * K5;
+truth('old last-closed lookback would span more than 2h from live now', now - (oldRefOpen + K5 - 1) > Q.R1425.H2 + 60e3);
+truth('new 2h span stays near 2h', Math.abs((mv.at - ref2.ct) - Q.R1425.H2) <= Q.R1425.NEAR_MS);
+
+// 72h: chọn nến có giờ đóng gần timestamp-72h nhất.
+const at = now, target72 = at - Q.R1425.H72;
+const nearOpen = target72 - (target72 % K5); // open of candle covering target-ish
+const k72 = [
+  kl(nearOpen - 2 * K5, 90),
+  kl(nearOpen - K5, 95),
+  kl(nearOpen, 100),
+  kl(nearOpen + K5, 105)
+];
+const c72 = Q.r1425Close72(k72, at);
+const n72 = Q.r1425NearestClose(k72, target72);
+eq('72h picks nearest close', c72, n72.close);
+truth('72h nearest within 7.5m', n72.dist <= Q.R1425.NEAR_MS);
+truth('72h return uses same current price 110', Math.abs(Q.r1425Ret72h(110, c72) - Q.r1425Pct(110, c72)) < 1e-12);
+
+// Nến gần nhất lệch hơn 7,5 phút: thiếu số, cổng trượt.
+const far = [kl(target72 - 20 * 60e3 - K5, 80)];
+eq('72h missing when nearest > 7.5m', Number.isNaN(Q.r1425Close72(far, at)), true);
+eq('gate fails closed on far 72h kline', Q.r1425Gate72(Q.r1425Ret72h(110, Q.r1425Close72(far, at))).why, 'missing');
+eq('72h missing empty klines', Number.isNaN(Q.r1425Close72([], at)), true);
+
+// Đúng 7,5 phút vẫn nhận; hơn 7,5 phút thì loại.
+const edgeCt = target72 - Q.R1425.NEAR_MS;
+const edgeOpen = edgeCt - K5 + 1;
+eq('72h accepts exactly 7.5m', Q.r1425Close72([kl(edgeOpen, 77, edgeCt)], at), 77);
+eq('72h rejects just over 7.5m', Number.isNaN(Q.r1425Close72([kl(edgeOpen, 77, edgeCt - 1)], at)), true);
+
 function row(sym, r2h, extra = {}) {
   return { sym, id: sym.replace(/USDT$/, ''), r2h, r1h: extra.r1h != null ? extra.r1h : r2h / 2, r4h: extra.r4h != null ? extra.r4h : r2h / 2, ret72h: extra.ret72h, f8: 0, r: 0, fh: 8, ...extra };
 }

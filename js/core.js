@@ -2878,8 +2878,8 @@ async function fetchFutTicker24() {
 // Thiếu số 72h thì loại. Không lấy bù hạng 7. Lệnh bot live vẫn dùng cổng +10%. App không đặt lệnh.
 const R1425 = {
   VER: '21.39', RANKS: [4, 5, 6], MIN_GAIN: 2, MAX_RET72H: 15, LIVE_RET72H: 10,
-  VOL: 2e6, LEV: 5, MMR: 0.025, K5: 300e3, H72: 72 * 3600e3,
-  BARS_1H: 12, BARS_2H: 24, BARS_4H: 48, KLINE_LIM: 52,
+  VOL: 2e6, LEV: 5, MMR: 0.025, K5: 300e3, H1: 3600e3, H2: 2 * 3600e3, H4: 4 * 3600e3, H72: 72 * 3600e3,
+  BARS_1H: 12, BARS_2H: 24, BARS_4H: 48, KLINE_LIM: 54, NEAR_MS: 7.5 * 60e3,
   FUND8: 0.001, FUND_PER: 0.0002, FUND_H: 2,
   EXCL: ['BTWUSDT', '龙虾USDT', 'FRAXUSDT']
 };
@@ -2889,28 +2889,44 @@ function r1425Pct(nowPx, thenPx) {
   return isFinite(r) ? r : NaN;
 }
 function r1425Klines(raw) {
-  return (Array.isArray(raw) ? raw : []).map(k => ({ t: +k[0], c: +k[4], ct: k[6] != null ? +k[6] : NaN })).filter(x => x.t > 0 && x.c > 0);
+  return (Array.isArray(raw) ? raw : []).map(k => {
+    const t = +k[0], c = +k[4], ct = k[6] != null && +k[6] > 0 ? +k[6] : (t > 0 ? t + R1425.K5 - 1 : NaN);
+    return { t, c, ct };
+  }).filter(x => x.t > 0 && x.c > 0 && isFinite(x.ct)).sort((a, b) => a.t - b.t);
 }
-// Giá đóng nến 5 phút đã đóng, lùi `bars` nến so với nến đã đóng mới nhất (2h = 24, 1h = 12, 4h = 48).
-function r1425LookbackClose(raw, now, bars) {
-  const k = r1425Klines(raw).filter(x => !(x.ct > 0) || x.ct < now).sort((a, b) => a.t - b.t);
-  if (!k.length || !(bars > 0)) return NaN;
-  const last = k[k.length - 1], want = last.t - bars * R1425.K5;
-  const hit = k.find(x => x.t === want);
-  return hit && hit.c > 0 ? hit.c : NaN;
-}
-function r1425Moves(raw, price, now = Date.now()) {
-  const c1 = r1425LookbackClose(raw, now, R1425.BARS_1H);
-  const c2 = r1425LookbackClose(raw, now, R1425.BARS_2H);
-  const c4 = r1425LookbackClose(raw, now, R1425.BARS_4H);
-  return { r1h: r1425Pct(price, c1), r2h: r1425Pct(price, c2), r4h: r1425Pct(price, c4) };
-}
-// Nến 5 phút 72h trước lúc quét: lấy nến cuối trong phản hồi endTime = scan − 72h.
-function r1425Close72(raw) {
+// Giá hiện tại lúc quét: giá đóng nến 5 phút mới nhất, kể cả nến đang chạy. Timestamp = lúc đóng nếu nến đã đóng, không thì `now`.
+function r1425Now(raw, now = Date.now()) {
   const k = r1425Klines(raw);
-  if (!k.length) return NaN;
-  const c = k[k.length - 1].c;
-  return c > 0 && isFinite(c) ? c : NaN;
+  if (!k.length) return { p: NaN, t: NaN };
+  const last = k[k.length - 1];
+  const t = last.ct > now ? now : last.ct;
+  return { p: last.c, t, open: last.t, closeTime: last.ct };
+}
+// Nến 5 phút có giờ đóng gần `target` nhất. Xa hơn maxDistMs thì coi như thiếu.
+function r1425NearestClose(raw, target, maxDistMs = R1425.NEAR_MS) {
+  if (!(target > 0) || !isFinite(target)) return { close: NaN, dist: Infinity, ct: NaN };
+  const k = r1425Klines(raw);
+  let best = null, bestD = Infinity;
+  for (const x of k) {
+    const d = Math.abs(x.ct - target);
+    if (d < bestD - 1e-9 || (Math.abs(d - bestD) <= 1e-9 && best && x.ct < best.ct)) { bestD = d; best = x; }
+  }
+  if (!best || (maxDistMs != null && bestD > maxDistMs + 1e-9)) return { close: NaN, dist: bestD, ct: best ? best.ct : NaN };
+  return { close: best.c, dist: bestD, ct: best.ct };
+}
+function r1425LookbackClose(raw, at, windowMs, maxDistMs = R1425.NEAR_MS) {
+  return r1425NearestClose(raw, at - windowMs, maxDistMs).close;
+}
+function r1425Moves(raw, now = Date.now()) {
+  const cur = r1425Now(raw, now);
+  const c1 = r1425LookbackClose(raw, cur.t, R1425.H1);
+  const c2 = r1425LookbackClose(raw, cur.t, R1425.H2);
+  const c4 = r1425LookbackClose(raw, cur.t, R1425.H4);
+  return { p: cur.p, at: cur.t, r1h: r1425Pct(cur.p, c1), r2h: r1425Pct(cur.p, c2), r4h: r1425Pct(cur.p, c4) };
+}
+// Nến 5 phút có giờ đóng gần (timestamp giá hiện tại − 72h) nhất. Xa hơn 7,5 phút thì thiếu, cổng trượt.
+function r1425Close72(raw, at) {
+  return r1425LookbackClose(raw, at, R1425.H72, R1425.NEAR_MS);
 }
 function r1425Ret72h(price, close72) { return r1425Pct(price, close72); }
 // Cổng 72h: đạt khi hữu hạn và ≤ +15%. Thiếu số hoặc không hữu hạn thì trượt.
@@ -2961,6 +2977,6 @@ const API = { PD, pdNice, pdMed, pdKlines, pdTrades, pdBook, pdOI, pdVerdict, fe
   ema, sma, rsi, atr, bbWidth, pivots, levels, analyzeTF, peakScore, analyzeCoin, spectrum, energyLabel, tradePlan, backtest, calibrate,
   portfolio, equityCurve, correlation, journalStats, personalWeights,
   PE_RULE, peKlines, atrPct, rangePos24, takerMean, advTaker, btcRet4h, btcAdvRet4h, volSurge4h, advDistVwap24, peEval, fetchBtcAtr1h, fetchTakerRatio, fetchPeKlines4h, fetchAtr4h, fetchFutTicker24,
-  R1425, r1425Pct, r1425Klines, r1425LookbackClose, r1425Moves, r1425Close72, r1425Ret72h, r1425Gate72, r1425UniOk, r1425FundSkip, r1425Select };
+  R1425, r1425Pct, r1425Klines, r1425Now, r1425NearestClose, r1425LookbackClose, r1425Moves, r1425Close72, r1425Ret72h, r1425Gate72, r1425UniOk, r1425FundSkip, r1425Select };
 if (typeof module !== 'undefined') module.exports = API; else root.QO = API;
 })(typeof window !== 'undefined' ? window : globalThis);
