@@ -19,8 +19,11 @@ const S = {
   rows: [],
   live: false,
   snapshot: true,
+  stale: false,
+  lastLive: null,
   loading: true,
   err: '',
+  warn: '',
   refreshed: 0,
   rung: 100,
   filter: 'all',
@@ -193,6 +196,11 @@ function candidates(cfg, now) {
   return out;
 }
 
+function cacheKey(hourKey, sym, cfg) {
+  const feats = QL.featureNames(cfg).join(',');
+  return hourKey + '|' + sym + '|' + (cfg.version || '') + '|' + feats + '|' + (QL.needsOI(cfg) ? 'oi' : 'nooi');
+}
+
 async function featuresForHour(cfg, symbols, hourKey) {
   const needOI = QL.needsOI(cfg);
   const base = cfg.data.base;
@@ -204,32 +212,37 @@ async function featuresForHour(cfg, symbols, hourKey) {
     S.fundingBy = funding; S.fundingHour = hourKey;
   }
   const conc = 6;
+  const failed = [];
   await pool(symbols, conc, async sym => {
-    const ck = hourKey + '|' + sym + '|' + (cfg.version || '');
-    const hit = S.feat[sym] && S.feat[sym].hour === hourKey ? S.feat[sym] : await cacheGet(ck);
-    if (hit && hit.hour === hourKey && hit.feat) { S.feat[sym] = hit; return; }
+    const ck = cacheKey(hourKey, sym, cfg);
+    const mem = S.feat[sym];
+    const hit = QL.packUsable(mem, cfg, hourKey) ? mem : await cacheGet(ck);
+    if (QL.packUsable(hit, cfg, hourKey)) { S.feat[sym] = hit; return; }
     const info = S.info[sym];
     const kl = await getJSON(`${base}/fapi/v1/klines?symbol=${encodeURIComponent(sym)}&interval=${interval}&limit=${limit}`);
     let oi = [];
-    if (needOI) {
-      try { oi = await getJSON(`${base}/futures/data/openInterestHist?symbol=${encodeURIComponent(sym)}&period=1h&limit=30`); }
-      catch (e) { if (e && e.limit) throw e; oi = []; }
-    }
+    if (needOI) oi = await getJSON(`${base}/futures/data/openInterestHist?symbol=${encodeURIComponent(sym)}&period=1h&limit=30`);
     const bars = QL.closedBars(kl, Date.now());
     const feat = QL.computeFeatures(bars, {
       cfg, symbol: sym, onboardDate: +info.onboardDate, funding: funding[sym] || [], oi
     });
-    const pack = { hour: hourKey, feat, tick: QL.tickSizeOf(info) };
+    if (!feat) throw new Error('no features');
+    const pack = { hour: hourKey, feat, tick: QL.tickSizeOf(info), oiLoaded: !!needOI };
     S.feat[sym] = pack;
     await cacheSet(ck, pack);
   });
+  for (const sym of symbols) {
+    if (!QL.packUsable(S.feat[sym], cfg, hourKey)) failed.push(sym);
+  }
+  return failed;
 }
 
-function scoreLive(cfg) {
+function scoreLive(cfg, hourKey) {
   const uni = cfg.universe;
   const rows = [];
   for (const sym of Object.keys(S.feat)) {
     const pack = S.feat[sym];
+    if (!QL.packUsable(pack, cfg, hourKey)) continue;
     const feat = pack && pack.feat;
     if (!QL.universeAfterBars(feat, uni)) continue;
     const pr = S.prem[sym];
@@ -273,16 +286,33 @@ function applySnapshot(cfg) {
   S.rows = rows;
   S.snapshot = true;
   S.live = false;
+  S.stale = false;
+}
+
+function applyLastLive() {
+  if (!S.lastLive || !S.lastLive.rows || !S.lastLive.rows.length) return false;
+  S.rows = S.lastLive.rows.map(r => ({ ...r }));
+  S.snapshot = false;
+  S.live = false;
+  S.stale = true;
+  return true;
+}
+
+function fallbackBoard(cfg, why) {
+  S.err = why;
+  S.warn = '';
+  if (!applyLastLive()) applySnapshot(cfg);
 }
 
 function reprice(cfg) {
   if (S.snapshot) { applySnapshot(cfg); return; }
-  S.rows = scoreLive(cfg);
+  if (S.stale) { applyLastLive(); return; }
+  S.rows = scoreLive(cfg, S.hourKey);
 }
 
 async function refresh(full) {
   if (S.busy) return;
-  S.busy = true; S.rateStop = false; S.loading = !S.rows.length; S.err = '';
+  S.busy = true; S.rateStop = false; S.loading = !S.rows.length; S.err = ''; S.warn = '';
   paint();
   try {
     const cfg = await loadConfig();
@@ -291,19 +321,32 @@ async function refresh(full) {
     await loadMeta(cfg, now);
     await loadMarket(cfg);
     const hourKey = closedHourKey(now);
-    const needHour = full || S.hourKey !== hourKey || !Object.keys(S.feat).length;
-    if (needHour) {
-      const syms = candidates(cfg, now);
-      await featuresForHour(cfg, syms, hourKey);
-      S.hourKey = hourKey;
+    const syms = candidates(cfg, now);
+    const missing = QL.symbolsNeedingFeatures(syms, S.feat, cfg, hourKey);
+    let failed = [];
+    if (missing.length) failed = await featuresForHour(cfg, missing, hourKey);
+    S.hourKey = hourKey;
+    const usable = syms.filter(sym => QL.packUsable(S.feat[sym], cfg, hourKey));
+    if (S.rateStop) {
+      if (usable.length) {
+        S.rows = scoreLive(cfg, hourKey);
+        S.live = true; S.snapshot = false; S.stale = false; S.refreshed = Date.now();
+        S.lastLive = { rows: S.rows.map(r => ({ ...r })), hourKey, at: S.refreshed };
+        S.warn = 'Binance đang giới hạn số lượt gọi. Giữ các mã đã tải được; mã còn thiếu sẽ thử lại ở lần làm mới sau.';
+      } else {
+        fallbackBoard(cfg, 'Binance đang giới hạn số lượt gọi. Hiện kết quả đã lưu gần nhất.');
+      }
+    } else if (syms.length && !usable.length) {
+      fallbackBoard(cfg, 'Không tải được nến của các mã ứng viên. Hiện kết quả đã lưu gần nhất.');
+    } else {
+      S.rows = scoreLive(cfg, hourKey);
+      S.live = true; S.snapshot = false; S.stale = false; S.refreshed = Date.now(); S.err = '';
+      S.lastLive = { rows: S.rows.map(r => ({ ...r })), hourKey, at: S.refreshed };
+      if (failed.length) S.warn = `Chưa tải được nến của ${failed.length} mã. Các mã đó không hiện điểm giờ cũ và sẽ được thử lại ở lần làm mới sau.`;
     }
-    if (S.rateStop) throw Object.assign(new Error('Binance giới hạn số lượt gọi'), { limit: true });
-    S.rows = scoreLive(cfg);
-    S.live = true; S.snapshot = false; S.refreshed = Date.now(); S.err = '';
   } catch (e) {
-    S.err = e && e.limit ? 'Binance đang giới hạn số lượt gọi. Giữ kết quả đã lưu.' : 'Không tải được Binance. Hiện ảnh chụp lúc phát hành mô hình.';
-    if (!S.live || !S.rows.length) applySnapshot(S.cfg || await loadConfig().catch(() => S.cfg));
-    else reprice(S.cfg);
+    const cfg = S.cfg || await loadConfig().catch(() => S.cfg);
+    fallbackBoard(cfg, e && e.limit ? 'Binance đang giới hạn số lượt gọi. Hiện kết quả đã lưu gần nhất.' : 'Không tải được Binance. Hiện ảnh chụp lúc phát hành mô hình.');
   }
   S.loading = false; S.busy = false;
   paint();
@@ -390,15 +433,18 @@ function paint() {
     const label = src.querySelector('span:last-child') || src;
     if (S.loading) label.textContent = 'Đang tải…';
     else if (S.snapshot) label.textContent = `Ảnh chụp lúc ${cfg.generated_at || '—'}`;
+    else if (S.stale) label.textContent = `Kết quả trực tiếp lần trước · ${utc7(S.lastLive && S.lastLive.at)}`;
     else label.textContent = `Trực tiếp · ${utc7(S.refreshed)}`;
-    src.classList.toggle('live', !!S.live && !S.snapshot);
-    src.classList.toggle('sim', !!S.snapshot);
+    src.classList.toggle('live', !!S.live && !S.snapshot && !S.stale);
+    src.classList.toggle('sim', !!S.snapshot || !!S.stale);
   }
   const note = $('qlNote');
   if (note) {
     const bits = [];
     if (S.snapshot) bits.push(`Đang hiện snapshot gắn với generated_at ${cfg.generated_at || '—'}.`);
+    if (S.stale) bits.push(`Đang hiện kết quả trực tiếp lần trước lúc ${utc7(S.lastLive && S.lastLive.at)}, chưa phải điểm giờ hiện tại.`);
     if (S.err) bits.push(S.err);
+    if (S.warn) bits.push(S.warn);
     bits.push(`Tự làm mới mỗi ${cfg.refresh_seconds || 300} giây. Điểm chỉ đổi khi nến 1 giờ đóng.`);
     note.textContent = bits.join(' ');
   }
@@ -412,7 +458,7 @@ function paint() {
   else board.innerHTML = list.map(r => rowHtml(r, cfg)).join('');
   const stats = $('qlStats'); if (stats) stats.innerHTML = statsTable(cfg);
   const foot = $('qlFoot');
-  if (foot) foot.textContent = `Phiên bản ${cfg.version || '—'} · huấn luyện ${cfg.trained_at || '—'} · làm mới lần cuối ${S.refreshed ? utc7(S.refreshed) : (cfg.generated_at || '—')}`;
+  if (foot) foot.textContent = `Phiên bản ${cfg.version || '—'} · huấn luyện ${cfg.trained_at || '—'} · làm mới lần cuối ${S.stale && S.lastLive ? utc7(S.lastLive.at) : (S.refreshed ? utc7(S.refreshed) : (cfg.generated_at || '—'))}`;
   const help = $('qlTrailNote');
   if (help) help.textContent = `Binance giới hạn callback của lệnh trailing ở 10%, nên trail ${cfg.plan.trail_pct}% phải tự nâng cắt lỗ. Kế hoạch ${cfg.plan.leverage}x, Isolated, mỗi bậc cùng số USD.`;
 }

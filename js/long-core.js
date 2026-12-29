@@ -319,6 +319,23 @@ function needsOI(cfg) {
   return ((cfg && cfg.features) || []).some(f => f.name === 'oimc' || f.name === 'oi24');
 }
 
+function featureNames(cfg) {
+  return ((cfg && cfg.features) || []).map(f => f.name).filter(Boolean);
+}
+
+function packUsable(pack, cfg, hourKey) {
+  if (!pack || pack.hour !== hourKey || !pack.feat) return false;
+  for (const name of featureNames(cfg)) {
+    if (!Object.prototype.hasOwnProperty.call(pack.feat, name)) return false;
+  }
+  if (needsOI(cfg) && !pack.oiLoaded) return false;
+  return true;
+}
+
+function symbolsNeedingFeatures(symbols, featMap, cfg, hourKey) {
+  return (symbols || []).filter(sym => !packUsable(featMap && featMap[sym], cfg, hourKey));
+}
+
 function snapshotRows(cfg) {
   return (cfg.snapshot || []).map((s, i) => ({
     rank: i + 1,
@@ -342,7 +359,8 @@ const API = {
   HOUR, DAY, floorHour, roundTick, transformValue, zScore, interpScore, trunc1,
   scoreFeatures, topContribs, closedBars, computeFeatures, fundingSum24, oiPoint,
   coinMeta, tickSizeOf, baseUniverseOk, fundingFilterOk, prefilterVolume, universeAfterBars,
-  planOf, assignTiers, flattenTiers, needsOI, snapshotRows
+  planOf, assignTiers, flattenTiers, needsOI, snapshotRows,
+  featureNames, packUsable, symbolsNeedingFeatures
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = API;

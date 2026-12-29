@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 'use strict';
-// Kiểm tra điểm, hạng và kế hoạch lệnh của bảng Long-only. Đổi trọng số trong JSON phải đổi điểm mà không sửa code.
+// Kiểm tra điểm, hạng và kế hoạch lệnh của bảng Long-only.
+// Vector ql-1 gắn với fixture scripts/ql1_model.json, không phụ thuộc data/long_model.json đang chạy.
 const fs = require('fs');
 const path = require('path');
 const QL = require('../js/long-core.js');
 
 const root = path.join(__dirname, '..');
-const cfg = JSON.parse(fs.readFileSync(path.join(root, 'data/long_model.json'), 'utf8'));
+const live = JSON.parse(fs.readFileSync(path.join(root, 'data/long_model.json'), 'utf8'));
+const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'ql1_model.json'), 'utf8'));
 const vec = JSON.parse(fs.readFileSync(path.join(__dirname, 'test_vector.json'), 'utf8'));
 
 let failed = 0;
@@ -18,9 +20,17 @@ function near(name, got, want, tol) {
   ok(name, Math.abs(got - want) <= tol, `got ${got} want ${want} tol ${tol}`);
 }
 
-ok('config version', cfg.version === vec.version, cfg.version);
-ok('side LONG', cfg.side === 'LONG');
-ok('refresh 300s from config', cfg.refresh_seconds === 300);
+ok('live config parses', live && typeof live === 'object');
+ok('live has features', Array.isArray(live.features) && live.features.length > 0);
+ok('live has score_map', live.score_map && Array.isArray(live.score_map.raw) && Array.isArray(live.score_map.score));
+ok('live has tiers', Array.isArray(live.tiers) && live.tiers.length > 0);
+ok('live has plan', live.plan && Array.isArray(live.plan.dca_pct));
+ok('live has universe', live.universe && live.universe.min_quote_vol_24h > 0);
+ok('live refresh_seconds positive', +live.refresh_seconds > 0);
+
+ok('fixture version', cfg.version === vec.version, cfg.version);
+ok('fixture side LONG', cfg.side === 'LONG');
+ok('fixture refresh 300s', cfg.refresh_seconds === 300);
 ok('two long tiers', (cfg.tiers || []).map(t => t.id).join(',') === 'strong,long');
 ok('no short/wait tiers', !(cfg.tiers || []).some(t => /short|wait|doi|đợi/i.test(t.id + t.label)));
 
@@ -84,6 +94,21 @@ ok('funding 8h cap', QL.fundingFilterOk(0.002, 8, cfg.universe) === false);
 ok('funding ok', QL.fundingFilterOk(0.0001, 8, cfg.universe) === true);
 ok('short interval funding', QL.fundingFilterOk(0.0003, 2, cfg.universe) === false);
 
+const hour = 1_700_000_000_000;
+const featOk = {};
+for (const f of cfg.features) featOk[f.name] = 0;
+const packNow = { hour, feat: featOk, oiLoaded: false };
+ok('current-hour pack usable', QL.packUsable(packNow, cfg, hour));
+ok('older-hour pack rejected', !QL.packUsable({ ...packNow, hour: hour - QL.HOUR }, cfg, hour));
+const missingFeat = { ...featOk };
+delete missingFeat.r4;
+ok('pack missing a configured feature is unusable', !QL.packUsable({ hour, feat: missingFeat }, cfg, hour));
+const oiCfg = JSON.parse(JSON.stringify(cfg));
+oiCfg.features = oiCfg.features.concat([{ name: 'oimc', transform: 'lin', mean: 0, std: 1, weight: 0 }]);
+ok('enabling oimc requires oiLoaded', !QL.packUsable(packNow, oiCfg, hour));
+ok('oiLoaded pack usable after enabling oimc', QL.packUsable({ hour, feat: { ...featOk, oimc: 0.1 }, oiLoaded: true }, oiCfg, hour));
+ok('retry only missing symbols', QL.symbolsNeedingFeatures(['AAAUSDT', 'BBBUSDT'], { AAAUSDT: packNow }, cfg, hour).join(',') === 'BBBUSDT');
+
 // Đặc trưng từ nến giả: 400 nến đóng, giá tăng dần.
 const now = Date.UTC(2026, 11, 29, 19, 0, 0);
 const kl = [];
@@ -102,6 +127,9 @@ ok('v24 from last 24 quote volumes', feat.v24 === 24000);
 ok('age positive', feat.age > 300);
 const scoredBars = QL.scoreFeatures(feat, cfg);
 ok('bar features produce finite score', isFinite(scoredBars.score));
+ok('live config can score fixture features or its own names', (() => {
+  try { return isFinite(QL.scoreFeatures(vec.features, live).raw); } catch { return false; }
+})());
 
 if (failed) {
   console.error(failed + ' check(s) failed');

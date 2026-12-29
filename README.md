@@ -8,7 +8,7 @@ Web app (PWA) bảng tín hiệu Long cho hợp đồng USDT-M vĩnh cửu trên
 - Netlify tự đưa bản mới lên mỗi khi nhánh `main` có commit mới (cấu hình trong `netlify.toml`).
 - Dữ liệu lấy từ API công khai của Binance. App không cần và không lưu mật khẩu, mã 2FA hay API key.
 - Mỗi bản phát hành đổi tên bộ nhớ đệm trong `sw.js` để điện thoại nhận bản mới. `data/long_model.json` luôn lấy mạng trước.
-- Kiểm tra điểm, hạng và kế hoạch: `node scripts/check-quantum-long.js`.
+- Kiểm tra điểm, hạng và kế hoạch: `node scripts/check-quantum-long.js`. Vector ql-1 gắn với `scripts/ql1_model.json`, nên thay `data/long_model.json` không làm hỏng bài kiểm vector.
 
 ## Giao dịch thử và bảng điểm
 

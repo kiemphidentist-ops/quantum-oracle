@@ -1,6 +1,6 @@
 // Service worker: lưu vỏ app để mở được khi offline; dữ liệu API luôn lấy mới.
 // data/long_model.json luôn lấy mạng trước, không phục vụ bản cũ khi còn mạng.
-const C = 'qo-v22-00', SHELL = ['./', 'index.html', 'app.css', 'data/unlocks.js', 'data/long_model.json', 'js/core.js', 'js/ui.js', 'js/long-core.js', 'js/long-ui.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
+const C = 'qo-v22-01', SHELL = ['./', 'index.html', 'app.css', 'data/unlocks.js', 'data/long_model.json', 'js/core.js', 'js/ui.js', 'js/long-core.js', 'js/long-ui.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
