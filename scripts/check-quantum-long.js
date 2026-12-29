@@ -89,6 +89,67 @@ ok('three DCA levels', plan.dca.length === 3);
 const plan2 = QL.planOf(E, 0.01, cfg.plan, 50);
 near('max loss scales with rung', plan2.maxLoss, plan.maxLoss / 2, 0.05);
 
+const ladder = QL.ladderRows(plan, [31.5, 9.9, 4.1]);
+ok('ladder has entry plus 3 DCA', ladder.length === 4);
+near('entry pct from entry', ladder[0].pct, 0, 1e-9);
+near('dca1 pct from plan', ladder[1].pct, cfg.plan.dca_pct[0], 1e-6);
+near('entry usd', ladder[0].usd, cfg.plan.example_usd_per_rung, 1e-9);
+near('cum capital after dca3', ladder[3].cum, cfg.plan.example_usd_per_rung * 4, 1e-9);
+ok('avg cost falls after each long DCA', ladder[1].avg < ladder[0].avg && ladder[2].avg < ladder[1].avg && ladder[3].avg < ladder[2].avg);
+near('trail arm after entry uses entry avg', ladder[0].arm, plan.entry * (1 + cfg.plan.trail_arm_pct / 100), 1e-6);
+ok('stop loss after full ladder near plan max loss', Math.abs(ladder[3].loss - plan.maxLoss) < 0.2, `${ladder[3].loss} vs ${plan.maxLoss}`);
+near('historical fill dca1', ladder[1].fill, 31.5, 1e-9);
+ok('1x long liq is 0', QL.liqLong(ladder[3].avg, 1, 0.01) === 0);
+ok('2x liq below full-ladder stop', QL.liqLong(ladder[3].avg, 2, 0.01) < plan.stop);
+const safe = QL.maxSafeLeverage(plan, 0.01, 20);
+ok('max safe leverage at least 1', safe >= 1);
+ok('max safe leverage keeps ladder above liq', QL.ladderSafeAt(plan, safe, 0.01));
+if (safe < 20) ok('next leverage is unsafe', !QL.ladderSafeAt(plan, safe + 1, 0.01));
+
+const spec0 = QL.recommendationSpec({ tiers: cfg.tiers });
+ok('default recommendation uses strong min_score', spec0.min_score === cfg.tiers[0].min_score);
+ok('default recommendation uses strong max_rows', spec0.max_items === cfg.tiers[0].max_rows);
+ok('default does not require positive recent', spec0.require_positive_recent === false);
+const split = QL.splitRecommendations([
+  { symbol: 'AAAUSDT', score: 99, tier: 'strong' },
+  { symbol: 'BBBUSDT', score: 98, tier: 'strong' },
+  { symbol: 'CCCUSDT', score: 91, tier: 'long' }
+], cfg);
+ok('strong rows become recommendations', split.recs.map(r => r.symbol).join(',') === 'AAAUSDT,BBBUSDT');
+ok('weaker long tier stays on watch list', split.watch.map(r => r.symbol).join(',') === 'CCCUSDT');
+const blockedCfg = JSON.parse(JSON.stringify(cfg));
+blockedCfg.recommendation = { min_score: 97, max_items: 8, require_positive_recent: true };
+blockedCfg.backtest = { windows: { '14d': { strong: { trade: { avg_pnl_usd: -1 } }, long: { trade: { avg_pnl_usd: 1 } } } } };
+const blocked = QL.splitRecommendations([{ symbol: 'AAAUSDT', score: 99, tier: 'strong' }], blockedCfg);
+ok('negative recent pnl blocks recommendations', blocked.blocked && blocked.recs.length === 0);
+const passCfg = JSON.parse(JSON.stringify(blockedCfg));
+passCfg.backtest.windows['14d'].strong.trade.avg_pnl_usd = 1.2;
+const passed = QL.splitRecommendations([{ symbol: 'AAAUSDT', score: 99, tier: 'strong' }], passCfg);
+ok('positive recent pnl keeps recommendations', !passed.blocked && passed.recs.length === 1);
+
+ok('missing regime defaults to none', QL.regimeSpec({}).rule === 'none');
+ok('none always allowed', QL.evalRegime('none', {}).allowed === true);
+const upBars = [];
+for (let i = 0; i < 800; i++) upBars.push([i, '1', '1', '1', String(100 + i), '1', i + 1, '1']);
+const dnBars = [];
+for (let i = 0; i < 800; i++) dnBars.push([i, '1', '1', '1', String(900 - i), '1', i + 1, '1']);
+ok('btc_7d_up true on rising closes', QL.evalRegime('btc_7d_up', { btcBars: upBars }).allowed === true);
+ok('btc_7d_up false on falling closes', QL.evalRegime('btc_7d_up', { btcBars: dnBars }).allowed === false);
+ok('btc_above_sma30 true on rising closes', QL.evalRegime('btc_above_sma30', { btcBars: upBars }).allowed === true);
+ok('btc_below_sma30 true on falling closes', QL.evalRegime('btc_below_sma30', { btcBars: dnBars }).allowed === true);
+ok('sma rule fails closed without 720 bars', QL.evalRegime('btc_above_sma30', { btcBars: upBars.slice(0, 100) }).allowed === false);
+const breadthHi = [{ r24: 0.1 }, { r24: 0.2 }, { r24: -0.1 }];
+const breadthLo = [{ r24: -0.1 }, { r24: -0.2 }, { r24: 0.1 }];
+ok('breadth24_gt50', QL.evalRegime('breadth24_gt50', { eligible: breadthHi }).allowed === true);
+ok('breadth24_lt50', QL.evalRegime('breadth24_lt50', { eligible: breadthLo }).allowed === true);
+ok('mkt7d_up', QL.evalRegime('mkt7d_up', { eligible: [{ r7d: 0.1 }, { r7d: 0.2 }, { r7d: -0.01 }] }).allowed === true);
+ok('btc_and_breadth needs both', QL.evalRegime('btc_and_breadth', { btcBars: upBars, eligible: breadthHi }).allowed === true);
+ok('unknown rule not allowed', QL.evalRegime('nope', {}).allowed === false);
+ok('snapshot uses stored open_allowed', QL.snapshotRegime({ regime_filter: { rule: 'btc_7d_up', open_allowed: false } }).allowed === false);
+const gated = QL.splitRecommendations([{ symbol: 'AAAUSDT', score: 99, tier: 'strong', label: 'Long mạnh' }], cfg, { allowed: false });
+ok('closed regime yields no recommendations', gated.recs.length === 0);
+ok('closed regime demotes strong to watch', gated.watch[0].tier === 'long' && gated.watch[0].demoted);
+
 ok('tick rounding', QL.roundTick(1.23456, 0.01) === 1.23);
 ok('funding 8h cap', QL.fundingFilterOk(0.002, 8, cfg.universe) === false);
 ok('funding ok', QL.fundingFilterOk(0.0001, 8, cfg.universe) === true);

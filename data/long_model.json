@@ -422,6 +422,12 @@
    "max_rows": 12
   }
  ],
+ "recommendation": {
+  "min_score": 97,
+  "max_items": 8,
+  "require_positive_recent": false,
+  "note": "Chỉ hạng Long mạnh mới được đưa thành lời khuyên. Hạng Long yếu hơn chỉ nằm trong danh sách đang theo dõi."
+ },
  "plan": {
   "leverage": 1,
   "margin_mode": "ISOLATED",
