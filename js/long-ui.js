@@ -44,6 +44,11 @@ function utc7(ms) {
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC+7`;
 }
 
+function fmtLiq(p) {
+  if (p == null || !isFinite(p)) return '—';
+  if (!(p > 0)) return 'Không thanh lý';
+  return fmtP(p);
+}
 function fmtP(p) {
   if (p == null || !isFinite(p)) return '—';
   if (p >= 1000) return p.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -513,13 +518,13 @@ function leverageHtml(r, cfg) {
     : `Chưa có MMR từng mã lúc này, app giả định MMR ${ (meta.mmr * 100).toFixed(2) }% (${r.symbol === 'BTCUSDT' || r.symbol === 'ETHUSDT' ? 'BTC/ETH' : 'coin khác'}, cùng mức thận trọng với máy tính khối lượng).`;
   const warn = rec > safe ? `<p class="warnbox small">Đòn bẩy kế hoạch ${rec}x cao hơn mức ${safe}x mà thang DCA và cắt lỗ còn nằm trên giá thanh lý.</p>` : '';
   return `<h4>Đòn bẩy</h4>
-    <p>Kế hoạch mô hình: <b>${rec}x ${esc((cfg.plan && cfg.plan.margin_mode) || 'ISOLATED')}</b>. Đây là đòn bẩy ghi trong <code>plan.leverage</code>.</p>
+    <p>Kế hoạch mô hình: <b>${rec}x ${esc((cfg.plan && cfg.plan.margin_mode) || 'ISOLATED')}</b>.</p>
     <p class="small">Mức Isolated cao nhất mà đủ 3 bậc DCA và giá cắt lỗ vẫn nằm trên giá thanh lý: <b>${safe}x</b>. ${src} Giá thanh lý tính sau khi khớp đủ các bậc, trên giá trung bình.</p>
     ${warn}
     <div class="qlgrid">
-      <div><span>Thanh lý ở ${rec}x</span><b>${fmtP(liqAt(rec))}</b></div>
-      <div><span>Thanh lý ở 2x</span><b>${fmtP(liqAt(2))}</b></div>
-      <div><span>Thanh lý ở 3x</span><b>${fmtP(liqAt(3))}</b></div>
+      <div><span>Thanh lý ở ${rec}x</span><b>${fmtLiq(liqAt(rec))}</b></div>
+      <div><span>Thanh lý ở 2x</span><b>${fmtLiq(liqAt(2))}</b></div>
+      <div><span>Thanh lý ở 3x</span><b>${fmtLiq(liqAt(3))}</b></div>
       <div><span>Cắt lỗ</span><b class="dn">${fmtP(plan.stop)}</b></div>
     </div>`;
 }
@@ -558,7 +563,7 @@ function statLine(label, st, rung, base) {
     <span>Lợi suất TB 72h ${st.avg_ret72_pct ?? '—'}%</span>
     <span>Thắng lệnh ${tr.win_pct ?? '—'}%</span>
     <span>PF ${tr.pf ?? '—'}</span>
-    <span>Lãi TB ${pnl == null ? '—' : fmtUsd(pnl)}</span>
+    <span>Lãi/lỗ TB ${pnl == null ? '—' : fmtUsd(pnl)}</span>
     <span>Giữ TB ${tr.avg_hold_days ?? '—'} ngày</span>
     <span>Cắt lỗ ${tr.stop_pct ?? '—'}%</span>
   </div>`;
@@ -613,7 +618,7 @@ function reasonLine(r, cfg) {
   const rec = windowStats(cfg, r.tier, QL.recentWindowKey(cfg) || '14d');
   const bits = [`Nghiên cứu xếp ${r.symbol.replace(/USDT$/, '')} vào ${r.label} với ${(r.score1 != null ? r.score1 : QL.trunc1(r.score)).toFixed(1)} điểm`];
   if (st) bits.push(`toàn kỳ chạm +10% ${st.hit_up10_pct}% và chạm −10% ${st.hit_dn10_pct}%`);
-  if (rec && rec.trade) bits.push(`cửa sổ gần nhất lãi TB ${fmtUsd(rec.trade.avg_pnl_usd)} mỗi lệnh ở cỡ kiểm tra`);
+  if (rec && rec.trade) bits.push(`cửa sổ gần nhất lãi/lỗ TB ${fmtUsd(rec.trade.avg_pnl_usd)} mỗi lệnh ở cỡ kiểm tra`);
   return bits.join('; ') + '.';
 }
 
