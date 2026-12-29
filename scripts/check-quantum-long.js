@@ -87,6 +87,18 @@ near('arm before DCA', plan.arm, E * (1 + cfg.plan.trail_arm_pct / 100), 1e-9);
 near('max loss per 100 rung', plan.maxLoss, cfg.plan.max_loss_usd_per_100_rung, 0.05);
 ok('plan leverage from config', plan.leverage === cfg.plan.leverage);
 ok('three DCA levels', plan.dca.length === 3);
+ok('plan DCA count follows config', QL.planOf(E, 0.01, { ...cfg.plan, dca_pct: [-10, -20] }, 100).dca.length === 2);
+ok('plan supports four DCA levels', QL.planOf(E, 0.01, { ...cfg.plan, dca_pct: [-8, -16, -24, -32] }, 100).dca.length === 4);
+ok('plan with no DCA still prices entry and stop', QL.planOf(E, 0.01, { ...cfg.plan, dca_pct: [] }, 100).dca.length === 0);
+ok('default rung prefers research_summary.rung_usd', QL.defaultRungUsd({ research_summary: { rung_usd: 150 }, plan: { example_usd_per_rung: 100 } }) === 150);
+ok('default rung falls back to plan example', QL.defaultRungUsd({ plan: { example_usd_per_rung: 100 } }) === 100);
+ok('live default rung comes from file', QL.defaultRungUsd(live) === +(live.research_summary && live.research_summary.rung_usd > 0 ? live.research_summary.rung_usd : live.plan.example_usd_per_rung));
+ok('live DCA count matches file', QL.planOf(100, 0, live.plan, QL.defaultRungUsd(live)).dca.length === live.plan.dca_pct.length);
+ok('live max loss scales with file rung', (() => {
+  const a = QL.planOf(100, 0, live.plan, 100);
+  const b = QL.planOf(100, 0, live.plan, QL.defaultRungUsd(live));
+  return Math.abs(b.maxLoss - a.maxLoss * QL.defaultRungUsd(live) / 100) < 0.05;
+})());
 
 const plan2 = QL.planOf(E, 0.01, cfg.plan, 50);
 near('max loss scales with rung', plan2.maxLoss, plan.maxLoss / 2, 0.05);

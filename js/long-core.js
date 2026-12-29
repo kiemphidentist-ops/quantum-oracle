@@ -533,6 +533,14 @@ function universeAfterBars(feat, uni) {
   return true;
 }
 
+function defaultRungUsd(cfg) {
+  const rs = cfg && cfg.research_summary;
+  if (rs && finite(+rs.rung_usd) && +rs.rung_usd > 0) return +rs.rung_usd;
+  const p = cfg && cfg.plan;
+  if (p && finite(+p.example_usd_per_rung) && +p.example_usd_per_rung > 0) return +p.example_usd_per_rung;
+  return 100;
+}
+
 function planOf(E, tick, plan, rungUsd) {
   const p = plan || {};
   const R = finite(rungUsd) && rungUsd > 0 ? rungUsd : (p.example_usd_per_rung || 100);
@@ -621,7 +629,7 @@ const API = {
   HOUR, DAY, floorHour, roundTick, transformValue, zScore, interpScore, trunc1,
   scoreFeatures, topContribs, signedContribs, closedBars, computeFeatures, fundingSum24, oiPoint,
   coinMeta, tickSizeOf, baseUniverseOk, fundingFilterOk, prefilterVolume, universeAfterBars,
-  planOf, assignTiers, flattenTiers, needsOI, snapshotRows,
+  defaultRungUsd, planOf, assignTiers, flattenTiers, needsOI, snapshotRows,
   featureNames, packUsable, symbolsNeedingFeatures,
   hourlySigma, volRange72, liqLong, ladderRows, ladderSafeAt, maxSafeLeverage, assumedMmr,
   recommendationSpec, recentWindowKey, recentTierPnl, splitRecommendations,

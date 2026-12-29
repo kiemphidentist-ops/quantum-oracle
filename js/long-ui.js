@@ -25,7 +25,7 @@ const S = {
   err: '',
   warn: '',
   refreshed: 0,
-  rung: 150,
+  rung: 0,
   filter: 'all',
   q: '',
   open: '',
@@ -138,7 +138,9 @@ async function loadConfig() {
   if (!r.ok) throw new Error('config HTTP ' + r.status);
   const cfg = await r.json();
   S.cfg = cfg;
-  if (!(S.rung > 0)) S.rung = 150;
+  if (!(S.rung > 0)) S.rung = QL.defaultRungUsd(cfg);
+  const rungEl = $('qlRung');
+  if (rungEl && +rungEl.value !== S.rung) rungEl.value = S.rung;
   return cfg;
 }
 
@@ -300,7 +302,7 @@ function scoreLive(cfg, hourKey) {
 function applySnapshot(cfg) {
   const rows = QL.retierRows(QL.snapshotRows(cfg).map(s => {
     const plan = QL.planOf(s.entry, 0, cfg.plan, S.rung);
-    return { ...s, plan, maxLoss: plan.maxLoss, dca: s.dca || plan.dca, stop: s.stop, arm: s.arm, entry: s.entry, trail_arm_pct: cfg.plan.trail_arm_pct };
+    return { ...s, plan, maxLoss: plan.maxLoss, dca: plan.dca, stop: plan.stop, arm: plan.arm, entry: plan.entry, trail_arm_pct: cfg.plan.trail_arm_pct };
   }), cfg);
   if (!S.regime) S.regime = QL.snapshotRegime(cfg);
   S.rows = S.regime.allowed ? rows : QL.demoteStrong(rows, cfg);
@@ -401,7 +403,7 @@ async function refresh(full) {
   paint();
   try {
     const cfg = await loadConfig();
-    if (!(S.rung > 0)) S.rung = 150;
+    if (!(S.rung > 0)) S.rung = QL.defaultRungUsd(cfg);
     const now = Date.now();
     await loadMeta(cfg, now);
     await loadMarket(cfg);
@@ -552,7 +554,7 @@ function leverageHtml(r, cfg) {
   const warn = rec > safe ? `<p class="warnbox small">Đòn bẩy kế hoạch ${rec}x cao hơn mức ${safe}x mà thang DCA và cắt lỗ còn nằm trên giá thanh lý.</p>` : '';
   return `<h4>Đòn bẩy</h4>
     <p>Kế hoạch mô hình: <b>${rec}x ${esc((cfg.plan && cfg.plan.margin_mode) || 'ISOLATED')}</b>.</p>
-    <p class="small">Mức Isolated cao nhất mà đủ 3 bậc DCA và giá cắt lỗ vẫn nằm trên giá thanh lý: <b>${safe}x</b>. ${src} Giá thanh lý tính sau khi khớp đủ các bậc, trên giá trung bình.</p>
+    <p class="small">Mức Isolated cao nhất mà đủ ${(plan.dca || []).length} bậc DCA và giá cắt lỗ vẫn nằm trên giá thanh lý: <b>${safe}x</b>. ${src} Giá thanh lý tính sau khi khớp đủ các bậc, trên giá trung bình.</p>
     ${warn}
     <div class="qlgrid">
       <div><span>Thanh lý ở ${rec}x</span><b>${fmtLiq(liqAt(rec))}</b></div>
@@ -727,11 +729,10 @@ function rowHtml(r, cfg, watch) {
     <p class="small mute">${esc(reasonLine(r, cfg))}</p>
     <div class="qlgrid">
       <div><span>Giá vào</span><b>${fmtP(r.entry)}</b></div>
-      <div><span>DCA 1</span><b>${fmtP(dca[0])}</b></div>
-      <div><span>DCA 2</span><b>${fmtP(dca[1])}</b></div>
-      <div><span>DCA 3</span><b>${fmtP(dca[2])}</b></div>
+      ${dca.map((px, i) => `<div><span>DCA ${i + 1}</span><b>${fmtP(px)}</b></div>`).join('')}
       <div><span>Cắt lỗ</span><b class="dn">${fmtP(r.stop)}</b></div>
       <div><span>Kích hoạt trailing</span><b>${fmtP(r.arm)}</b></div>
+      <div><span>USD mỗi bậc</span><b>${fmtUsd(S.rung)}</b></div>
       <div><span>Lỗ tối đa (${fmtUsd(S.rung)}/bậc)</span><b class="dn">${fmtUsd(r.maxLoss)}</b></div>
       <div><span>Đòn bẩy</span><b>${esc(plan.leverage)}x ${esc(plan.margin_mode || '')}</b></div>
     </div>
@@ -855,7 +856,7 @@ async function boot() {
   bind();
   try {
     const cfg = await loadConfig();
-    if (!(+localStorage.getItem('ql.rung') > 0)) S.rung = 150;
+    if (!(+localStorage.getItem('ql.rung') > 0)) S.rung = QL.defaultRungUsd(cfg);
     S.regime = QL.snapshotRegime(cfg);
     applySnapshot(cfg);
     paint();
