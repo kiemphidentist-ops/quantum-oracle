@@ -27,6 +27,8 @@ ok('live has tiers', Array.isArray(live.tiers) && live.tiers.length > 0);
 ok('live has plan', live.plan && Array.isArray(live.plan.dca_pct));
 ok('live has universe', live.universe && live.universe.min_quote_vol_24h > 0);
 ok('live refresh_seconds positive', +live.refresh_seconds > 0);
+ok('research_summary optional', live.research_summary == null || typeof live.research_summary === 'object');
+ok('45d window present for collapsed summary', live.backtest && live.backtest.windows && live.backtest.windows['45d'] && live.backtest.windows['45d'].strong);
 
 ok('fixture version', cfg.version === vec.version, cfg.version);
 ok('fixture side LONG', cfg.side === 'LONG');

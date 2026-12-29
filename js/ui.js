@@ -19,7 +19,7 @@ const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
 const pct = v => Math.round(v * 100) + '%';
 const STATE = { calm: 'Yên tĩnh', super: 'Đang chồng chập', collapsed: 'Đã sụp đổ' };
 const STATE_L = { calm: 'Yên tĩnh', forming: 'Đang hình thành đáy', confirmed: 'Đáy đã xác nhận' };
-const VERDICT = { short: 'Đứng ngoài, chờ xác nhận', long: 'Ưu tiên Long', wait: 'Đứng ngoài, chờ xác nhận' };
+const VERDICT = { short: 'Chưa có lời khuyên Long', long: 'Ưu tiên Long', wait: 'Chưa có lời khuyên Long' };
 const verdictOf = a => a && a.verdict === 'long' ? 'long' : 'wait';
 const COLORS = ['#f7931a', '#8c9eff', '#14f195', '#f3ba2f', '#23a6e0', '#c2a633', '#3468d1', '#e84142', '#2a5ada'];
 
@@ -298,7 +298,7 @@ function renderForecast() {
   const f24 = F[0][1], chg = f => (f.median / f.price - 1) * 100, sg = signalOf(selCoin);
   $('fcTitle').textContent = 'Tiên đoán giá ' + selCoin;
   $('fcSum').innerHTML = `<p>Sau <b>24 giờ</b>, giá ${esc(selCoin)} dự kiến quanh <b>${fmtP(f24.median)}</b> (<b class="${cls(chg(f24))}">${fmtPct(chg(f24))}</b>). Khoảng 8 trên 10 khả năng giá nằm trong <b>${fmtP(f24.r80[0])} – ${fmtP(f24.r80[1])}</b>.</p>` +
-    fcModelNote(F) + (sg ? `<p>Tín hiệu hiện tại: <b class="pill ${sg.level ? (sg.L ? 'long' : 'short') : 'wait'} l${sg.level}">${sigLabel(sg)}</b> ${sg.level ? `vào ${fmtZ(sg.plan.eLo, sg.plan.eHi)}, cắt lỗ <b class="dn">${fmtP(sg.plan.sl)}</b>${sg.plan.wide ? ` <b class="warn">(⚠ xa ${sg.plan.slPct.toFixed(0)}%, biến động rất mạnh)</b>` : ''}, chốt lời <b class="up">${sg.plan.targets.slice(0, 2).map(fmtP).join(' · ')}</b>.` : 'chưa có hướng rõ ràng, nên đứng ngoài.'} <a href="#ideas">Xem bảng tín hiệu</a></p>` : '');
+    fcModelNote(F) + (sg ? `<p>Tín hiệu hiện tại: <b class="pill ${sg.level ? (sg.L ? 'long' : 'short') : 'wait'} l${sg.level}">${sigLabel(sg)}</b> ${sg.level ? `vào ${fmtZ(sg.plan.eLo, sg.plan.eHi)}, cắt lỗ <b class="dn">${fmtP(sg.plan.sl)}</b>${sg.plan.wide ? ` <b class="warn">(⚠ xa ${sg.plan.slPct.toFixed(0)}%, biến động rất mạnh)</b>` : ''}, chốt lời <b class="up">${sg.plan.targets.slice(0, 2).map(fmtP).join(' · ')}</b>.` : 'chưa có lời khuyên Long.'} <a href="#ideas">Xem bảng tín hiệu</a></p>` : '');
   $('fcRows').innerHTML = F.map(([lab, f, key]) => `<div class="fc">
     <div class="row"><b>${lab} tới</b><span class="sp"></span><span>Giá dự kiến <b>${fmtP(f.median)}</b> <b class="${cls(chg(f))}">${fmtPct(chg(f))}</b></span></div>
     <div class="fcbar">${fbar(f)}</div>
@@ -584,7 +584,7 @@ function actLabel(g, lt) {
     const d = g.L ? 'LONG' : 'SHORT', m = g.level === 3 ? ' mạnh' : '';
     return { k: g.L ? 'long' : 'short', ic: g.L ? '▲' : '▼', t: ACT_WORD === 'nen' ? `NÊN ${d}${m ? ' (mạnh)' : ''}` : `Tín hiệu ${d}${m}`, sub: ACT_WORD === 'nen' ? 'theo tín hiệu kỹ thuật, không phải lời khuyên' : '' };
   }
-  return { k: 'wait', ic: '⚪', t: g.level === 1 ? `Nghiêng ${g.L ? 'Long' : 'Short'}, chưa nên vào` : 'CHỜ, chưa nên vào', sub: '' };
+  return { k: 'wait', ic: '⚪', t: g.level === 1 ? 'Long chưa đủ mạnh' : 'Chưa có lời khuyên Long', sub: '' };
 }
 const HLC = Q.HL_CHECK;
 /* ---------- Bản 21.28: dự báo giá sau 30 phút, 1 giờ, 4 giờ và 12 dấu hiệu nhận biết (vòng kiểm thử 10, PREREG-LAB10 sha256 04675792…) ----------
@@ -794,8 +794,8 @@ const gateWhy = g => g.gate === 'stretch' ? `Điểm Short ${g.sc}/100 nhưng gi
 const gateTag = g => `<small class="lean gate" title="${esc(gateWhy(g))}">${g.L ? 'Long' : 'Short'} ${g.gate === 'against' ? 'ngược xu hướng' : g.gate === 'stretch' ? 'khi giá đã rơi xa' : 'chưa rõ xu hướng'}</small>`;
 // Bản 21.19: đèn đỏ (nên tránh) thì không ghi "mạnh". lt = đèn đã tính sẵn; không truyền thì tự tính khi g là tín hiệu đầy đủ
 function sigLabel(g, lt) {
-  if (!g.level) return 'CHỜ';
-  if (g.level === 1) return 'Nghiêng ' + (g.L ? 'Long' : 'Short');
+  if (!g.level) return 'Chưa có lời khuyên Long';
+  if (g.level === 1) return 'Long chưa đủ mạnh';
   const red = g.level === 3 && (lt || (g.id && g.plan && g.st ? lightOf(g) : null))?.c === 'r';
   return (g.L ? 'LONG' : 'SHORT') + (g.level === 3 && !red ? ' mạnh' : '');
 }
@@ -1006,7 +1006,7 @@ function stOf(pl, L, p) {
   const tol = pl.atr * 0.15, dist = (pl.entry / p - 1) * 100;
   return (L ? p <= pl.sl : p >= pl.sl) ? ['x', 'Đã chạm cắt lỗ', dist]
     : p >= pl.eLo - tol && p <= pl.eHi + tol ? ['in', 'Trong vùng vào', dist]
-    : (L ? p > pl.eHi : p < pl.eLo) ? ['wait', 'Chờ giá ' + fmtPct(dist), dist]
+    : (L ? p > pl.eHi : p < pl.eLo) ? ['wait', 'Giá chưa vào vùng ' + fmtPct(dist), dist]
     : ['past', 'Đã qua vùng vào', dist];
 }
 function livePatch(id) {
@@ -1822,7 +1822,7 @@ function dxBtn(g) {
 }
 const DX_ERR = { x: 'Giá đã chạm mức cắt lỗ của kế hoạch phía này: không vào.', past: 'Giá đã chạy qua vùng vào của phía này: không đuổi theo, chờ kế hoạch mới.', data: 'Chưa đủ dữ liệu giá để lập kế hoạch cho phía này.', few: 'Chưa đủ lệnh quá khứ để ước tính (cần ít nhất 30 lệnh).', noscore: 'Chưa có số liệu.', old: 'Chưa có số liệu theo cách tính mới.' };
 function dxCard(s) {
-  const L = s.L, hd = `<div class="dxh"><b class="${L ? 'up' : 'dn'}">${L ? 'LONG' : 'SHORT'}</b><span class="small mute">${s.lv ? sigLabel({ level: s.lv, L }) : 'chưa có tín hiệu'}${s.sc != null ? ` · điểm ${s.sc}` : ''}</span></div>`;
+  const L = s.L, hd = `<div class="dxh"><b class="${L ? 'up' : 'dn'}">${L ? 'LONG' : 'SHORT'}</b><span class="small mute">${s.lv ? sigLabel({ level: s.lv, L }) : 'chưa có lời khuyên Long'}${s.sc != null ? ` · điểm ${s.sc}` : ''}</span></div>`;
   if (s.p == null) return `<div class="dxs">${hd}<p class="small ${s.err === 'noscore' || s.err === 'old' ? 'mute' : 'warn'}" style="margin:0">${DX_ERR[s.err] || DX_ERR.data}</p></div>`;
   const P = Math.round(s.p * 100), BE = Math.round(s.be * 100), v = s.model ? Q.dxVerdict(s.ev) : { c: 'warn', t: 'tỷ lệ chung' }, pl = s.pl, rf = s.rf ?? pl.rr[0], ef = s.ef ?? pl.entry;
   const r$ = risk$(), e$ = s.ev * r$;
