@@ -231,6 +231,10 @@ function priceAtTime(klines, t) {
     const t0 = +k[0], t1 = +k[6];
     const close = +k[4], open = +k[1];
     if (finite(t0) && finite(t1) && t0 <= t && t <= t1) {
+      if (open > 0 && close > 0 && t1 > t0) {
+        const f = Math.max(0, Math.min(1, (t - t0) / (t1 - t0)));
+        return open + (close - open) * f;
+      }
       if (close > 0) return close;
       if (open > 0) return open;
     }

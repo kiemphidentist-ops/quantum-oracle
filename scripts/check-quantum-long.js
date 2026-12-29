@@ -157,7 +157,8 @@ const m1 = [
   [t0 - 60000, '100.5', '102', '100', '101.2', '1', t0 - 1],
   [t0, '101.2', '103', '101', '102.4', '1', t0 + 59999]
 ];
-ok('priceAtTime uses the 1m futures bar covering the exact lookback time', QL.priceAtTime(m1, t0 + 15000) === 102.4);
+ok('priceAtTime interpolates inside the 1m futures bar covering the lookback time', Math.abs(QL.priceAtTime(m1, t0 + 15000) - (101.2 + (102.4 - 101.2) * (15000 / 59999))) < 1e-9);
+ok('priceAtTime uses the open at the exact start of the lookback minute', QL.priceAtTime(m1, t0) === 101.2);
 ok('priceAtTime fails when lookback bar is missing', !isFinite(QL.priceAtTime([], t0)));
 ok('btc_above_sma30 true on rising closes', QL.evalRegime('btc_above_sma30', { btcBars: upBars }).allowed === true);
 ok('btc_below_sma30 true on falling closes', QL.evalRegime('btc_below_sma30', { btcBars: dnBars }).allowed === true);
