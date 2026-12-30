@@ -898,3 +898,15 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 #qlDisc{margin:8px 0}
 @media(min-width:800px){.qlgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:420px){.qlhead{gap:6px}.qlsc{margin-left:0}.qlchg{margin-left:auto}}
+
+/* Long phá nền giống BANANA */
+.bbpage{padding-bottom:0}
+.bbrow{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:14px;padding:10px 12px;display:grid;gap:8px}
+.bbrow.go{border-left-color:var(--up)}
+.bbrow.held{border-left-color:#c7a13b}
+.bbhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:36px}
+.bbrk{color:var(--mute);font-weight:650;min-width:2.2em}
+.bbtag{margin-left:auto;font-size:12.5px;font-weight:650;border-radius:99px;padding:3px 10px;border:1px solid var(--line);background:var(--panel2)}
+.bbtag.go{color:var(--up);border-color:var(--up)}
+.bbtag.held{color:#7a5a10;border-color:#c7a13b;background:#fbf3d6}
+.bbnote{margin:0;line-height:1.45}
