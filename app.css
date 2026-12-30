@@ -2,7 +2,7 @@
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 "Inter Tight","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;padding-bottom:calc(var(--navh,calc(58px + env(safe-area-inset-bottom))) + 46px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 "Inter Tight","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 h1,h2,h3{margin:0;line-height:1.1;font-weight:650}
 h2{font-size:19px;margin:22px 0 10px}
 h3{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
@@ -19,6 +19,7 @@ label{display:grid;gap:4px;font-size:13.5px;color:var(--mute)}
 .wrap{max-width:1240px;margin:0 auto;padding:0 14px}
 header{position:sticky;top:0;z-index:20;background:rgba(10,14,19,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 header .wrap{display:flex;align-items:center;gap:10px;height:58px}
+header .chip{margin-left:auto}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;flex:1}
 .logo svg{width:36px;height:36px;filter:drop-shadow(0 0 6px rgba(233,196,106,.22))}
 .logo .lt{display:grid;gap:4px;line-height:1;text-transform:uppercase;white-space:nowrap}
@@ -840,10 +841,14 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 }
 @media(max-width:359px){.br .c-pe,.peb{font-size:12px}}
 /* Bảng tín hiệu Long-only */
-.qltools{display:grid;gap:8px;margin:10px 0}
-.qltools input[type=search]{flex:1 1 160px}
-.qlrung{display:flex;align-items:center;gap:8px;flex:0 1 220px;margin:0}
-.qlrung input{width:96px;min-height:40px}
+.qlpage{padding:14px 0 8px}
+.qlrisk{margin:8px 0;padding:8px 10px;border-radius:10px;border:1px solid #ecd9a0;background:#f8ebc4;color:#5a4300;font-size:13px;line-height:1.4}
+.qltools{display:grid;gap:8px;margin:8px 0}
+.qltools .row{flex-wrap:nowrap}
+.qltools input[type=search]{flex:1 1 auto;width:auto;min-width:0}
+.qlrung{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin:0;white-space:nowrap}
+.qlrung input{width:84px;min-height:40px}
+@media(max-width:340px){.qltools .row{flex-wrap:wrap}.qltools input[type=search]{flex:1 1 100%}}
 .qlboard{display:grid;gap:10px;margin:10px 0 16px}
 .qlrow{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--up);border-radius:14px;padding:10px 12px;display:grid;gap:8px}
 .qlrow.strong{border-left-color:#0f8a4b}
@@ -885,6 +890,7 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .qlempty{padding:16px;border:1px dashed var(--line);border-radius:12px;text-align:center}
 .qlstats{margin-top:8px}
 .qlstats summary{cursor:pointer;font-weight:650}
+.qlstats .warnbox,.qlstats .qlresearch{margin:10px 0}
 .qlstat{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
 .qlstat th,.qlstat td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 .qlstat th:first-child,.qlstat td:first-child,.qlstat th:nth-child(2),.qlstat td:nth-child(2){text-align:left}

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quantum Oracle</title>
-<meta name="claude:search" content="Ứng dụng web nền sáng xanh navy vàng kim (đổi được sang nền sáng ánh kim hoặc nền tối) theo dõi và hỗ trợ đầu tư crypto cá nhân cho BTC, ETH và các altcoin chính. Hiển thị giá, biểu đồ nến với EMA và vùng kháng cự hỗ trợ, phổ xác suất ba kịch bản, điểm xác suất đỉnh ngắn hạn kèm kế hoạch short và backtest. Có danh mục lãi lỗ, đo rủi ro, cảnh báo và nhật ký giao dịch. Giống một trading dashboard kiểu terminal trên điện thoại.">
-<meta name="theme-color" content="#0a0e13">
+<meta name="description" content="Lời khuyên Long sau nghiên cứu cho hợp đồng USDT-M vĩnh cửu trên Binance. Chỉ để tham khảo, không phải cam kết lợi nhuận.">
+<meta name="theme-color" content="#0b1633">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,9 +14,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="app.css">
-<script>try{var qs=(JSON.parse(localStorage.getItem('qo.v1')||'{}').settings||{});qs=(qs.skin==='light'&&qs.skinSet)||qs.skin==='gold'||qs.skin==='classic'?qs.skin:'navy'}catch(e){var qs='navy'}document.documentElement.dataset.skin=qs;try{document.querySelector('meta[name=theme-color]').content=qs==='navy'?'#0b1633':qs==='light'?'#1a140c':'#0a0e13'}catch(e){}</script>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<link rel="stylesheet" href="app.css?v=23">
+<script>document.documentElement.dataset.skin='navy';</script>
 </head>
 <body>
 <header><div class="wrap">
@@ -33,68 +32,15 @@
 </g>
 <path d="M40.72 36.48 L55.6 54.4 L54.4 55.6 L36.48 40.72 Z" fill="url(#qhg)"/>
 <path d="M30.5 20.3 Q32 29 40.7 30.5 Q32 32 30.5 40.7 Q29 32 20.3 30.5 Q29 29 30.5 20.3 Z" fill="url(#qhs)"/><circle cx="53.02" cy="17.5" r="1.9" fill="#FFF0C2"/></svg><span class="lt"><span class="lt1">Quantum</span> <span class="lt2">Oracle</span></span></div>
-  <span id="src" class="chip"><span class="dot"></span><span>Đang tải…</span></span>
-  <button id="searchBtn" class="ghost sm" aria-label="Tìm mã trên Binance"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+  <span id="qlSrc" class="chip"><span class="dot"></span><span>Đang tải…</span></span>
   <button id="refresh" class="ghost sm" aria-label="Làm mới dữ liệu">↻</button>
-  <a href="#config" class="gear" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></a>
-</div><div id="simBar" class="simbar" role="status" hidden></div></header>
+</div></header>
 
 <main class="wrap">
-<!-- THỊ TRƯỜNG -->
-<section class="view" id="v-market">
-  <div class="hero">
-    <div class="card">
-      <h3>Trạng thái lượng tử của thị trường</h3>
-      <div id="mkHead" class="big">—</div>
-      <div id="mkSub" class="mute small"></div>
-      <div class="kpis" id="mkKpis"></div>
-      <p class="small mute" style="margin:8px 0 0">Đếm số coin bạn đang theo dõi theo dấu hiệu tạo đỉnh: <b>Yên tĩnh</b> là chưa có dấu hiệu đỉnh; <b>Đang chồng chập</b> là đã có dấu hiệu đỉnh nhưng chưa có nến xác nhận; <b>Đã sụp đổ</b> là nến đã đóng cửa xác nhận đỉnh, giá bắt đầu quay đầu giảm (không có nghĩa là giá đã sập).</p>
-    </div>
-    <div class="card">
-      <h3>Danh mục của bạn</h3>
-      <div id="pfHeadVal" class="big">$0</div>
-      <div id="pfHeadSub" class="small mute">Chưa có giao dịch. Thêm ở thẻ Danh mục.</div>
-      <div class="kpis" id="pfHeadKpis"></div>
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:12px">
-    <div class="row">
-      <h2 id="chTitle" style="margin:0">BTC</h2>
-      <span id="chBadge" class="badge calm"></span>
-      <span class="sp"></span>
-      <div class="seg" id="tfSeg"><button data-tf="1h">1H</button><button data-tf="4h" class="on">4H</button><button data-tf="1d">1D</button></div>
-      <div class="seg" id="rgSeg"><button data-n="60">60</button><button data-n="120" class="on">120</button><button data-n="240">240</button></div>
-    </div>
-    <div class="chartbox"><canvas id="chart" aria-label="Biểu đồ nến"></canvas></div>
-    <div class="legline"><span><i style="background:var(--cv-e20,#ffd166)"></i>EMA20</span><span><i style="background:var(--cv-e50,#4f8dff)"></i>EMA50</span><span><i style="background:var(--cv-e200,#c9a0ff)"></i>EMA200</span><span><i style="background:#ff4d5e66;height:8px"></i>Kháng cự</span><span><i style="background:#1fcf7a55;height:8px"></i>Hỗ trợ</span></div>
-    <div id="chInfo" class="kpis"></div>
-    <p class="small mute" style="margin:8px 0 0">Cách đọc: <b>RSI 14</b> đo đà mua bán của 14 nến gần nhất, trên 70 là đã tăng nóng, dưới 30 là đã giảm sâu. <b>ATR 14</b> là mức giá dao động trung bình của một nến. <b>Năng lượng</b> là độ biến động lúc này cao hơn bao nhiêu % số nến trong 150 nến gần nhất (thấp là đang tích lũy, cao là đang xả mạnh). <b>Kháng cự / hỗ trợ gần</b> là vùng giá dễ bị chặn lại khi đi lên / đi xuống, kèm độ mạnh từ 0 đến 100. <b>Độ rộng Bollinger</b> là dải Bollinger rộng bao nhiêu % so với giá; càng hẹp thì giá càng bị nén, dễ sắp có biến động mạnh. <b>EMA20, EMA50, EMA200</b> là ba đường giá trung bình của 20, 50 và 200 nến gần nhất (nến mới được tính nặng hơn); giá nằm trên các đường này là đang mạnh, nằm dưới là đang yếu.</p>
-    <div id="chFlow" class="small chflow"></div>
-  </div>
-
-  <div class="card" style="margin-top:12px">
-    <h3 id="fcTitle">Tiên đoán giá</h3>
-    <div id="fcSum" class="fcsum"></div>
-    <svg id="fan" style="width:100%;height:150px;display:block" aria-label="Biểu đồ quạt dự báo 7 ngày"></svg>
-    <div class="legline" style="margin-top:4px"><span><i style="background:var(--cv-price,#e7eef5)"></i>Giá 7 ngày qua</span><span><i style="background:var(--cv-med,#ffd166)"></i>Giá dự kiến</span><span><i style="background:#4f8dff88;height:8px"></i>Vùng 50% khả năng</span><span><i style="background:#4f8dff33;height:8px"></i>Vùng 80% khả năng</span></div>
-    <div id="fcRows" class="grid" style="margin-top:8px"></div>
-    <div id="fcBtc"></div>
-    <p class="small mute" style="margin:8px 0 0">Cách tính: biến động thay đổi theo thị trường (mô hình GARCH: vừa có biến động mạnh thì vùng giá rộng ra, rồi dần trở về mức bình thường) và phân phối đuôi dày (Student-t: giá ít khi đi xa, nhưng khi đã đi xa thì xa hơn đường cong chuẩn), nghiêng nhẹ theo phổ xác suất. Sau đó app tự hiệu chỉnh độ rộng theo kết quả chấm điểm trên dữ liệu thật. Vùng 80% nghĩa là khoảng 8 trên 10 lần giá sẽ nằm trong đó, không phải giá chắc chắn.</p>
-    <div id="fcExt"></div>
-  </div>
-
-  <div class="row" style="margin:22px 0 10px"><h2 style="margin:0">Phổ xác suất danh sách theo dõi</h2><span class="sp"></span><button id="addCoin" class="sm">+ Thêm mã</button></div>
-  <div class="leg" style="margin-bottom:8px"><span><span class="sw" style="background:var(--up)"></span>Tăng tiếp</span><span><span class="sw" style="background:var(--dn)"></span>Tạo đỉnh</span><span><span class="sw" style="background:var(--flat)"></span>Đi ngang</span></div>
-  <div class="coins" id="coinList"></div>
-</section>
-
-<!-- GỢI Ý LỆNH -->
-<section class="view" id="v-ideas">
-  <div class="row" style="margin-top:4px"><h1 class="bdh">Lời khuyên Long</h1><span class="sp"></span><span id="qlSrc" class="chip"><span class="dot"></span><span>Đang tải…</span></span></div>
-  <p class="small">Mỗi mục dưới đây là một lời khuyên Long sau nghiên cứu trên dữ liệu cũ, không phải tín hiệu Short hay danh sách coin tăng giảm.</p>
-  <div class="warnbox" id="qlDisc" role="note"></div>
-  <div class="card qlresearch" id="qlResearch" hidden></div>
+<section class="qlpage" id="v-ideas">
+  <div class="row" style="margin-top:4px"><h1 class="bdh">Lời khuyên Long</h1></div>
+  <p class="small">Mỗi mục dưới đây là một lời khuyên Long sau nghiên cứu trên dữ liệu cũ.</p>
+  <p class="qlrisk" id="qlRisk">Lời khuyên Long mạnh chỉ dành cho mã từ 97 điểm và chỉ khi BTC tăng trong 7 ngày. Lợi thế mỏng, không ổn định. Chỉ để tham khảo, không phải cam kết lợi nhuận.</p>
   <p class="small mute" id="qlNote"></p>
   <div class="qltools">
     <div class="row">
@@ -102,251 +48,19 @@
       <label class="qlrung">USD mỗi bậc<input id="qlRung" type="number" inputmode="decimal" min="1" step="1"></label>
     </div>
   </div>
-  <p class="small mute" id="qlTrailNote"></p>
   <div class="qlboard" id="qlBoard"><p class="mute">Đang tải…</p></div>
-  <details class="card qlstats" id="qlStatsBox" open>
-    <summary><b>Kết quả kiểm tra trên dữ liệu cũ</b></summary>
+  <details class="card qlstats" id="qlStatsBox">
+    <summary><b>Thống kê mô hình và tóm tắt nghiên cứu</b></summary>
+    <div class="warnbox" id="qlDisc" role="note"></div>
+    <div class="qlresearch" id="qlResearch" hidden></div>
+    <p class="small mute" id="qlTrailNote"></p>
     <div id="qlStats"></div>
   </details>
   <p class="small mute" id="qlFoot"></p>
 </section>
-
-<!-- ĐỈNH -->
-<section class="view" id="v-peak">
-  <div class="row" style="margin-bottom:8px"><div class="seg" id="sideSeg"><button data-s="long" class="on">Đáy · Long</button></div></div>
-  <div class="coinpick" id="pkPick"></div>
-  <div class="grid g2" style="margin-top:10px">
-    <div class="card">
-      <h3 id="pkTitle">Điểm Xác Suất Đáy</h3>
-      <div class="gauge"><svg viewBox="0 0 200 120" id="gauge"></svg><div class="v"><b id="pkScore">0</b><span id="pkState" class="badge calm">Yên tĩnh</span></div></div>
-      <div class="tfrow" id="pkTF" style="margin-top:8px"></div>
-      <p class="small mute" id="pkNote" style="margin:10px 0 0"></p>
-    </div>
-    <div class="card">
-      <h3>Hạt bằng chứng</h3>
-      <div class="ev" id="pkEv"></div>
-      <p class="small mute" id="pkEvNote" style="margin:8px 0 0">Cách đọc: mỗi hạt là một dấu hiệu, số bên phải là số điểm hạt đó góp vào Điểm Xác Suất Đáy. <b>RSI</b> đo đà mua bán của 14 nến gần nhất: trên 70 là đã tăng nóng, dưới 30 là đã giảm sâu; <b>phân kỳ RSI</b> là giá và RSI đi ngược chiều nhau. <b>EMA20, EMA50, EMA200</b> là đường giá trung bình của 20, 50 và 200 nến gần nhất. <b>ATR</b> là mức giá dao động trung bình của một nến. <b>Volume</b> là khối lượng mua bán. <b>Kháng cự, hỗ trợ</b> là vùng giá dễ bị chặn lại khi đi lên, đi xuống.</p>
-      <h3 style="margin-top:14px">Phái sinh (Binance Futures)</h3>
-      <div class="kpis" id="pkDer"></div>
-      <div id="pkPd"></div>
-      <p class="small mute" style="margin:8px 0 0"><b>Funding</b>: phí phe Long trả phe Short mỗi 8 giờ (số âm là phe Short trả phe Long); cao bất thường nghĩa là phe Long đang quá đông. <b>Hợp đồng mở (OI) 24h</b>: tổng hợp đồng Futures đang mở tăng hay giảm bao nhiêu trong 24 giờ. <b>Tỷ lệ Long/Short</b>: số tài khoản đang Long chia cho số tài khoản đang Short.</p>
-    </div>
-  </div>
-  <div class="card" style="margin-top:12px">
-    <h3 style="margin:0 0 8px">Vốn hóa, nguồn cung và lịch mở khóa</h3>
-    <div id="pkCap"></div>
-  </div>
-  <div class="card" style="margin-top:12px">
-    <div class="row"><h3 style="margin:0" id="plTitle">Kế hoạch gợi ý (long, khung 4H)</h3><span class="sp"></span>
-      <label style="width:120px">Vốn ($)<input id="plAcc" type="number" inputmode="decimal" min="0"></label>
-      <label style="width:90px">Rủi ro %<input id="plRisk" type="number" inputmode="decimal" step="0.1" min="0.1"></label>
-      <button class="sm" id="plCalc" style="align-self:end">🧮 Tính khối lượng</button><button class="sm" id="plDx" style="align-self:end">🔍 Kiểm tra mã</button></div>
-    <div class="plan" id="plan" style="margin-top:10px"></div>
-    <div class="chartbox" style="height:min(50vh,340px)"><canvas id="pkChart"></canvas></div>
-  </div>
-  <div class="card" style="margin-top:12px">
-    <div class="row"><h3 style="margin:0">Kiểm tra tín hiệu trên dữ liệu cũ (backtest)</h3><span class="sp"></span>
-      <div class="seg" id="btTF"><button data-tf="1h">1H</button><button data-tf="4h" class="on">4H</button></div>
-      <button id="btRun" class="pri sm">Chạy kiểm tra</button></div>
-    <p class="small mute">Quét từng nến lịch sử, chỉ dùng dữ liệu đã có tại thời điểm đó. Long thắng khi giá tăng 1.5 ATR trước khi giảm 1 ATR trong 12 nến (ATR là mức dao động trung bình của một nến). Funding, hợp đồng mở (OI) và tỷ lệ Long/Short không có lịch sử đủ dài nên giữ trọng số mặc định.</p>
-    <div id="btOut"></div>
-  </div>
-</section>
-
-<!-- DANH MỤC -->
-<section class="view" id="v-folio">
-  <div class="card" id="ppCard">
-    <div class="row"><h2 style="margin:0">🧪 Giao dịch thử bằng tiền ảo</h2><span class="sp"></span><button class="pri sm" id="ppAdd">+ Lệnh thử</button></div>
-    <div id="ppBox" style="margin-top:10px"></div>
-  </div>
-  <div class="card" id="exCard" style="margin-top:12px" hidden><h3>Các lệnh đang mở có chạy cùng nhau không?</h3><div id="exBox"></div></div>
-  <div class="row" style="margin-top:22px"><h2 style="margin:0">Danh mục thật của bạn</h2><span class="sp"></span><button class="sm" id="calcOpen">🧮 Tính khối lượng</button><button class="pri sm" id="addTrade">+ Giao dịch</button></div>
-  <div class="grid g2" style="margin-top:12px">
-    <div class="card"><h3>Tổng quan</h3><div id="pfSum"></div></div>
-    <div class="card"><h3>Tỷ trọng</h3><div id="pfPie" class="pie"></div></div>
-  </div>
-  <div class="card" style="margin-top:12px"><h3>Vị thế</h3><div class="scroll" id="pfPos"></div></div>
-  <div class="grid g2" style="margin-top:12px">
-    <div class="card"><h3>Rủi ro danh mục</h3><div id="pfRisk"></div></div>
-    <div class="card"><h3>Tương quan 60 ngày</h3><div class="scroll" id="pfCorr"></div></div>
-  </div>
-  <div class="card" style="margin-top:12px"><h3>Lịch sử giao dịch</h3><div id="pfTrades" class="list"></div></div>
-</section>
-
-<!-- CẢNH BÁO -->
-<section class="view" id="v-alerts">
-  <h2>Cảnh báo</h2>
-  <div class="grid g2">
-    <div class="card grid">
-      <h3 style="margin:0">Quy tắc</h3>
-      <label class="row" style="color:var(--ink)"><input type="checkbox" id="alLevel" style="width:auto;min-height:0"> Giá chạm vùng kháng cự/hỗ trợ mạnh (≥ 60 điểm)</label>
-      <label>Điểm Xác Suất Đáy vượt ngưỡng<input type="number" id="alScore" min="10" max="100"></label>
-      <label class="row" style="color:var(--ink)"><input type="checkbox" id="alCollapse" style="width:auto;min-height:0"> Đáy đã xác nhận (Long)</label>
-      <div class="fg"><label>Danh mục lỗ mức 1 (%)<input type="number" id="alLoss1"></label><label>Danh mục lỗ mức 2 (%)<input type="number" id="alLoss2"></label></div>
-      <label class="row" style="color:var(--ink)"><input type="checkbox" id="alSig" style="width:auto;min-height:0"> Gửi lời khuyên Long kèm giá vào, cắt lỗ, mục tiêu và tiên đoán 24h</label>
-      <label>Ngưỡng điểm để gửi gợi ý lệnh<input type="number" id="alSigScore" min="30" max="100"></label>
-      <label class="row" style="color:var(--ink)"><input type="checkbox" id="alJ" style="width:auto;min-height:0"> Báo khi giá tới gần hoặc chạm cắt lỗ, chốt lời của lệnh đang mở trong nhật ký</label>
-      <p class="small mute" style="margin:0">Áp dụng cho cả danh sách theo dõi và các mã quét toàn sàn. Mỗi gợi ý của một mã chỉ gửi lại sau 8 giờ.</p>
-      <h3 style="margin:6px 0 0">Cảnh báo giá tùy chỉnh</h3>
-      <div class="fg"><label>Coin<input id="paCoin" list="allSyms" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã, ví dụ BTC"></label><label>Điều kiện<select id="paDir"><option value="above">Giá vượt lên</option><option value="below">Giá xuống dưới</option></select></label></div>
-      <div class="row"><label class="sp">Mức giá<input type="number" id="paPrice" inputmode="decimal"></label><button id="paAdd" style="align-self:end">Thêm</button></div>
-      <div id="paList" class="list"></div>
-    </div>
-    <div class="card grid">
-      <h3 style="margin:0">Kênh thông báo</h3>
-      <div class="row"><button id="notifBtn">Bật thông báo trình duyệt</button><span id="notifSt" class="small mute"></span></div>
-      <p class="small mute" style="margin:0">Trên iPhone, thông báo chỉ chạy khi app đã được “Thêm vào Màn hình chính”.</p>
-      <label>Telegram bot token<input id="tgToken" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:AAH…"></label>
-      <label>Telegram chat id<input id="tgChat" autocomplete="off" spellcheck="false" placeholder="Ví dụ 123456789"></label>
-      <div class="row"><button id="tgFind">Tự tìm chat id</button><button id="tgTest">Gửi thử Telegram</button><span class="small mute">Token chỉ lưu trên máy bạn.</span></div>
-      <label class="row" style="color:var(--ink)"><input type="checkbox" id="alDg" style="width:auto;min-height:0"> Gửi bản tin sáng qua Telegram mỗi ngày</label>
-      <label>Gửi bản tin từ<select id="alDgH"><option value="5">5 giờ sáng</option><option value="6">6 giờ sáng</option><option value="7">7 giờ sáng</option><option value="8">8 giờ sáng</option><option value="9">9 giờ sáng</option><option value="10">10 giờ sáng</option><option value="11">11 giờ trưa</option></select></label>
-      <p class="small mute" style="margin:0">Bản tin gồm xu hướng BTC, các lời khuyên LONG đáng chú ý nhất, mở khóa token sắp tới và các lệnh của bạn. App gửi một lần mỗi ngày, lần đầu app đang mở sau giờ đã chọn và đã quét xong toàn sàn.</p>
-      <details class="tghelp"><summary>Cách cài thông báo Telegram (khoảng 3 phút)</summary>
-        <ol class="small">
-          <li>Mở Telegram, tìm <b>@BotFather</b> (có dấu tích xanh), bấm <b>Start</b> rồi gửi <b>/newbot</b>. Đặt tên tùy ý, sau đó đặt username kết thúc bằng <b>bot</b>, ví dụ <i>oracle_cua_toi_bot</i>.</li>
-          <li>BotFather trả về một <b>token</b> dạng <i>123456789:AAH…</i>. Chép nguyên dòng đó vào ô <b>Telegram bot token</b> ở trên.</li>
-          <li>Bấm đường link bot mới trong tin của BotFather (t.me/…) rồi bấm <b>Start</b>. Bot không thể nhắn cho bạn trước khi bạn bấm Start.</li>
-          <li>Quay lại đây, bấm <b>Tự tìm chat id</b>: app tự điền chat id của bạn.</li>
-          <li>Bấm <b>Gửi thử Telegram</b>. Nhận được tin “kết nối Telegram thành công” là xong.</li>
-        </ol>
-        <p class="small mute" style="margin:0">App chỉ gửi tin khi đang mở trên trình duyệt (điện thoại hoặc máy tính); đóng app thì không có tin. Không đưa token cho ai: ai có token đều điều khiển được bot của bạn.</p>
-      </details>
-      <h3 style="margin:8px 0 0">Nhật ký cảnh báo</h3>
-      <div id="alLog" class="list"></div>
-    </div>
-  </div>
-</section>
-
-<!-- NHẬT KÝ -->
-<section class="view" id="v-journal">
-  <div class="row"><h2 style="margin:0">Nhật ký “Người quan sát”</h2><span class="sp"></span><button class="pri" id="addJ">+ Ghi lệnh</button></div>
-  <div class="grid g2" style="margin-top:12px">
-    <div class="card"><h3>Tóm tắt hiệu suất</h3><div id="jSum"></div></div>
-    <div class="card"><h3>Vòng phản hồi: trọng số tín hiệu của riêng bạn</h3><div id="jW"></div></div>
-  </div>
-  <div class="grid g2" style="margin-top:12px">
-    <div class="card"><h3>Tín hiệu nào hiệu quả nhất</h3><div id="jSig"></div></div>
-    <div class="card"><h3>Sai lầm lặp lại</h3><div id="jMis"></div></div>
-  </div>
-  <div class="card" style="margin-top:12px"><h3>Các lệnh đã ghi</h3><div id="jList" class="list"></div></div>
-</section>
-
-<!-- CÀI ĐẶT -->
-<section class="view" id="v-config">
-  <h2>Cài đặt</h2>
-  <div class="grid g2">
-    <div class="card grid">
-      <label>Giao diện<select id="cfSkin"><option value="navy">Xanh navy vàng kim (mặc định)</option><option value="light">Sáng ánh kim</option><option value="gold">Tối ánh kim</option><option value="classic">Tối xanh (như trước)</option></select></label>
-      <label>Nguồn dữ liệu<select id="cfMode"><option value="auto">Tự động (API thật, lỗi thì giả lập)</option><option value="sim">Chỉ dữ liệu giả lập</option></select></label>
-      <div class="fg"><label>Số mã quét toàn sàn<select id="cfScanMax"><option value="0">Tất cả cặp USDT</option><option value="300">300 mã lớn nhất</option><option value="150">150 mã lớn nhất</option><option value="50">50 mã lớn nhất</option></select></label>
-      <label>Quét lại mỗi<select id="cfScanEvery"><option value="15">15 phút</option><option value="30">30 phút</option><option value="60">60 phút</option></select></label></div>
-      <p class="small mute" style="margin:0">Quét tất cả mã tốn khoảng 3–5 MB dữ liệu mỗi lần. Trên điện thoại dùng 4G, nên chọn 150 mã và 60 phút.</p>
-      <label>Tần suất làm mới (giây)<input type="number" id="cfEvery" min="30"></label>
-      <label class="row" style="color:var(--ink)"><input type="checkbox" id="cfLive" style="width:auto;min-height:0"> Giá trực tiếp từng giây khi app đang mở</label>
-      <p class="small mute" style="margin:0">Chỉ theo dõi các mã đang hiện trên màn hình, danh sách theo dõi và lệnh đang mở, tốn khoảng 15–40 MB dữ liệu mỗi giờ app mở. Chuyển sang app khác hoặc tắt màn hình thì tự ngắt.</p>
-      <label class="row" style="color:var(--ink)"><input type="checkbox" id="cfLiq" style="width:auto;min-height:0"> Ghi thanh lý toàn sàn Binance Futures khi app đang mở</label>
-      <p class="small mute" style="margin:0">Dùng chung kết nối giá từng giây, thêm khoảng 1–3 MB mỗi giờ. Số liệu thanh lý lưu trên máy bạn 24 giờ.</p>
-      <div class="fg"><label>Vốn tài khoản ($)<input type="number" id="cfAcc"></label><label>Rủi ro mỗi lệnh (%)<input type="number" id="cfRisk" step="0.1"></label></div>
-      <div class="fg"><label>Lỗ tối đa mỗi ngày (%)<input type="number" id="cfDayLoss" step="0.5" min="0" inputmode="decimal"></label><label>Nghỉ khi thua liền (lệnh)<input type="number" id="cfDayStreak" step="1" min="0" inputmode="numeric"></label></div>
-      <p class="small mute" style="margin:0">Chạm một trong hai mức: app khóa giao dịch thử tới hết ngày và nhắc bạn dừng giao dịch thật (lệnh thật tính theo nhật ký). Nhập 0 để tắt.</p>
-      <label>Khoảng đệm đặt cắt lỗ dưới đáy (Long), tính bằng số ATR (mức dao động trung bình một nến)<input type="number" id="cfAtr" step="0.1"></label>
-      <label class="row" style="color:var(--ink)"><input type="checkbox" id="cfUseBT" style="width:auto;min-height:0"> Dùng trọng số hiệu chỉnh từ backtest (chạy thử công thức trên giá quá khứ)</label>
-      <label class="row" style="color:var(--ink)"><input type="checkbox" id="cfUseJ" style="width:auto;min-height:0"> Dùng trọng số cá nhân từ nhật ký</label>
-    </div>
-    <div class="card grid">
-      <h3 style="margin:0">Sao lưu dữ liệu</h3>
-      <p class="small mute" style="margin:0">Dữ liệu (giao dịch, nhật ký, cài đặt) lưu trong trình duyệt này. Sao chép bản sao lưu để chuyển sang máy khác.</p>
-      <div class="row"><button id="bkCopy">Sao chép bản sao lưu</button><button id="bkLoad">Khôi phục từ ô bên dưới</button></div>
-      <textarea id="bkText" placeholder="Dán bản sao lưu vào đây để khôi phục"></textarea>
-      <button id="bkDemo" class="ghost">Nạp dữ liệu mẫu để thử</button>
-      <button id="bkReset" class="ghost dn">Xóa toàn bộ dữ liệu</button>
-    </div>
-  </div>
-  <div class="card" style="margin-top:12px"><h3>Lộ trình nâng cấp</h3><div id="roadmap" class="list"></div></div>
-  <p class="small mute">Nguồn: CoinGecko (giá, biến động 24h/7d/30d), Binance Spot (nến 1H/4H/1D), Binance Futures (phí funding, hợp đồng mở, tỷ lệ Long/Short). Khi API lỗi hoặc bị giới hạn, app tự chuyển sang dữ liệu giả lập và ghi rõ trên đầu trang.</p>
-</section>
 </main>
 
-<div class="disc" id="disc" role="note"><span class="dtx">Đây là xác suất kỹ thuật, không phải lời tiên tri chắc chắn hay lời khuyên đầu tư. Người dùng tự chịu rủi ro.</span><button type="button" id="discX" class="dx" aria-label="Thu gọn lưu ý">✕</button></div>
-<button type="button" id="discBtn" class="discbtn" hidden>ℹ️ Lưu ý</button>
-<nav class="tabs" id="tabs">
-  <a href="#ideas" data-v="ideas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4v13M4 14l3 3 3-3"/><path d="M17 20V7M14 10l3-3 3 3"/></svg>Tín hiệu</a>
-  <a href="#market" data-v="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M9 19V5M14 19v-7M19 19V8"/></svg>Thị trường</a>
-  <a href="#peak" data-v="peak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 18l6-8 4 5 3-4 5 7"/><circle cx="16" cy="11" r="1.6" fill="currentColor"/></svg>Vùng <span class="nw">Đỉnh/Đáy</span></a>
-  <a href="#folio" data-v="folio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 4v8l6 5"/></svg>Danh mục</a>
-  <a href="#alerts" data-v="alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/></svg>Cảnh báo</a>
-  <a href="#journal" data-v="journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h11a1 1 0 011 1v16a1 1 0 01-1 1H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Nhật ký</a>
-</nav>
-
-<datalist id="allSyms"></datalist>
-<dialog id="dS"><div style="padding:16px;display:grid;gap:10px">
-  <div class="row"><h2 style="margin:0">Tìm mã trên Binance</h2><span class="sp"></span><button id="sClose" class="ghost sm" aria-label="Đóng">✕</button></div>
-  <input id="sQ" type="search" placeholder="Gõ mã, ví dụ PEPE, SUI, TON" autocomplete="off" autocapitalize="characters" spellcheck="false">
-  <div id="sCount" class="small mute"></div>
-  <div id="sRes" class="list" style="max-height:60vh;overflow:auto"></div>
-</div></dialog>
-
-<dialog id="dTrade"><form method="dialog" id="fTrade">
-  <h2 style="margin:0" id="dTradeT">Thêm giao dịch</h2>
-  <div class="fg"><label>Loại<select id="tSide"><option value="buy">Mua</option><option value="sell">Bán</option></select></label><label>Coin<input id="tCoin" list="allSyms" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã, ví dụ BTC"></label></div>
-  <div class="fg"><label>Số lượng<input id="tQty" type="number" step="any" inputmode="decimal" required></label><label>Giá ($)<input id="tPrice" type="number" step="any" inputmode="decimal" required></label></div>
-  <div class="fg"><label>Ngày<input id="tDate" type="date" required></label><label>Phí ($)<input id="tFee" type="number" step="any" inputmode="decimal" value="0"></label></div>
-  <div class="row"><button type="button" class="ghost" id="tCancel">Hủy</button><button class="pri" id="tSave" value="save">Lưu</button></div>
-</form></dialog>
-
-<dialog id="dPaper"><form method="dialog" id="fPaper">
-  <h2 style="margin:0">🧪 Giao dịch thử bằng tiền ảo</h2>
-  <p class="small mute" style="margin:0" id="ppPlanNote"></p>
-  <div class="fg"><label>Coin<input id="ppCoin" list="allSyms" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã, ví dụ BTC"></label><label>Hướng<select id="ppSide"><option value="long">Long</option><option value="short">Short</option></select></label></div>
-  <div class="fg"><label>Cách vào<select id="ppHow"><option value="market">Vào ngay</option><option value="limit">Lệnh chờ</option></select></label><label>Giá vào ($)<input id="ppEntry" type="number" step="any" inputmode="decimal"></label></div>
-  <div class="fg"><label>Cắt lỗ ($)<input id="ppSL" type="number" step="any" inputmode="decimal"></label><label>Rủi ro (% số dư)<input id="ppRisk" type="number" step="0.1" min="0.1" max="5" inputmode="decimal"></label></div>
-  <div class="fg"><label>Chốt lời 1 ($)<input id="ppTP1" type="number" step="any" inputmode="decimal"></label><label>Chốt lời 2 ($)<input id="ppTP2" type="number" step="any" inputmode="decimal" placeholder="Không bắt buộc"></label></div>
-  <label>Phần còn lại sau chốt lời 1<select id="ppExit"><option value="tp2">Chốt ở chốt lời 2, cắt lỗ dời về giá vào</option><option value="trail">Cắt lỗ trượt theo ATR, để lệnh chạy theo xu hướng</option></select></label>
-  <label>Loại tài khoản<select id="ppAcct"><option value="fut">Futures (phí 0.05% mỗi chiều)</option><option value="spot">Spot (phí 0.1% mỗi chiều, chỉ Long)</option></select></label>
-  <div id="ppPrev" class="capbox"></div>
-  <div class="row"><button type="button" class="ghost" id="ppCancel">Hủy</button><button class="pri" id="ppOk" value="ok">Mở lệnh thử</button></div>
-</form></dialog>
-
-<dialog id="dCalc"><form method="dialog" id="fCalc">
-  <div class="row"><h2 style="margin:0">🧮 Tính khối lượng và đòn bẩy</h2><span class="sp"></span><button type="button" class="ghost sm" id="ccX" style="flex:none" aria-label="Đóng">✕</button></div>
-  <p class="small mute" style="margin:0" id="ccNote"></p>
-  <div class="fg"><label>Coin<input id="ccCoin" list="allSyms" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã, ví dụ BTC"></label><label>Hướng<select id="ccSide"><option value="long">Long</option><option value="short">Short</option></select></label></div>
-  <div class="fg"><label>Vốn tài khoản ($)<input id="ccAcc" type="number" step="any" min="0" inputmode="decimal"></label><label>Rủi ro mỗi lệnh (%)<input id="ccRisk" type="number" step="0.1" min="0.1" inputmode="decimal"></label></div>
-  <div class="fg"><label>Giá vào ($)<input id="ccEntry" type="number" step="any" inputmode="decimal"></label><label>Cắt lỗ ($)<input id="ccSL" type="number" step="any" inputmode="decimal"></label></div>
-  <div class="fg"><label>Chốt lời ($)<input id="ccTP" type="number" step="any" inputmode="decimal" placeholder="Không bắt buộc"></label><label>Loại tài khoản<select id="ccAcct"><option value="fut">Futures</option><option value="spot">Spot (chỉ Long)</option></select></label></div>
-  <div id="ccOut" class="capbox"></div>
-  <div class="row"><button type="button" class="ghost" id="ccClose">Đóng</button><button type="button" id="ccJ">Ghi nhật ký</button><button type="button" class="pri" id="ccPaper">🧪 Giao dịch thử</button></div>
-</form></dialog>
-
-<dialog id="dJ"><form method="dialog" id="fJ">
-  <h2 style="margin:0">Ghi lệnh vào nhật ký</h2>
-  <div class="fg"><label>Coin<input id="jCoin" list="allSyms" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã, ví dụ BTC"></label><label>Hướng<select id="jDir"><option value="long">Long</option><option value="short">Short</option></select></label></div>
-  <div class="fg"><label>Giá vào<input id="jEntry" type="number" step="any" inputmode="decimal" required></label><label>Ngày vào<input id="jDate" type="date"></label></div>
-  <div class="fg"><label>Cắt lỗ (stop-loss)<input id="jSL" type="number" step="any" inputmode="decimal"></label><label>Chốt lời<input id="jTP" type="number" step="any" inputmode="decimal" placeholder="Không bắt buộc"></label></div>
-  <label>Giá thoát (để trống nếu lệnh đang mở)<input id="jExit" type="number" step="any" inputmode="decimal"></label>
-  <div id="jCk"></div>
-  <p class="small mute" style="margin:0">Lệnh đang mở có cắt lỗ hoặc chốt lời: app báo khi giá tới gần hoặc chạm (bật/tắt ở thẻ Cảnh báo).</p>
-  <label>Tín hiệu đã dùng</label><div class="checks" id="jSigs"></div>
-  <label>Lý do vào lệnh<textarea id="jWhy"></textarea></label>
-  <label>Lý do thoát lệnh<textarea id="jOut"></textarea></label>
-  <label>Cảm xúc lúc vào lệnh<select id="jEmo"><option value="">—</option><option>Bình tĩnh</option><option>Tự tin</option><option>Hồi hộp</option><option>Sợ lỡ cơ hội (FOMO)</option><option>Muốn gỡ lỗ</option><option>Tham lam</option></select></label>
-  <label>Sai lầm mắc phải</label><div class="checks" id="jMists"></div>
-  <label>Ảnh chụp chart<input id="jImg" type="file" accept="image/*"></label>
-  <div class="row"><button type="button" class="ghost" id="jCancel">Hủy</button><button class="pri" value="save">Lưu</button></div>
-</form></dialog>
-
-<dialog id="dDx"><div style="padding:16px;display:grid;gap:10px">
-  <div class="row"><h2 style="margin:0">🔍 Kiểm tra mã: khả năng thắng</h2><span class="sp"></span><button type="button" class="ghost sm" id="dxX" style="flex:none" aria-label="Đóng">✕</button></div>
-  <div class="row"><input id="dxCoin" list="allSyms" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Gõ mã, ví dụ BTC" aria-label="Mã coin" style="flex:1 1 140px"><button type="button" class="pri" id="dxGo" style="flex:0 0 auto">Chẩn đoán</button></div>
-  <div id="dxOut" class="dxout"></div>
-  <div class="row"><button type="button" class="ghost" id="dxClose">Đóng</button></div>
-</div></dialog>
-
-<script src="data/unlocks.js"></script>
-<script src="js/core.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/long-core.js"></script>
-<script src="js/long-ui.js"></script>
+<script src="js/long-core.js?v=23"></script>
+<script src="js/long-ui.js?v=23"></script>
 </body>
 </html>

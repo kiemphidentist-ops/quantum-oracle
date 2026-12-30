@@ -752,14 +752,16 @@ function paint() {
   const cfg = S.cfg;
   const board = $('qlBoard'); if (!board) return;
   if (!cfg) { board.innerHTML = '<p class="mute">Đang tải mô hình…</p>'; return; }
+  const risk = $('qlRisk');
+  if (risk) risk.textContent = 'Lời khuyên Long mạnh chỉ dành cho mã từ 97 điểm và chỉ khi BTC tăng trong 7 ngày. Lợi thế mỏng, không ổn định. Chỉ để tham khảo, không phải cam kết lợi nhuận.';
   const disc = $('qlDisc'); if (disc) disc.textContent = cfg.disclaimer || '';
   const src = $('qlSrc');
   if (src) {
     const label = src.querySelector('span:last-child') || src;
     if (S.loading) label.textContent = 'Đang tải…';
-    else if (S.snapshot) label.textContent = `Ảnh chụp lúc ${cfg.generated_at || '—'}`;
-    else if (S.stale) label.textContent = `Kết quả trực tiếp lần trước · ${utc7(S.lastLive && S.lastLive.at)}`;
-    else label.textContent = `Trực tiếp · ${utc7(S.refreshed)}`;
+    else if (S.snapshot) label.textContent = 'Ảnh chụp';
+    else if (S.stale) label.textContent = 'Bản trước';
+    else label.textContent = 'Trực tiếp';
     src.classList.toggle('live', !!S.live && !S.snapshot && !S.stale);
     src.classList.toggle('sim', !!S.snapshot || !!S.stale);
   }
@@ -774,13 +776,6 @@ function paint() {
       const pct = (S.regime.value * 100);
       bits.push(`BTC 7 ngày đo lùi 168 giờ từ lúc này: ${pct > 0 ? '+' : ''}${pct.toFixed(2)}% (${S.regime.allowed ? 'đang mở' : 'đang đóng'}).`);
     }
-    if (S.regime && S.regime.allowed === false) {
-      bits.push(S.regime.ok === false
-        ? 'Chưa tính được điều kiện thị trường cho lời khuyên Long, nên tạm không đưa lời khuyên.'
-        : 'Điều kiện thị trường để đưa lời khuyên Long hiện chưa đạt.');
-    }
-    bits.push(`Nghiên cứu cập nhật lúc ${cfg.generated_at || cfg.trained_at || '—'}${cfg.bars_closed_at ? `, nến đóng ${cfg.bars_closed_at}` : ''}.`);
-    bits.push(`Tự làm mới mỗi ${cfg.refresh_seconds || 300} giây. Điểm chỉ đổi khi nến 1 giờ đóng.`);
     note.textContent = bits.join(' ');
   }
   const q = S.q.trim().toUpperCase();
@@ -808,7 +803,7 @@ function paint() {
   }
   const research = $('qlResearch');
   if (research) {
-    const html = researchHtml(cfg, false);
+    const html = researchHtml(cfg, true);
     research.hidden = !html;
     research.innerHTML = html;
   }
@@ -817,7 +812,7 @@ function paint() {
   if (foot) foot.textContent = `Phiên bản ${cfg.version || '—'} · nghiên cứu ${cfg.generated_at || cfg.trained_at || '—'} · làm mới lần cuối ${S.stale && S.lastLive ? utc7(S.lastLive.at) : (S.refreshed ? utc7(S.refreshed) : (cfg.generated_at || '—'))}`;
   const help = $('qlTrailNote');
   const spec = split.spec;
-  if (help) help.textContent = `${spec.note ? spec.note + ' ' : ''}Binance giới hạn callback của lệnh trailing ở 10%, nên trail ${cfg.plan.trail_pct}% phải tự nâng cắt lỗ. Kế hoạch ${cfg.plan.leverage}x, Isolated, mỗi bậc cùng số USD.`;
+  if (help) help.textContent = `${spec.note ? spec.note + ' ' : ''}Kế hoạch ${cfg.plan.leverage}x, Isolated, ${(cfg.plan.dca_pct || []).length} bậc nhồi ${(cfg.plan.dca_pct || []).join('%, ')}%, cắt lỗ ${cfg.plan.stop_pct}%, mỗi bậc cùng số USD. Binance giới hạn callback của lệnh trailing ở 10%, nên trail ${cfg.plan.trail_pct}% phải tự nâng cắt lỗ. Nghiên cứu cập nhật lúc ${cfg.generated_at || cfg.trained_at || '—'}${cfg.bars_closed_at ? `, nến đóng ${cfg.bars_closed_at}` : ''}. Tự làm mới mỗi ${cfg.refresh_seconds || 300} giây.`;
 }
 
 function bind() {
@@ -851,7 +846,20 @@ function bind() {
   if (rf) rf.addEventListener('click', () => refresh(false));
 }
 
+function registerShell() {
+  if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+  const hadSw = !!navigator.serviceWorker.controller;
+  let swReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSw || swReloaded) return;
+    swReloaded = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
 async function boot() {
+  registerShell();
   try { const v = +localStorage.getItem('ql.rung'); if (v > 0) S.rung = v; } catch {}
   bind();
   try {
