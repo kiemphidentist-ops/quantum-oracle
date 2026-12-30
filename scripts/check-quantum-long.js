@@ -94,6 +94,19 @@ ok('default rung prefers research_summary.rung_usd', QL.defaultRungUsd({ researc
 ok('default rung falls back to plan example', QL.defaultRungUsd({ plan: { example_usd_per_rung: 100 } }) === 100);
 ok('live default rung comes from file', QL.defaultRungUsd(live) === +(live.research_summary && live.research_summary.rung_usd > 0 ? live.research_summary.rung_usd : live.plan.example_usd_per_rung));
 ok('live DCA count matches file', QL.planOf(100, 0, live.plan, QL.defaultRungUsd(live)).dca.length === live.plan.dca_pct.length);
+ok('live plan uses two DCA rungs', Array.isArray(live.plan.dca_pct) && live.plan.dca_pct.length === 2);
+ok('live DCA rungs are -25 and -35', live.plan.dca_pct[0] === -25 && live.plan.dca_pct[1] === -35);
+ok('live research rung is 150', live.research_summary && +live.research_summary.rung_usd === 150);
+ok('live snapshot rows have two DCA prices', (live.snapshot || []).every(s => Array.isArray(s.dca) && s.dca.length === 2));
+ok('live regime stays btc_7d_up', live.regime_filter && live.regime_filter.rule === 'btc_7d_up');
+ok('live side is LONG', live.side === 'LONG');
+const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+ok('page has no bottom tabs', !indexHtml.includes('nav class="tabs"') && !indexHtml.includes('id="tabs"'));
+ok('page does not load old dashboard scripts', !indexHtml.includes('js/ui.js') && !indexHtml.includes('js/core.js') && !indexHtml.includes('data/unlocks.js'));
+ok('page keeps Long board', indexHtml.includes('id="qlBoard"') && indexHtml.includes('js/long-ui.js'));
+ok('stats start collapsed', indexHtml.includes('id="qlStatsBox"') && !/id="qlStatsBox"[^>]*\sopen/.test(indexHtml));
+ok('short risk note stays visible', indexHtml.includes('id="qlRisk"'));
+ok('old disclaimer banner removed', !indexHtml.includes('id="disc"'));
 ok('live max loss scales with file rung', (() => {
   const a = QL.planOf(100, 0, live.plan, 100);
   const b = QL.planOf(100, 0, live.plan, QL.defaultRungUsd(live));
