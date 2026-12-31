@@ -37,6 +37,28 @@
 </div></header>
 
 <main class="wrap">
+<section class="qlpage" id="v-qualified" aria-labelledby="qfTitle">
+  <div class="card">
+    <div class="row"><h2 class="bdh" id="qfTitle">Mã đạt chuẩn 5 phút</h2></div>
+    <p class="small mute">Các mã qua bộ lọc trong lượt quét gần nhất, gồm cả mã bị chặn mở lệnh. Chỉ để theo dõi.</p>
+    <div class="scroll" id="qfCurrent"><p class="mute">Đang tải…</p></div>
+    <h3 class="qfsub">Top 1–3 (chỉ theo dõi, luật Short chỉ vào hạng 4–10)</h3>
+    <div class="scroll" id="qfTop3"><p class="mute">Đang tải…</p></div>
+    <details class="qfhistory"><summary>Lịch sử 24 giờ</summary><div class="scroll" id="qfHistory"></div></details>
+    <p class="small mute" id="qfMeta"></p>
+  </div>
+</section>
+<style>
+#qfCurrent table,#qfTop3 table,#qfHistory table{min-width:720px;font-size:13px}
+#v-qualified th,#v-qualified td{padding:7px 8px;vertical-align:top}
+#v-qualified .qfleft{text-align:left}
+#v-qualified .qfsub{font-size:15px;margin:16px 0 8px}
+#v-qualified .qfhistory{margin-top:12px}
+#v-qualified summary{cursor:pointer}
+#v-qualified .qfstatus{max-width:260px;min-width:150px}
+</style>
+
+
 <section class="qlpage bbpage" id="v-banana">
   <div class="row" style="margin-top:4px"><h2 class="bdh">Long phá nền giống BANANA</h2></div>
   <p class="small">Các mã từng đi ngang ít nhất 30 ngày trong biên không quá 50%, và giá hiện tại đang cách đỉnh nền từ 6% bên dưới đến 8% bên trên. Đây là nguồn đang dùng để mở Long mới.</p>
@@ -72,5 +94,6 @@
 <script src="js/long-core.js?v=23"></script>
 <script src="js/long-ui.js?v=23"></script>
 <script src="js/banana-ui.js?v=24"></script>
+<script src="js/qualified-ui.js?v=1"></script>
 </body>
 </html>
