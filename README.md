@@ -10,6 +10,7 @@ Web app (PWA) bảng tín hiệu Long cho hợp đồng USDT-M vĩnh cửu trên
 - Dữ liệu lấy từ API công khai của Binance. App không cần và không lưu mật khẩu, mã 2FA hay API key.
 - Mỗi bản phát hành đổi tên bộ nhớ đệm trong `sw.js` để điện thoại nhận bản mới. Vỏ app lấy lại với `cache: 'no-cache'`; trang đang mở tự tải lại một lần khi service worker mới nắm quyền. `data/long_model.json` luôn lấy mạng trước.
 - Kiểm tra điểm, hạng và kế hoạch: `node scripts/check-quantum-long.js`. Vector ql-1 gắn với `scripts/ql1_model.json`, nên thay `data/long_model.json` không làm hỏng bài kiểm vector.
+- Sửa ngày 01/01/2027 (bộ nhớ đệm `qo-v24-02`): trên màn hẹp dưới 700px, tiêu đề "Mã đạt chuẩn 5 phút" và "Long phá nền giống BANANA" bị quy tắc CSS cũ `.bdh` (từ bảng tín hiệu trước đây) ẩn đi; nay mọi tiêu đề trong `.qlpage` hiện như "Lời khuyên Long". Chỉ đổi `app.css` và tên bộ nhớ đệm trong `sw.js`, không đổi số liệu hay cách tính.
 
 ## Giao dịch thử và bảng điểm
 

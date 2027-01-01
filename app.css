@@ -436,7 +436,7 @@ nav.tabs a{line-height:1.15;text-align:center;padding-inline:2px}
 .dkpi .k{color:var(--mute)}
 .board:not(.cmp) .dkpi{display:none}
 .ext tr.sh td{background:#1fcf7a0a}
-@media(max-width:699px){.bdh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#v-ideas .bdh{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}}
+@media(max-width:699px){.bdh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#v-ideas .bdh,.qlpage .bdh{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}}
 @media(max-width:1279px){
   .board.cmp .br{grid-template-areas:"top top" "e sl" "tp tp" "st st" "rg rg";contain-intrinsic-size:auto 190px}
   .board.cmp .br.lt-r{grid-template-areas:"top top" "why why" "e sl" "tp tp" "st st" "rg rg"}
